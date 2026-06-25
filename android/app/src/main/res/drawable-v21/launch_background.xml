@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Fond violet O'Passage -->
+    <item>
+    <color android:color="#520b85"/>
+    </item>
+
+    <!-- Logo centré -->
+    <item>
+        <bitmap
+            android:src="@drawable/logo_jaune"
+            android:gravity="center"
+            android:tileMode="disabled"/>
+    </item>
+
+</layer-list>

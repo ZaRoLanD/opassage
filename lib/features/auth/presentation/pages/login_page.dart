@@ -1,0 +1,489 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
+import 'package:opassage/core/utils/toast_service.dart';
+
+class LoginPage extends ConsumerStatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  ConsumerState<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<LoginPage> {
+  final _identifierController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  String? _identifierError;
+  String? _passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  bool _validate() {
+    bool valid = true;
+
+    if (_identifierController.text.trim().isEmpty) {
+      setState(() => _identifierError = 'Ce champ est obligatoire');
+      valid = false;
+    } else {
+      setState(() => _identifierError = null);
+    }
+
+    if (_passwordController.text.isEmpty) {
+      setState(() => _passwordError = 'Ce champ est obligatoire');
+      valid = false;
+    } else if (_passwordController.text.length < 6) {
+      setState(() => _passwordError = 'Minimum 6 caractères');
+      valid = false;
+    } else {
+      setState(() => _passwordError = null);
+    }
+
+    return valid;
+  }
+
+  Future<void> _submit() async {
+    if (!_validate()) return;
+
+    await ref.read(authNotifierProvider.notifier).login(
+          identifier: _identifierController.text.trim(),
+          password: _passwordController.text,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authState = ref.watch(authNotifierProvider);
+
+    ref.listen<AuthState>(authNotifierProvider, (_, next) {
+      next.whenOrNull(
+        authenticated: (_) {
+          ToastService.success(context, 'Connexion réussie 🎉');
+          context.go(AppRoutes.home);
+        },
+      );
+    });
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
+      body: Column(
+        children: [
+          // ── Partie haute — image ──────────────────
+          Expanded(
+            flex: 45,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Photo de fond
+                Container(
+                  color: const Color(0xFFB0A8C0),
+                  child: const Center(
+                    child: Icon(Icons.person, size: 100, color: Colors.white54),
+                  ),
+                ),
+
+                // Logo en haut à gauche
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 12,
+                  left: 20,
+                  child: RichText(
+                    text: const TextSpan(
+                      children: [
+                        WidgetSpan(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: 4),
+                            child: Icon(
+                              Icons.location_on,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                        TextSpan(
+                          text: "O'Passage",
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Texte accroche
+                Positioned(
+                  bottom: 48,
+                  left: 24,
+                  right: 24,
+                  child: const Text(
+                    "Profite d'offres et d'avantages\npour toi seul sur ton appli sans\njahin taper poto !",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.accent,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ── Partie basse — formulaire ─────────────
+          Expanded(
+            flex: 55,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(32),
+                  topRight: Radius.circular(32),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  top: 24,
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Titre
+                    const Text(
+                      'Bienvenue,\nConnecte-toi à ton compte',
+                      style: AppTextStyles.welcomeTitle,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── Identifiant ───────────────────
+                    const Text(
+                      'Email ou numéro de téléphone*',
+                      style: AppTextStyles.label,
+                    ),
+                    const SizedBox(height: 6),
+                    _InputField(
+                      controller: _identifierController,
+                      hintText: 'jeanclaude@gmail.com ou 07 07 07 07 07',
+                      keyboardType: TextInputType.emailAddress,
+                      errorText: _identifierError,
+                      onChanged: (_) {
+                        if (_identifierError != null) {
+                          setState(() => _identifierError = null);
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ── Mot de passe ──────────────────
+                    const Text('Mot de passe*', style: AppTextStyles.label),
+                    const SizedBox(height: 6),
+                    _InputField(
+                      controller: _passwordController,
+                      hintText: '••••••••',
+                      obscureText: _obscurePassword,
+                      errorText: _passwordError,
+                      onChanged: (_) {
+                        if (_passwordError != null) {
+                          setState(() => _passwordError = null);
+                        }
+                      },
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: AppColors.grey,
+                        ),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                    ),
+
+                    // ── Mot de passe oublié ───────────
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () {
+                          // TODO : naviguer vers ForgotPasswordPage
+                        },
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 0,
+                            vertical: 4,
+                          ),
+                        ),
+                        child: const Text(
+                          'Mot de passe oublié ?',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // ── Erreur API ────────────────────
+                    authState.maybeWhen(
+                      failure: (msg) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          msg,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 13,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      orElse: () => const SizedBox(height: 4),
+                    ),
+
+                    // ── Bouton Suivant ────────────────
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: authState.maybeWhen(
+                          loading: () => null,
+                          orElse: () => _submit,
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.accent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: authState.maybeWhen(
+                          loading: () => const SizedBox(
+                            height: 24,
+                            width: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: Colors.white,
+                            ),
+                          ),
+                          orElse: () => const Text(
+                            'Suivant',
+                            style: AppTextStyles.buttonText,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // ── Sinon + Social ────────────────
+                    const Center(
+                      child: Text(
+                        'Sinon',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _SocialButton(
+                          onTap: () {},
+                          child: const Icon(
+                            Icons.facebook,
+                            color: Color(0xFF1877F2),
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        _SocialButton(
+                          onTap: () {},
+                          child: const Text(
+                            'G',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF4285F4),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // ── Lien inscription ──────────────
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'Pas encore de compte ? ',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            // TODO : naviguer vers RegisterPage
+                          },
+                          child: const Text(
+                            "S'inscrire",
+                            style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.underline,
+                              decorationColor: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Widgets ───────────────────────────────────────
+
+class _InputField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final bool obscureText;
+  final TextInputType keyboardType;
+  final Widget? suffixIcon;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+
+  const _InputField({
+    required this.controller,
+    required this.hintText,
+    this.obscureText = false,
+    this.keyboardType = TextInputType.text,
+    this.suffixIcon,
+    this.errorText,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: errorText != null ? Colors.red : AppColors.primary,
+              width: 1.2,
+            ),
+          ),
+          child: TextField(
+            controller: controller,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              hintText: hintText,
+              hintStyle: const TextStyle(
+                color: AppColors.grey,
+                fontSize: 13,
+              ),
+              suffixIcon: suffixIcon,
+            ),
+          ),
+        ),
+        if (errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4),
+            child: Text(
+              errorText!,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SocialButton extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _SocialButton({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Center(child: child),
+      ),
+    );
+  }
+}

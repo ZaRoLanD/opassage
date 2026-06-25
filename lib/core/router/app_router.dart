@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:opassage/core/api/dio_provider.dart';
+import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/auth/presentation/pages/login_page.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+
+abstract class AppRoutes {
+  static const splash = '/splash';
+  static const login = '/login';
+  static const home = '/';
+}
+
+// ── Transitions ───────────────────────────────────
+
+/// Glissement depuis la droite
+CustomTransitionPage<T> slideTransition<T>({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 350),
+    reverseTransitionDuration: const Duration(milliseconds: 300),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final tween = Tween(
+        begin: const Offset(1.0, 0.0),
+        end: Offset.zero,
+      ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+      return SlideTransition(
+        position: animation.drive(tween),
+        child: child,
+      );
+    },
+  );
+}
+
+/// Fondu
+CustomTransitionPage<T> fadeTransition<T>({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 400),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeIn,
+        ),
+        child: child,
+      );
+    },
+  );
+}
+
+/// Glissement vers le haut (pour Home après login)
+CustomTransitionPage<T> slideUpTransition<T>({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<T>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 450),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final tween = Tween(
+        begin: const Offset(0.0, 1.0),
+        end: Offset.zero,
+      ).chain(CurveTween(curve: Curves.easeOutQuart));
+
+      return SlideTransition(
+        position: animation.drive(tween),
+        child: FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0.0, 0.7),
+          ),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+// ── Page Home temporaire ─────────────────────────
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primary,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/images/logo_jaune.png',
+              width: 160,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Bienvenue sur O\'Passage !',
+              style: TextStyle(
+                color: AppColors.accent,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Router Provider ──────────────────────────────
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    initialLocation: AppRoutes.splash,
+    debugLogDiagnostics: false,
+    routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        pageBuilder: (context, state) => fadeTransition(
+          context: context,
+          state: state,
+          child: const SplashPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const LoginPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.home,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: const HomePage(),
+        ),
+      ),
+    ],
+  );
+});
+
+// ── SplashPage ───────────────────────────────────
+
+class SplashPage extends ConsumerStatefulWidget {
+  const SplashPage({super.key});
+
+  @override
+  ConsumerState<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends ConsumerState<SplashPage>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animController;
+  late Animation<double> _fadeAnim;
+  late Animation<double> _scaleAnim;
+
+  @override
+  void initState() {
+    super.initState();
+
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+      ),
+    );
+
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+
+    _fadeAnim = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeIn,
+    );
+
+    _scaleAnim = Tween<double>(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _animController,
+        curve: Curves.easeOutBack,
+      ),
+    );
+
+    _animController.forward();
+    _initialize();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initialize() async {
+    final sessionManager = ref.read(sessionManagerProvider);
+    final repository = ref.read(authRepositoryProvider);
+
+    // Délai minimum pour voir l'animation
+    await Future.delayed(const Duration(milliseconds: 800));
+
+    if (!mounted) return;
+
+    final hasSession = await sessionManager.hasSession();
+    debugPrint('=== SPLASH hasSession = $hasSession');
+
+    if (!hasSession) {
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      context.go(AppRoutes.login);
+      return;
+    }
+
+    // Tente de restaurer l'utilisateur via GET /auth/me
+    try {
+      final user = await repository.getCurrentUser();
+      debugPrint('=== SPLASH user = ${user.email}');
+      sessionManager.setCurrentUser(user);
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      context.go(AppRoutes.home);
+    } catch (e) {
+      debugPrint('=== SPLASH /auth/me error = $e');
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      context.go(AppRoutes.login);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primary,
+      body: FadeTransition(
+        opacity: _fadeAnim,
+        child: ScaleTransition(
+          scale: _scaleAnim,
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  'assets/images/logo_jaune.png',
+                  width: 200,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'On tape jahin poto !',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFDDDDDD),
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 60),
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
