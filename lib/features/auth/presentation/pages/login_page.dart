@@ -28,7 +28,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.light,
       ),
     );
   }
@@ -42,14 +42,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   bool _validate() {
     bool valid = true;
-
     if (_identifierController.text.trim().isEmpty) {
       setState(() => _identifierError = 'Ce champ est obligatoire');
       valid = false;
     } else {
       setState(() => _identifierError = null);
     }
-
     if (_passwordController.text.isEmpty) {
       setState(() => _passwordError = 'Ce champ est obligatoire');
       valid = false;
@@ -59,13 +57,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } else {
       setState(() => _passwordError = null);
     }
-
     return valid;
   }
 
   Future<void> _submit() async {
     if (!_validate()) return;
-
     await ref.read(authNotifierProvider.notifier).login(
           identifier: _identifierController.text.trim(),
           password: _passwordController.text,
@@ -75,6 +71,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
+    final size = MediaQuery.of(context).size;
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       next.whenOrNull(
@@ -86,89 +83,89 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      resizeToAvoidBottomInset: true,
-      body: Column(
+      resizeToAvoidBottomInset: false,
+      body: Stack(
         children: [
-          // ── Partie haute — image ──────────────────
-          Expanded(
-            flex: 45,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Photo de fond
-                Container(
-                  color: const Color(0xFFB0A8C0),
-                  child: const Center(
-                    child: Icon(Icons.person, size: 100, color: Colors.white54),
-                  ),
-                ),
-
-                // Logo en haut à gauche
-                Positioned(
-                  top: MediaQuery.of(context).padding.top + 12,
-                  left: 20,
-                  child: RichText(
-                    text: const TextSpan(
-                      children: [
-                        WidgetSpan(
-                          child: Padding(
-                            padding: EdgeInsets.only(right: 4),
-                            child: Icon(
-                              Icons.location_on,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        TextSpan(
-                          text: "O'Passage",
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Texte accroche
-                Positioned(
-                  bottom: 48,
-                  left: 24,
-                  right: 24,
-                  child: const Text(
-                    "Profite d'offres et d'avantages\npour toi seul sur ton appli sans\njahin taper poto !",
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.accent,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
+          // ── Image plein écran en arrière plan ─────
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/login_image_fond.png',
+              fit: BoxFit.cover,
             ),
           ),
 
-          // ── Partie basse — formulaire ─────────────
-          Expanded(
-            flex: 55,
+          // ── Overlay dégradé sur l'image ───────────
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.35, 0.55, 1.0],
+                  colors: [
+                    Colors.black.withOpacity(0.15),
+                    Colors.transparent,
+                    Colors.black.withOpacity(0.05),
+                    Colors.black.withOpacity(0.1),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // ── Logo en haut à gauche ─────────────────
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            left: 0,
+            child: Image.asset(
+              'assets/images/logo_violet.png',
+              height: 80,
+              fit: BoxFit.contain,
+            ),
+          ),
+
+          // ── Texte accroche sur l'image ────────────
+          Positioned(
+            top: size.height * 0.28,
+            left: 24,
+            right: 24,
+            child: const Text(
+              "Profite d'offres et d'avantages\npour toi seul sur ton appli sans\njahin taper poto !",
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.accent,
+                height: 1.4,
+                shadows: [
+                  Shadow(
+                    color: Colors.black45,
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── Panel formulaire flottant ─────────────
+          Positioned(
+            top: size.height * 0.40,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: Container(
-              width: double.infinity,
               decoration: BoxDecoration(
                 color: AppColors.background,
                 borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(32),
-                  topRight: Radius.circular(32),
+                  topLeft: Radius.circular(36),
+                  topRight: Radius.circular(36),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.15),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
+                    color: Colors.black.withOpacity(0.25),
+                    blurRadius: 24,
+                    spreadRadius: 2,
+                    offset: const Offset(0, -6),
                   ),
                 ],
               ),
@@ -176,7 +173,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 padding: EdgeInsets.only(
                   left: 24,
                   right: 24,
-                  top: 24,
+                  top: 28,
                   bottom: MediaQuery.of(context).viewInsets.bottom + 16,
                 ),
                 child: Column(
@@ -240,7 +237,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () {
-                          // TODO : naviguer vers ForgotPasswordPage
+                          // TODO : ForgotPasswordPage
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
@@ -364,7 +361,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                         GestureDetector(
                           onTap: () {
-                            // TODO : naviguer vers RegisterPage
+                            // TODO : RegisterPage
                           },
                           child: const Text(
                             "S'inscrire",

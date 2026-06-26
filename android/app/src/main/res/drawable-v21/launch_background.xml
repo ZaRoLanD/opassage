@@ -9,7 +9,7 @@
     <!-- Logo centré -->
     <item>
         <bitmap
-            android:src="@drawable/logo_jaune"
+            android:src="@drawable/logo_jaune_small"
             android:gravity="center"
             android:tileMode="disabled"/>
     </item>

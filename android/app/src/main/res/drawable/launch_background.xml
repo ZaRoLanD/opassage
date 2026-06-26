@@ -9,10 +9,10 @@
 
     <!-- Logo centré avec taille réduite via inset -->
     <item
-        android:left="50dp"
-        android:right="50dp"
-        android:top="70dp"
-        android:bottom="70dp">
+        android:left="10dp"
+        android:right="10dp"
+        android:top="20dp"
+        android:bottom="20dp">
         <bitmap
             android:src="@drawable/logo_jaune"
             android:gravity="center"

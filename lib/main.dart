@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,12 +31,7 @@ class OPassageApp extends ConsumerWidget {
       title: "O'Passage",
       debugShowCheckedModeBanner: false,
       routerConfig: router,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4A0080),
-        ),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
     );
   }
 }

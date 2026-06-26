@@ -92,36 +92,186 @@ CustomTransitionPage<T> slideUpTransition<T>({
   );
 }
 
-// ── Page Home temporaire ─────────────────────────
+// ── Page Home ────────────────────────────────────
 
-class HomePage extends StatelessWidget {
+class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessionManager = ref.read(sessionManagerProvider);
+    final user = sessionManager.currentUser;
+
     return Scaffold(
       backgroundColor: AppColors.primary,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              'assets/images/logo_jaune.png',
-              width: 160,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Bienvenue sur O\'Passage !',
-              style: TextStyle(
-                color: AppColors.accent,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Logo ─────────────────────────────
+              Center(
+                child: Image.asset(
+                  'assets/images/logo_jaune.png',
+                  width: 140,
+                  fit: BoxFit.contain,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 32),
+
+              // ── Card infos utilisateur ────────────
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppColors.accent.withOpacity(0.3),
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Mon profil',
+                      style: TextStyle(
+                        color: AppColors.accent,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (user != null) ...[
+                      _InfoRow(
+                        icon: Icons.person_outline,
+                        label: 'Prénom',
+                        value: user.firstName ?? '—',
+                      ),
+                      const SizedBox(height: 12),
+                      _InfoRow(
+                        icon: Icons.badge_outlined,
+                        label: 'Nom',
+                        value: user.lastName ?? '—',
+                      ),
+                      const SizedBox(height: 12),
+                      _InfoRow(
+                        icon: Icons.email_outlined,
+                        label: 'Email',
+                        value: user.email,
+                      ),
+                      const SizedBox(height: 12),
+                      _InfoRow(
+                        icon: Icons.shield_outlined,
+                        label: user.roles.length > 1 ? 'Rôles' : 'Rôle',
+                        value: user.roles
+                            .map((r) => r.name.toUpperCase())
+                            .join(', '),
+                      ),
+                      const SizedBox(height: 12),
+                      _InfoRow(
+                        icon: user.isVerified
+                            ? Icons.verified_outlined
+                            : Icons.pending_outlined,
+                        label: 'Statut',
+                        value: user.isVerified ? 'Vérifié' : 'Non vérifié',
+                        valueColor: user.isVerified
+                            ? Colors.greenAccent
+                            : Colors.orangeAccent,
+                      ),
+                    ] else
+                      const Text(
+                        'Chargement...',
+                        style: TextStyle(color: AppColors.white),
+                      ),
+                  ],
+                ),
+              ),
+
+              const Spacer(),
+
+              // ── Bouton déconnexion ────────────────
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    ref.read(authNotifierProvider.notifier).logout();
+                    context.go(AppRoutes.login);
+                  },
+                  icon: const Icon(Icons.logout, size: 20),
+                  label: const Text(
+                    'Se déconnecter',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: AppColors.accent, size: 20),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  color: valueColor ?? AppColors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -263,18 +413,13 @@ class _SplashPageState extends ConsumerState<SplashPage>
               children: [
                 Image.asset(
                   'assets/images/logo_jaune.png',
-                  width: 200,
+                  width: 300,
                   fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 10),
                 const Text(
                   'On tape jahin poto !',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFDDDDDD),
-                    letterSpacing: 0.3,
-                  ),
+                  style: AppTextStyles.tagline,
                 ),
                 const SizedBox(height: 60),
                 const SizedBox(
