@@ -189,7 +189,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     // ── Identifiant ───────────────────
                     const Text(
                       'Email ou numéro de téléphone*',
-                      style: AppTextStyles.label,
+                      style: TextStyle(
+                        fontFamily: AppTextStyles.fontFamily,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     _InputField(
@@ -207,7 +212,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: 12),
 
                     // ── Mot de passe ──────────────────
-                    const Text('Mot de passe*', style: AppTextStyles.label),
+                    const Text('Mot de passe*', style: TextStyle(
+                      fontFamily: AppTextStyles.fontFamily,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    )),
                     const SizedBox(height: 6),
                     _InputField(
                       controller: _passwordController,

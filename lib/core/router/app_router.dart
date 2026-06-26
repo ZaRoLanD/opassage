@@ -6,9 +6,13 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/pages/login_page.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:opassage/core/security/biometric_provider.dart';
+import 'package:opassage/features/security/biometric_unlock_page.dart';
+import 'package:opassage/features/security/biometric_dialog.dart';
 
 abstract class AppRoutes {
   static const splash = '/splash';
+  static const biometricUnlock = '/biometric-unlock';
   static const login = '/login';
   static const home = '/';
 }
@@ -94,11 +98,24 @@ CustomTransitionPage<T> slideUpTransition<T>({
 
 // ── Page Home ────────────────────────────────────
 
-class HomePage extends ConsumerWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends ConsumerState<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      BiometricSetupDialog.showIfNeeded(context, ref);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final sessionManager = ref.read(sessionManagerProvider);
     final user = sessionManager.currentUser;
 
@@ -197,9 +214,9 @@ class HomePage extends ConsumerWidget {
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    ref.read(authNotifierProvider.notifier).logout();
-                    context.go(AppRoutes.login);
+                  onPressed: () async {
+                    await ref.read(authNotifierProvider.notifier).logout();
+                    if (context.mounted) context.go(AppRoutes.login);
                   },
                   icon: const Icon(Icons.logout, size: 20),
                   label: const Text(
@@ -289,6 +306,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const SplashPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.biometricUnlock,
+        pageBuilder: (context, state) => fadeTransition(
+          context: context,
+          state: state,
+          child: const BiometricUnlockPage(),
         ),
       ),
       GoRoute(
@@ -386,13 +411,23 @@ class _SplashPageState extends ConsumerState<SplashPage>
     // Tente de restaurer l'utilisateur via GET /auth/me
     try {
       final user = await repository.getCurrentUser();
-      debugPrint('=== SPLASH user = ${user.email}');
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
-      // ignore: use_build_context_synchronously
-      context.go(AppRoutes.home);
+
+      // Vérifier si biométrie activée
+      final biometricService = ref.read(biometricServiceProvider);
+      final biometricEnabled = await biometricService.isEnabled();
+
+      if (!mounted) return;
+
+      if (biometricEnabled) {
+        // ignore: use_build_context_synchronously
+        context.go(AppRoutes.biometricUnlock);
+      } else {
+        // ignore: use_build_context_synchronously
+        context.go(AppRoutes.home);
+      }
     } catch (e) {
-      debugPrint('=== SPLASH /auth/me error = $e');
       if (!mounted) return;
       // ignore: use_build_context_synchronously
       context.go(AppRoutes.login);
@@ -413,7 +448,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
               children: [
                 Image.asset(
                   'assets/images/logo_jaune.png',
-                  width: 300,
+                  width: 280,
                   fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 10),
