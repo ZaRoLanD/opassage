@@ -1,0 +1,39 @@
+import 'package:dio/dio.dart';
+import 'package:opassage/features/home/data/dto/room_search_item_dto.dart';
+import 'package:opassage/shared/models/api_response.dart';
+
+class HomeRemoteDatasource {
+  final Dio _dio;
+
+  HomeRemoteDatasource(this._dio);
+
+  Future<RoomSearchPageDto> searchRooms({
+    String? city,
+    String? type,
+    String? neighborhood,
+    int page = 0,
+    int size = 10,
+  }) async {
+    final response = await _dio.get(
+      '/rooms/search',
+      queryParameters: {
+        if (city != null) 'city': city,
+        if (type != null) 'type': type,
+        if (neighborhood != null) 'neighborhood': neighborhood,
+        'page': page,
+        'size': size,
+      },
+    );
+
+    final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as Map<String, dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      return const RoomSearchPageDto();
+    }
+
+    return RoomSearchPageDto.fromJson(apiResponse.data!);
+  }
+}

@@ -68,6 +68,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         );
   }
 
+  // Style commun pour les labels et liens
+  static const _labelStyle = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
@@ -86,7 +93,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
-          // ── Image plein écran en arrière plan ─────
+          // ── Image plein écran ─────────────────────
           Positioned.fill(
             child: Image.asset(
               'assets/images/login_image_fond.png',
@@ -94,7 +101,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
 
-          // ── Overlay dégradé sur l'image ───────────
+          // ── Overlay dégradé ───────────────────────
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -113,7 +120,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
 
-          // ── Logo en haut à gauche ─────────────────
+          // ── Logo ──────────────────────────────────
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             left: 0,
@@ -124,7 +131,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
 
-          // ── Texte accroche sur l'image ────────────
+          // ── Texte accroche ────────────────────────
           Positioned(
             top: size.height * 0.28,
             left: 24,
@@ -147,7 +154,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
 
-          // ── Panel formulaire flottant ─────────────
+          // ── Panel formulaire ──────────────────────
           Positioned(
             top: size.height * 0.40,
             left: 0,
@@ -189,12 +196,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     // ── Identifiant ───────────────────
                     const Text(
                       'Email ou numéro de téléphone*',
-                      style: TextStyle(
-                        fontFamily: AppTextStyles.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: _labelStyle,
                     ),
                     const SizedBox(height: 6),
                     _InputField(
@@ -212,12 +214,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: 12),
 
                     // ── Mot de passe ──────────────────
-                    const Text('Mot de passe*', style: TextStyle(
-                      fontFamily: AppTextStyles.fontFamily,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
-                    )),
+                    const Text('Mot de passe*', style: _labelStyle),
                     const SizedBox(height: 6),
                     _InputField(
                       controller: _passwordController,
@@ -246,9 +243,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () {
-                          // TODO : ForgotPasswordPage
-                        },
+                        onPressed: () {},
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 0,
@@ -259,8 +254,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           'Mot de passe oublié ?',
                           style: TextStyle(
                             color: AppColors.primary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppColors.primary,
                           ),
                         ),
                       ),
@@ -366,18 +363,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           'Pas encore de compte ? ',
                           style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 14,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         GestureDetector(
-                          onTap: () {
-                            // TODO : RegisterPage
-                          },
+                          onTap: () {},
                           child: const Text(
                             "S'inscrire",
                             style: TextStyle(
                               color: AppColors.primary,
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               decoration: TextDecoration.underline,
                               decorationColor: AppColors.primary,
@@ -396,8 +392,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 }
-
-// ── Widgets ───────────────────────────────────────
 
 class _InputField extends StatelessWidget {
   final TextEditingController controller;
@@ -437,6 +431,11 @@ class _InputField extends StatelessWidget {
             obscureText: obscureText,
             keyboardType: keyboardType,
             onChanged: onChanged,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
             decoration: InputDecoration(
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
@@ -447,6 +446,7 @@ class _InputField extends StatelessWidget {
               hintStyle: const TextStyle(
                 color: AppColors.grey,
                 fontSize: 13,
+                fontWeight: FontWeight.w400,
               ),
               suffixIcon: suffixIcon,
             ),

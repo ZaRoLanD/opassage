@@ -1,28 +1,9 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:opassage/core/api/auth_interceptor.dart';
 import 'package:opassage/core/auth/session_manager.dart';
+import 'package:opassage/core/config/app_config.dart';
 import 'package:opassage/core/storage/secure_storage_service.dart';
-
-// ── Helpers ──────────────────────────────────────
-
-String _baseUrl() {
-  if (!dotenv.isInitialized) {
-    debugPrint('⚠️ dotenv non initialisé — fallback utilisé');
-    return _defaultUrl();
-  }
-  return dotenv.env['API_BASE_URL'] ?? _defaultUrl();
-}
-
-String _defaultUrl() {
-  // Téléphone physique WiFi → IP du PC
-  // Émulateur Android → remplacer par 10.0.2.2
-  return kDebugMode
-      ? 'http://192.168.1.2:8080/api'
-      : 'https://api.opassage.com/api';
-}
 
 // ── Providers ────────────────────────────────────
 
@@ -39,7 +20,7 @@ final sessionManagerProvider = Provider<SessionManager>((ref) {
 final baseDioProvider = Provider<Dio>((ref) {
   return Dio(
     BaseOptions(
-      baseUrl: _baseUrl(),
+      baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
       headers: {
@@ -56,7 +37,7 @@ final dioProvider = Provider<Dio>((ref) {
 
   final dio = Dio(
     BaseOptions(
-      baseUrl: _baseUrl(),
+      baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
       headers: {

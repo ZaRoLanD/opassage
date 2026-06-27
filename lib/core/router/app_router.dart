@@ -9,6 +9,7 @@ import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
+import 'package:opassage/features/home/presentation/pages/home_page.dart';
 
 abstract class AppRoutes {
   static const splash = '/splash';
@@ -94,203 +95,6 @@ CustomTransitionPage<T> slideUpTransition<T>({
       );
     },
   );
-}
-
-// ── Page Home ────────────────────────────────────
-
-class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
-
-  @override
-  ConsumerState<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends ConsumerState<HomePage> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      BiometricSetupDialog.showIfNeeded(context, ref);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sessionManager = ref.read(sessionManagerProvider);
-    final user = sessionManager.currentUser;
-
-    return Scaffold(
-      backgroundColor: AppColors.primary,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Logo ─────────────────────────────
-              Center(
-                child: Image.asset(
-                  'assets/images/logo_jaune.png',
-                  width: 140,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // ── Card infos utilisateur ────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.accent.withOpacity(0.3),
-                    width: 1,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Mon profil',
-                      style: TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    if (user != null) ...[
-                      _InfoRow(
-                        icon: Icons.person_outline,
-                        label: 'Prénom',
-                        value: user.firstName ?? '—',
-                      ),
-                      const SizedBox(height: 12),
-                      _InfoRow(
-                        icon: Icons.badge_outlined,
-                        label: 'Nom',
-                        value: user.lastName ?? '—',
-                      ),
-                      const SizedBox(height: 12),
-                      _InfoRow(
-                        icon: Icons.email_outlined,
-                        label: 'Email',
-                        value: user.email,
-                      ),
-                      const SizedBox(height: 12),
-                      _InfoRow(
-                        icon: Icons.shield_outlined,
-                        label: user.roles.length > 1 ? 'Rôles' : 'Rôle',
-                        value: user.roles
-                            .map((r) => r.name.toUpperCase())
-                            .join(', '),
-                      ),
-                      const SizedBox(height: 12),
-                      _InfoRow(
-                        icon: user.isVerified
-                            ? Icons.verified_outlined
-                            : Icons.pending_outlined,
-                        label: 'Statut',
-                        value: user.isVerified ? 'Vérifié' : 'Non vérifié',
-                        valueColor: user.isVerified
-                            ? Colors.greenAccent
-                            : Colors.orangeAccent,
-                      ),
-                    ] else
-                      const Text(
-                        'Chargement...',
-                        style: TextStyle(color: AppColors.white),
-                      ),
-                  ],
-                ),
-              ),
-
-              const Spacer(),
-
-              // ── Bouton déconnexion ────────────────
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    await ref.read(authNotifierProvider.notifier).logout();
-                    if (context.mounted) context.go(AppRoutes.login);
-                  },
-                  icon: const Icon(Icons.logout, size: 20),
-                  label: const Text(
-                    'Se déconnecter',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    elevation: 0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: AppColors.accent, size: 20),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: TextStyle(
-                  color: valueColor ?? AppColors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 // ── Router Provider ──────────────────────────────
@@ -448,10 +252,10 @@ class _SplashPageState extends ConsumerState<SplashPage>
               children: [
                 Image.asset(
                   'assets/images/logo_jaune.png',
-                  width: 280,
+                  width: 320,
                   fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
                 const Text(
                   'On tape jahin poto !',
                   style: AppTextStyles.tagline,

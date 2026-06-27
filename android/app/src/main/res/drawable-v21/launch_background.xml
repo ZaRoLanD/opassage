@@ -6,12 +6,4 @@
     <color android:color="#520b85"/>
     </item>
 
-    <!-- Logo centré -->
-    <item>
-        <bitmap
-            android:src="@drawable/logo_jaune_small"
-            android:gravity="center"
-            android:tileMode="disabled"/>
-    </item>
-
 </layer-list>
