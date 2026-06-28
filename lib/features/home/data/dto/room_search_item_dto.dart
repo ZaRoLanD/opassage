@@ -21,6 +21,10 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
     double? weekendPrice,
     @Default(false) bool isExpress,
     @Default(1) int capacity,
+    // L'API renvoie "latitude"/"longitude" au niveau chambre
+    // (coordonnées de l'établissement parent)
+    @JsonKey(name: 'latitude') double? establishmentLatitude,
+    @JsonKey(name: 'longitude') double? establishmentLongitude,
   }) = _RoomSearchItemDto;
 
   factory RoomSearchItemDto.fromJson(Map<String, dynamic> json) =>

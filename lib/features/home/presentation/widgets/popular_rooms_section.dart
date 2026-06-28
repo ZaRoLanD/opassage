@@ -25,7 +25,7 @@ class PopularRoomsSection extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 6),
         _buildContent(context, ref, homeState),
       ],
     );

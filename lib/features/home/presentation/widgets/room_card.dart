@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
@@ -13,7 +15,7 @@ class RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: onTap ?? () => context.push(AppRoutes.roomDetailPath(room.roomId)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -10,12 +10,24 @@ import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
+import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
+import 'package:opassage/features/room/domain/models/room_detail.dart';
+import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
+import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
+import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
 
 abstract class AppRoutes {
   static const splash = '/splash';
   static const biometricUnlock = '/biometric-unlock';
+  static const search = '/search';
+  static const establishmentRooms = '/search/establishment';
+  static const roomDetail = '/rooms/:roomId';
+  static const booking = '/booking';
   static const login = '/login';
   static const home = '/';
+
+  static String roomDetailPath(String roomId) => '/rooms/$roomId';
 }
 
 // ── Transitions ───────────────────────────────────
@@ -118,6 +130,42 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const BiometricUnlockPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.search,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const SearchMapPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.establishmentRooms,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: EstablishmentRoomsPage(
+            establishment: state.extra as MapEstablishment,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.roomDetail,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: RoomDetailPage(
+            roomId: state.pathParameters['roomId']!,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.booking,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: BookingPage(room: state.extra as RoomDetail),
         ),
       ),
       GoRoute(

@@ -32,7 +32,13 @@ mixin _$RoomSearchItemDto {
   double? get weekdayPrice => throw _privateConstructorUsedError;
   double? get weekendPrice => throw _privateConstructorUsedError;
   bool get isExpress => throw _privateConstructorUsedError;
-  int get capacity => throw _privateConstructorUsedError;
+  int get capacity =>
+      throw _privateConstructorUsedError; // L'API renvoie "latitude"/"longitude" au niveau chambre
+// (coordonnées de l'établissement parent)
+  @JsonKey(name: 'latitude')
+  double? get establishmentLatitude => throw _privateConstructorUsedError;
+  @JsonKey(name: 'longitude')
+  double? get establishmentLongitude => throw _privateConstructorUsedError;
 
   /// Serializes this RoomSearchItemDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -63,7 +69,9 @@ abstract class $RoomSearchItemDtoCopyWith<$Res> {
       double? weekdayPrice,
       double? weekendPrice,
       bool isExpress,
-      int capacity});
+      int capacity,
+      @JsonKey(name: 'latitude') double? establishmentLatitude,
+      @JsonKey(name: 'longitude') double? establishmentLongitude});
 }
 
 /// @nodoc
@@ -94,6 +102,8 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
     Object? weekendPrice = freezed,
     Object? isExpress = null,
     Object? capacity = null,
+    Object? establishmentLatitude = freezed,
+    Object? establishmentLongitude = freezed,
   }) {
     return _then(_value.copyWith(
       roomId: null == roomId
@@ -148,6 +158,14 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
           ? _value.capacity
           : capacity // ignore: cast_nullable_to_non_nullable
               as int,
+      establishmentLatitude: freezed == establishmentLatitude
+          ? _value.establishmentLatitude
+          : establishmentLatitude // ignore: cast_nullable_to_non_nullable
+              as double?,
+      establishmentLongitude: freezed == establishmentLongitude
+          ? _value.establishmentLongitude
+          : establishmentLongitude // ignore: cast_nullable_to_non_nullable
+              as double?,
     ) as $Val);
   }
 }
@@ -173,7 +191,9 @@ abstract class _$$RoomSearchItemDtoImplCopyWith<$Res>
       double? weekdayPrice,
       double? weekendPrice,
       bool isExpress,
-      int capacity});
+      int capacity,
+      @JsonKey(name: 'latitude') double? establishmentLatitude,
+      @JsonKey(name: 'longitude') double? establishmentLongitude});
 }
 
 /// @nodoc
@@ -202,6 +222,8 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
     Object? weekendPrice = freezed,
     Object? isExpress = null,
     Object? capacity = null,
+    Object? establishmentLatitude = freezed,
+    Object? establishmentLongitude = freezed,
   }) {
     return _then(_$RoomSearchItemDtoImpl(
       roomId: null == roomId
@@ -256,6 +278,14 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
           ? _value.capacity
           : capacity // ignore: cast_nullable_to_non_nullable
               as int,
+      establishmentLatitude: freezed == establishmentLatitude
+          ? _value.establishmentLatitude
+          : establishmentLatitude // ignore: cast_nullable_to_non_nullable
+              as double?,
+      establishmentLongitude: freezed == establishmentLongitude
+          ? _value.establishmentLongitude
+          : establishmentLongitude // ignore: cast_nullable_to_non_nullable
+              as double?,
     ));
   }
 }
@@ -276,7 +306,9 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       this.weekdayPrice,
       this.weekendPrice,
       this.isExpress = false,
-      this.capacity = 1});
+      this.capacity = 1,
+      @JsonKey(name: 'latitude') this.establishmentLatitude,
+      @JsonKey(name: 'longitude') this.establishmentLongitude});
 
   factory _$RoomSearchItemDtoImpl.fromJson(Map<String, dynamic> json) =>
       _$$RoomSearchItemDtoImplFromJson(json);
@@ -309,10 +341,18 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
   @override
   @JsonKey()
   final int capacity;
+// L'API renvoie "latitude"/"longitude" au niveau chambre
+// (coordonnées de l'établissement parent)
+  @override
+  @JsonKey(name: 'latitude')
+  final double? establishmentLatitude;
+  @override
+  @JsonKey(name: 'longitude')
+  final double? establishmentLongitude;
 
   @override
   String toString() {
-    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, pricingType: $pricingType, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity)';
+    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, pricingType: $pricingType, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
   }
 
   @override
@@ -343,7 +383,11 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
             (identical(other.isExpress, isExpress) ||
                 other.isExpress == isExpress) &&
             (identical(other.capacity, capacity) ||
-                other.capacity == capacity));
+                other.capacity == capacity) &&
+            (identical(other.establishmentLatitude, establishmentLatitude) ||
+                other.establishmentLatitude == establishmentLatitude) &&
+            (identical(other.establishmentLongitude, establishmentLongitude) ||
+                other.establishmentLongitude == establishmentLongitude));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -362,7 +406,9 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       weekdayPrice,
       weekendPrice,
       isExpress,
-      capacity);
+      capacity,
+      establishmentLatitude,
+      establishmentLongitude);
 
   /// Create a copy of RoomSearchItemDto
   /// with the given fields replaced by the non-null parameter values.
@@ -383,19 +429,22 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
 
 abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   const factory _RoomSearchItemDto(
-      {required final String roomId,
-      required final String roomName,
-      required final String establishmentId,
-      required final String establishmentName,
-      required final String establishmentType,
-      required final String city,
-      required final String neighborhood,
-      final String? coverPhotoUrl,
-      final String? pricingType,
-      final double? weekdayPrice,
-      final double? weekendPrice,
-      final bool isExpress,
-      final int capacity}) = _$RoomSearchItemDtoImpl;
+          {required final String roomId,
+          required final String roomName,
+          required final String establishmentId,
+          required final String establishmentName,
+          required final String establishmentType,
+          required final String city,
+          required final String neighborhood,
+          final String? coverPhotoUrl,
+          final String? pricingType,
+          final double? weekdayPrice,
+          final double? weekendPrice,
+          final bool isExpress,
+          final int capacity,
+          @JsonKey(name: 'latitude') final double? establishmentLatitude,
+          @JsonKey(name: 'longitude') final double? establishmentLongitude}) =
+      _$RoomSearchItemDtoImpl;
 
   factory _RoomSearchItemDto.fromJson(Map<String, dynamic> json) =
       _$RoomSearchItemDtoImpl.fromJson;
@@ -425,7 +474,14 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   @override
   bool get isExpress;
   @override
-  int get capacity;
+  int get capacity; // L'API renvoie "latitude"/"longitude" au niveau chambre
+// (coordonnées de l'établissement parent)
+  @override
+  @JsonKey(name: 'latitude')
+  double? get establishmentLatitude;
+  @override
+  @JsonKey(name: 'longitude')
+  double? get establishmentLongitude;
 
   /// Create a copy of RoomSearchItemDto
   /// with the given fields replaced by the non-null parameter values.

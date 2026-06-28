@@ -35,6 +35,8 @@ class HomeRepository {
       weekendPrice: dto.weekendPrice,
       isExpress: dto.isExpress,
       capacity: dto.capacity,
+      establishmentLatitude: dto.establishmentLatitude,
+      establishmentLongitude: dto.establishmentLongitude,
     )).toList();
   }
 }

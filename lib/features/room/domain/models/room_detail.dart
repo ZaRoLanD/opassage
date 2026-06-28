@@ -1,0 +1,168 @@
+/// Modèles domaine pour le détail d'une chambre.
+
+class RoomDetail {
+  final String id;
+  final String establishmentId;
+  final String? establishmentName;
+  final String name;
+  final String? description;
+  final int capacity;
+  final bool isExpress;
+  final bool isAvailable;
+  final int accessBeforeMinutes;
+  final int cancellationBeforeMinutes;
+  final List<RoomPhoto> photos;
+  final List<RoomPricing> pricings;
+  final List<RoomFeature> features;
+
+  const RoomDetail({
+    required this.id,
+    required this.establishmentId,
+    this.establishmentName,
+    required this.name,
+    this.description,
+    this.capacity = 1,
+    this.isExpress = false,
+    this.isAvailable = true,
+    this.accessBeforeMinutes = 0,
+    this.cancellationBeforeMinutes = 0,
+    this.photos = const [],
+    this.pricings = const [],
+    this.features = const [],
+  });
+
+  /// Photos triées par displayOrder
+  List<RoomPhoto> get sortedPhotos {
+    final copy = [...photos];
+    copy.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    return copy;
+  }
+
+  /// Tarifs triés par durée croissante
+  List<RoomPricing> get sortedPricings {
+    final copy = [...pricings];
+    copy.sort((a, b) => a.durationValue.compareTo(b.durationValue));
+    return copy;
+  }
+
+  /// Features groupées par catégorie (ordre d'insertion préservé)
+  Map<String, List<RoomFeature>> get featuresByCategory {
+    final map = <String, List<RoomFeature>>{};
+    for (final f in features) {
+      map.putIfAbsent(f.categoryName, () => []).add(f);
+    }
+    return map;
+  }
+
+  String get accessLabel {
+    if (accessBeforeMinutes <= 0) return 'Sur réservation';
+    if (accessBeforeMinutes >= 60) {
+      return '${accessBeforeMinutes ~/ 60}h avant';
+    }
+    return '$accessBeforeMinutes min avant';
+  }
+
+  String get cancellationLabel {
+    if (cancellationBeforeMinutes <= 0) return 'Non remboursable';
+    if (cancellationBeforeMinutes >= 60) {
+      return '${cancellationBeforeMinutes ~/ 60}h avant';
+    }
+    return '$cancellationBeforeMinutes min avant';
+  }
+}
+
+// ─────────────────────────────────────────────────
+
+class RoomPhoto {
+  final String id;
+  final String photoUrl;
+  final int displayOrder;
+
+  const RoomPhoto({
+    required this.id,
+    required this.photoUrl,
+    this.displayOrder = 0,
+  });
+}
+
+// ─────────────────────────────────────────────────
+
+class RoomPricing {
+  final String id;
+  final String pricingType;
+  final int durationValue;
+  final double weekdayPrice;
+  final double weekendPrice;
+
+  const RoomPricing({
+    required this.id,
+    required this.pricingType,
+    this.durationValue = 1,
+    this.weekdayPrice = 0,
+    this.weekendPrice = 0,
+  });
+
+  String get typeLabel {
+    switch (pricingType) {
+      case 'SHORT_STAY':
+        return 'Court séjour';
+      case 'LONG_STAY':
+        return 'Long séjour';
+      case 'REPOS':
+        return 'Repos';
+      default:
+        return pricingType;
+    }
+  }
+
+  String get durationLabel {
+    if (durationValue <= 1) return 'Prix / 1 nuitée';
+    if (durationValue == 7) return 'Prix à partir d\'1 semaine';
+    return 'Prix à partir de $durationValue nuitées';
+  }
+
+  String formatPrice(double price) {
+    final s = price.round().toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' '); // espace fine
+      buf.write(s[i]);
+    }
+    return '${buf.toString()} FCFA';
+  }
+
+  String get weekdayLabel => formatPrice(weekdayPrice);
+  String get weekendLabel => formatPrice(weekendPrice);
+}
+
+// ─────────────────────────────────────────────────
+
+class RoomFeature {
+  final String featureName;
+  final String categoryName;
+  final String? featureOptionValue;
+  final String? customValue;
+
+  const RoomFeature({
+    required this.featureName,
+    required this.categoryName,
+    this.featureOptionValue,
+    this.customValue,
+  });
+
+  /// Libellé complet : "2 Chambres" ou "Piscine privé"
+  String get chipLabel {
+    final v = featureOptionValue;
+    if (v != null && v.isNotEmpty && v != 'true' && v != '1') {
+      return '$v $featureName';
+    }
+    return featureName;
+  }
+
+  /// Libellé pour la liste de détails
+  String get detailLabel {
+    final c = customValue;
+    if (c != null && c.isNotEmpty) return '$featureName : $c';
+    return featureName;
+  }
+}

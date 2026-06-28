@@ -22,6 +22,8 @@ _$RoomSearchItemDtoImpl _$$RoomSearchItemDtoImplFromJson(
       weekendPrice: (json['weekendPrice'] as num?)?.toDouble(),
       isExpress: json['isExpress'] as bool? ?? false,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,
+      establishmentLatitude: (json['latitude'] as num?)?.toDouble(),
+      establishmentLongitude: (json['longitude'] as num?)?.toDouble(),
     );
 
 Map<String, dynamic> _$$RoomSearchItemDtoImplToJson(
@@ -40,6 +42,8 @@ Map<String, dynamic> _$$RoomSearchItemDtoImplToJson(
       'weekendPrice': instance.weekendPrice,
       'isExpress': instance.isExpress,
       'capacity': instance.capacity,
+      'latitude': instance.establishmentLatitude,
+      'longitude': instance.establishmentLongitude,
     };
 
 _$RoomSearchPageDtoImpl _$$RoomSearchPageDtoImplFromJson(

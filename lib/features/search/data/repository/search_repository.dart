@@ -1,0 +1,87 @@
+import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
+import 'package:opassage/features/home/domain/models/home_room.dart';
+import 'package:opassage/features/search/data/datasource/search_remote_datasource.dart';
+import 'package:opassage/features/search/domain/models/location.dart';
+
+class SearchRepository {
+  final SearchRemoteDatasource _datasource;
+  final HomeRemoteDatasource _homeDatasource;
+
+  SearchRepository(this._datasource, this._homeDatasource);
+
+  // ── Autocomplétion ────────────────────────────
+
+  Future<List<Location>> searchLocations(String query) async {
+    final dtos = await _datasource.searchLocations(query);
+    return dtos
+        .map((dto) => Location(
+              city: dto.city,
+              neighborhood: dto.neighborhood,
+              displayName: dto.displayName,
+              latitude: dto.latitude,
+              longitude: dto.longitude,
+            ))
+        .toList();
+  }
+
+  // ── Recherche chambres carte (SHORT_STAY uniquement) ──
+
+  Future<List<HomeRoom>> searchRooms({
+    String? city,
+    String? neighborhood,
+    String? type,
+    int page = 0,
+    int size = 20,
+  }) async {
+    final pageDto = await _homeDatasource.searchRooms(
+      city: city,
+      neighborhood: neighborhood,
+      type: type,
+      page: page,
+      size: size,
+    );
+
+    return pageDto.content
+        .where((dto) => dto.pricingType == 'SHORT_STAY')
+        .map(_toRoom)
+        .toList();
+  }
+
+  // ── Toutes les chambres d'un établissement (tous pricingTypes) ──
+
+  Future<List<HomeRoom>> getRoomsForEstablishment({
+    required String establishmentId,
+    required String city,
+    required String neighborhood,
+  }) async {
+    final pageDto = await _homeDatasource.searchRooms(
+      city: city,
+      neighborhood: neighborhood,
+      size: 100, // récupère tout
+    );
+
+    return pageDto.content
+        .where((dto) => dto.establishmentId == establishmentId)
+        .map(_toRoom)
+        .toList();
+  }
+
+  HomeRoom _toRoom(dto) => HomeRoom(
+        roomId: dto.roomId,
+        roomName: dto.roomName,
+        establishmentId: dto.establishmentId,
+        establishmentName: dto.establishmentName,
+        establishmentType: dto.establishmentType,
+        city: dto.city,
+        neighborhood: dto.neighborhood,
+        coverPhotoUrl: ImageUrl.resolve(dto.coverPhotoUrl),
+        pricingType: dto.pricingType,
+        weekdayPrice: dto.weekdayPrice,
+        weekendPrice: dto.weekendPrice,
+        isExpress: dto.isExpress,
+        capacity: dto.capacity,
+        establishmentLatitude: dto.establishmentLatitude,
+        establishmentLongitude: dto.establishmentLongitude,
+      );
+}

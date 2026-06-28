@@ -14,6 +14,8 @@ class HomeRoom {
   final double? weekendPrice;
   final bool isExpress;
   final int capacity;
+  final double? establishmentLatitude;
+  final double? establishmentLongitude;
 
   const HomeRoom({
     required this.roomId,
@@ -29,6 +31,8 @@ class HomeRoom {
     this.weekendPrice,
     this.isExpress = false,
     this.capacity = 1,
+    this.establishmentLatitude,
+    this.establishmentLongitude,
   });
 
   /// Prix affiché — toujours weekdayPrice pour SHORT_STAY
