@@ -5,8 +5,6 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
-import 'package:opassage/features/search/presentation/providers/search_notifier.dart'
-    show searchRepositoryProvider;
 
 // ── Provider ──────────────────────────────────────
 
@@ -14,11 +12,7 @@ import 'package:opassage/features/search/presentation/providers/search_notifier.
 final _establishmentRoomsProvider =
     FutureProvider.family<List<HomeRoom>, MapEstablishment>(
         (ref, establishment) async {
-  return ref.watch(searchRepositoryProvider).getRoomsForEstablishment(
-        establishmentId: establishment.id,
-        city: establishment.city,
-        neighborhood: establishment.neighborhood,
-      );
+  return establishment.rooms;
 });
 
 // ── Page ──────────────────────────────────────────
@@ -255,7 +249,7 @@ class _RoomPricingCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                              color: AppColors.primary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -285,15 +279,19 @@ class _RoomPricingCard extends StatelessWidget {
 
                     // ── Prix semaine ──────────────
                     _PriceRow(
-                      label: 'Tarifs en semaine',
-                      price: _formatPrice(room.weekdayPrice),
+                      label: 'Semaine',
+                      price: room.weekdayPriceLine.isNotEmpty
+                          ? room.weekdayPriceLine
+                          : _formatPrice(room.weekdayPrice),
                     ),
                     const SizedBox(height: 4),
 
                     // ── Prix weekend ──────────────
                     _PriceRow(
-                      label: 'Tarifs en weekend',
-                      price: _formatPrice(room.weekendPrice),
+                      label: 'Weekend',
+                      price: room.weekendPriceLine.isNotEmpty
+                          ? room.weekendPriceLine
+                          : _formatPrice(room.weekendPrice),
                       isWeekend: true,
                     ),
                   ],
@@ -353,7 +351,7 @@ class _PriceRow extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: isWeekend ? AppColors.primary : AppColors.textPrimary,
+            color: AppColors.primary,
           ),
         ),
       ],

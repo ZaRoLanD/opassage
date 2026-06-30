@@ -217,6 +217,24 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     );
   }
 
+  void _openRadiusSheet() {
+    final searchState = ref.read(searchNotifierProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RadiusBottomSheet(
+        currentRadiusKm: searchState.radiusKm,
+        onApply: (radiusKm) {
+          final center = searchState.mapCenter ?? _center;
+          ref
+              .read(searchNotifierProvider.notifier)
+              .setRadiusFilter(center, radiusKm);
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -259,6 +277,10 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                     .clearEstablishment(),
                 onMapEvent: (event) async {
                   if (event is MapEventMoveEnd) {
+                    setState(() {
+                      _center = event.camera.center;
+                      _zoom = event.camera.zoom;
+                    });
                     await _locationService.saveLastLocation(
                       event.camera.center,
                       event.camera.zoom,
@@ -307,6 +329,15 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                       ),
                     )
                   : const Icon(Icons.my_location, color: AppColors.primary),
+            ),
+          ),
+
+          Positioned(
+            right: 16,
+            bottom: bottomOffset + 58,
+            child: _RadiusFilterButton(
+              radiusKm: searchState.radiusKm,
+              onTap: _openRadiusSheet,
             ),
           ),
 
@@ -446,6 +477,243 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
 }
 
 // ── Header ─────────────────────────────────────────
+
+class _RadiusFilterButton extends StatelessWidget {
+  final double? radiusKm;
+  final VoidCallback onTap;
+
+  const _RadiusFilterButton({
+    required this.radiusKm,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = radiusKm != null;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.primary : AppColors.white,
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.radar_outlined,
+                color: isActive ? AppColors.accent : AppColors.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                isActive ? '${radiusKm!.round()} km' : 'Rayon',
+                style: TextStyle(
+                  color: isActive ? AppColors.accent : AppColors.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RadiusBottomSheet extends StatefulWidget {
+  final double? currentRadiusKm;
+  final ValueChanged<double?> onApply;
+
+  const _RadiusBottomSheet({
+    required this.currentRadiusKm,
+    required this.onApply,
+  });
+
+  @override
+  State<_RadiusBottomSheet> createState() => _RadiusBottomSheetState();
+}
+
+class _RadiusBottomSheetState extends State<_RadiusBottomSheet> {
+  static const _steps = [1.0, 2.0, 5.0, 10.0, 15.0, 20.0];
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = widget.currentRadiusKm ?? 2.0;
+    _index = _steps.indexWhere((value) => value == current);
+    if (_index == -1) _index = 1;
+  }
+
+  double get _selectedRadius => _steps[_index];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(28),
+          topRight: Radius.circular(28),
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        20,
+        24,
+        24 + MediaQuery.of(context).padding.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.greyLight,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const Text(
+            'Rayon de recherche',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Filtrer les chambres autour du centre de la carte',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Distance',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              Text(
+                '${_selectedRadius.round()} km',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.primary,
+              inactiveTrackColor: AppColors.greyLight,
+              thumbColor: AppColors.primary,
+              overlayColor: AppColors.primary.withValues(alpha: 0.12),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+              trackHeight: 4,
+            ),
+            child: Slider(
+              min: 0,
+              max: (_steps.length - 1).toDouble(),
+              divisions: _steps.length - 1,
+              value: _index.toDouble(),
+              onChanged: (value) => setState(() => _index = value.round()),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: _steps
+                  .map(
+                    (value) => Text(
+                      '${value.round()}km',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight:
+                            value == _selectedRadius ? FontWeight.w800 : null,
+                        color: value == _selectedRadius
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () {
+                    widget.onApply(null);
+                    Navigator.of(context).pop();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text(
+                    'Réinitialiser',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton(
+                  onPressed: () {
+                    widget.onApply(_selectedRadius);
+                    Navigator.of(context).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.accent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text(
+                    'Appliquer',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _SearchHeader extends StatelessWidget {
   final TextEditingController controller;
@@ -1262,7 +1530,7 @@ class _EstablishmentBottomSheet extends StatelessWidget {
               ],
             ),
           ),
-          if (establishment.minPrice != null)
+          if (establishment.mapPriceLabel.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
@@ -1271,16 +1539,13 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 13, color: AppColors.textSecondary)),
                   Text(
-                    establishment.minPriceLabel,
+                    establishment.mapPriceLabel,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: AppColors.primary,
                     ),
                   ),
-                  const Text(' / nuit',
-                      style: TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary)),
                 ],
               ),
             ),

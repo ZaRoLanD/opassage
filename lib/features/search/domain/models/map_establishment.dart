@@ -40,6 +40,13 @@ class MapEstablishment {
     return prices.reduce((a, b) => a < b ? a : b);
   }
 
+  HomeRoom? get representativePriceRoom {
+    final pricedRooms = rooms.where((r) => r.weekdayPrice != null).toList();
+    if (pricedRooms.isEmpty) return null;
+    pricedRooms.sort((a, b) => a.weekdayPrice!.compareTo(b.weekdayPrice!));
+    return pricedRooms.first;
+  }
+
   /// Prix weekend le plus bas.
   double? get minWeekendPrice {
     final prices =
@@ -62,4 +69,5 @@ class MapEstablishment {
 
   String get minPriceLabel => formatPrice(minPrice);
   String get minWeekendPriceLabel => formatPrice(minWeekendPrice);
+  String get mapPriceLabel => representativePriceRoom?.mapPriceLabel ?? '';
 }

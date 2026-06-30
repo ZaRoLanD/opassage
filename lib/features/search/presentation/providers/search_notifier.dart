@@ -29,6 +29,8 @@ class SearchState {
   final PricingFilter? pricingFilter;
   final double? minBudget;
   final double? maxBudget;
+  final LatLng? radiusCenter;
+  final double? radiusKm;
 
   const SearchState({
     this.suggestions = const [],
@@ -44,6 +46,8 @@ class SearchState {
     this.pricingFilter,
     this.minBudget,
     this.maxBudget,
+    this.radiusCenter,
+    this.radiusKm,
   });
 
   /// Prix minimum parmi toutes les chambres chargées (pour borner le slider)
@@ -71,6 +75,7 @@ class SearchState {
   }
 
   bool get hasBudgetFilter => minBudget != null || maxBudget != null;
+  bool get hasRadiusFilter => radiusCenter != null && radiusKm != null;
 
   SearchState copyWith({
     List<Location>? suggestions,
@@ -86,12 +91,15 @@ class SearchState {
     PricingFilter? pricingFilter,
     double? minBudget,
     double? maxBudget,
+    LatLng? radiusCenter,
+    double? radiusKm,
     bool clearSuggestions = false,
     bool clearError = false,
     bool clearLocation = false,
     bool clearEstablishment = false,
     bool clearPricingFilter = false,
     bool clearBudget = false,
+    bool clearRadius = false,
   }) {
     return SearchState(
       suggestions: clearSuggestions ? [] : suggestions ?? this.suggestions,
@@ -111,6 +119,8 @@ class SearchState {
           clearPricingFilter ? null : pricingFilter ?? this.pricingFilter,
       minBudget: clearBudget ? null : minBudget ?? this.minBudget,
       maxBudget: clearBudget ? null : maxBudget ?? this.maxBudget,
+      radiusCenter: clearRadius ? null : radiusCenter ?? this.radiusCenter,
+      radiusKm: clearRadius ? null : radiusKm ?? this.radiusKm,
     );
   }
 }
@@ -200,13 +210,18 @@ class SearchNotifier extends StateNotifier<SearchState> {
     final coords = results[0] as LatLng?;
     final rooms = results[1] as List<HomeRoom>;
 
-    final establishments = _applyFilters(rooms);
+    final establishments = _applyFilters(
+      rooms,
+      radiusCenter: coords,
+      radiusKm: state.radiusKm,
+    );
 
     state = state.copyWith(
       allRooms: rooms,
       establishments: establishments,
       isLoadingRooms: false,
       mapCenter: coords,
+      radiusCenter: coords,
     );
   }
 
@@ -235,11 +250,16 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood: result.neighborhood,
         type: state.selectedType,
       );
-      final establishments = _applyFilters(rooms);
+      final establishments = _applyFilters(
+        rooms,
+        radiusCenter: position,
+        radiusKm: state.radiusKm,
+      );
       state = state.copyWith(
         allRooms: rooms,
         establishments: establishments,
         isLoadingRooms: false,
+        radiusCenter: position,
       );
     } catch (_) {
       state = state.copyWith(
@@ -332,6 +352,28 @@ class SearchNotifier extends StateNotifier<SearchState> {
       pricingFilter: state.pricingFilter,
       minBudget: min,
       maxBudget: max,
+      radiusCenter: state.radiusCenter,
+      radiusKm: state.radiusKm,
+    );
+  }
+
+  void setRadiusFilter(LatLng center, double? radiusKm) {
+    final establishments = _applyFilters(
+      state.allRooms,
+      pricingFilter: state.pricingFilter,
+      minBudget: state.minBudget,
+      maxBudget: state.maxBudget,
+      radiusCenter: center,
+      radiusKm: radiusKm,
+      clearRadius: radiusKm == null,
+    );
+
+    state = state.copyWith(
+      establishments: establishments,
+      radiusCenter: radiusKm == null ? null : center,
+      radiusKm: radiusKm,
+      clearRadius: radiusKm == null,
+      clearEstablishment: true,
     );
   }
 
@@ -348,10 +390,17 @@ class SearchNotifier extends StateNotifier<SearchState> {
     PricingFilter? pricingFilter,
     double? minBudget,
     double? maxBudget,
+    LatLng? radiusCenter,
+    double? radiusKm,
+    bool clearRadius = false,
   }) {
     pricingFilter ??= state.pricingFilter;
     minBudget ??= state.minBudget;
     maxBudget ??= state.maxBudget;
+    if (!clearRadius) {
+      radiusCenter ??= state.radiusCenter;
+      radiusKm ??= state.radiusKm;
+    }
 
     var filtered = rooms.where((r) {
       // Filtre pricingType
@@ -365,7 +414,28 @@ class SearchNotifier extends StateNotifier<SearchState> {
       return true;
     }).toList();
 
-    return _buildEstablishments(filtered);
+    final establishments = _buildEstablishments(filtered);
+    return _filterByRadius(establishments, radiusCenter, radiusKm);
+  }
+
+  List<MapEstablishment> _filterByRadius(
+    List<MapEstablishment> establishments,
+    LatLng? center,
+    double? radiusKm,
+  ) {
+    if (center == null || radiusKm == null) return establishments;
+
+    const distance = Distance();
+    final maxMeters = radiusKm * 1000;
+    return establishments.where((establishment) {
+      if (!establishment.hasCoordinates) return false;
+      final meters = distance.as(
+        LengthUnit.Meter,
+        center,
+        LatLng(establishment.latitude!, establishment.longitude!),
+      );
+      return meters <= maxMeters;
+    }).toList(growable: false);
   }
 
   /// Prix représentatif d'une chambre (min entre semaine et weekend)
