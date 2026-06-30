@@ -53,6 +53,8 @@
 	<string>O'Passage utilise votre position pour afficher les établissements près de vous.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>O'Passage utilise votre position pour afficher les établissements près de vous.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O'Passage utilise votre galerie pour mettre à jour votre photo de profil.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

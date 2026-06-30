@@ -6,4 +6,9 @@
     <item>
         <color android:color="#520b85"/>
     </item>
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/logo_jaune" />
+    </item>
 </layer-list>
