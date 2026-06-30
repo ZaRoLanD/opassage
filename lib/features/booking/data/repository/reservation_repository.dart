@@ -27,6 +27,16 @@ class ReservationRepository {
     return _fromJson(data);
   }
 
+  Future<List<Reservation>> getMyReservations() async {
+    final data = await _datasource.getMyReservations();
+    return data.map(_fromJson).toList(growable: false);
+  }
+
+  Future<List<Reservation>> getHostReservations() async {
+    final data = await _datasource.getHostReservations();
+    return data.map(_fromJson).toList(growable: false);
+  }
+
   Reservation _fromJson(Map<String, dynamic> j) {
     return Reservation(
       id: j['id']?.toString() ?? '',

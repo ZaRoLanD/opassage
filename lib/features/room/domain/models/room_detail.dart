@@ -108,6 +108,9 @@ class RoomPricing {
   });
 
   bool get isHalfDay => pricingType == 'HALF_DAY';
+  bool get isRepos => pricingType == 'REPOS';
+  bool get isNightlyStay =>
+      pricingType == 'SHORT_STAY' || pricingType == 'LONG_STAY';
 
   String? get timeRangeLabel {
     if (startTime == null || endTime == null) return null;
@@ -131,10 +134,19 @@ class RoomPricing {
 
   String get durationLabel {
     if (isHalfDay && timeRangeLabel != null) return timeRangeLabel!;
+    if (isRepos) {
+      return '$durationValue heure${durationValue > 1 ? 's' : ''}';
+    }
+    if (isNightlyStay) {
+      return '$durationValue nuitée${durationValue > 1 ? 's' : ''}';
+    }
     if (durationValue <= 1) return 'Prix / 1 nuitée';
     if (durationValue == 7) return 'Prix à partir d\'1 semaine';
     return 'Prix à partir de $durationValue nuitées';
   }
+
+  String get weekdayPriceLine => '$durationLabel => $weekdayLabel';
+  String get weekendPriceLine => '$durationLabel => $weekendLabel';
 
   String formatPrice(double price) {
     final s = price.round().toString();
@@ -152,7 +164,9 @@ class RoomPricing {
   static String _shortTime(String value) {
     final parts = value.split(':');
     if (parts.length < 2) return value;
-    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+    final hour = parts[0].padLeft(2, '0');
+    final minute = parts[1].padLeft(2, '0');
+    return minute == '00' ? '${hour}h' : '${hour}h$minute';
   }
 }
 

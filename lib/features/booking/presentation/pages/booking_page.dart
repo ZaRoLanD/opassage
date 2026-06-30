@@ -55,6 +55,17 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     return '${buf.toString()} FCFA';
   }
 
+  bool _isWeekend(DateTime date) =>
+      date.weekday == DateTime.saturday || date.weekday == DateTime.sunday;
+
+  double _priceForDate(RoomPricing pricing, DateTime date) =>
+      _isWeekend(date) ? pricing.weekendPrice : pricing.weekdayPrice;
+
+  String? _weekendPricingMessage() {
+    if (_selectedPricing == null || !_isWeekend(_checkInAt)) return null;
+    return 'Tarif weekend applique automatiquement pour samedi/dimanche.';
+  }
+
   // ── Date/time picker ─────────────────────────────
 
   Future<void> _pickDate() async {
@@ -242,7 +253,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
                 child: _Section(
                   title: 'Tarif',
                   child: SizedBox(
-                    height: 96,
+                    height: 128,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -355,6 +366,8 @@ class _BookingPageState extends ConsumerState<BookingPage> {
                   checkInAt: _checkInAt,
                   guestCount: _guestCount,
                   formatPrice: _formatPrice,
+                  displayedPrice: _priceForDate(_selectedPricing!, _checkInAt),
+                  isWeekendPrice: _isWeekend(_checkInAt),
                 ),
               ),
 
@@ -401,6 +414,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
       bottomNavigationBar: _ConfirmButton(
         isLoading: isLoading,
         enabled: _selectedPricing != null && !isLoading,
+        infoMessage: _weekendPricingMessage(),
         onTap: _submit,
       ),
     );
@@ -554,7 +568,7 @@ class _PricingChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        width: 160,
+        width: 210,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary : AppColors.white,
@@ -584,40 +598,74 @@ class _PricingChip extends StatelessWidget {
                 color: isSelected ? AppColors.accent : AppColors.textSecondary,
               ),
             ),
-            if (pricing.timeRangeLabel != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                pricing.timeRangeLabel!,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? AppColors.white : AppColors.primary,
-                ),
-              ),
-            ],
             const SizedBox(height: 4),
             Text(
-              pricing.weekdayLabel,
+              pricing.durationLabel,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: isSelected ? AppColors.white : AppColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? AppColors.white : AppColors.primary,
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              'weekend : ${pricing.weekendLabel}',
-              style: TextStyle(
-                fontSize: 10,
-                color: isSelected
-                    ? AppColors.white.withValues(alpha: 0.75)
-                    : AppColors.textSecondary,
-              ),
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 8),
+            _PricingPriceLine(
+              label: 'Semaine',
+              value: pricing.weekdayPriceLine,
+              isSelected: isSelected,
+            ),
+            const SizedBox(height: 3),
+            _PricingPriceLine(
+              label: 'Weekend',
+              value: pricing.weekendPriceLine,
+              isSelected: isSelected,
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PricingPriceLine extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool isSelected;
+
+  const _PricingPriceLine({
+    required this.label,
+    required this.value,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 50,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              color: isSelected
+                  ? AppColors.white.withValues(alpha: 0.72)
+                  : AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: isSelected ? AppColors.white : AppColors.textPrimary,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -783,6 +831,8 @@ class _SummaryCard extends StatelessWidget {
   final DateTime checkInAt;
   final int guestCount;
   final String Function(double) formatPrice;
+  final double displayedPrice;
+  final bool isWeekendPrice;
 
   const _SummaryCard({
     required this.room,
@@ -790,6 +840,8 @@ class _SummaryCard extends StatelessWidget {
     required this.checkInAt,
     required this.guestCount,
     required this.formatPrice,
+    required this.displayedPrice,
+    required this.isWeekendPrice,
   });
 
   @override
@@ -837,7 +889,7 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  formatPrice(pricing.weekdayPrice),
+                  formatPrice(displayedPrice),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -903,11 +955,13 @@ class _SummaryRow extends StatelessWidget {
 class _ConfirmButton extends StatelessWidget {
   final bool isLoading;
   final bool enabled;
+  final String? infoMessage;
   final VoidCallback onTap;
 
   const _ConfirmButton({
     required this.isLoading,
     required this.enabled,
+    this.infoMessage,
     required this.onTap,
   });
 
@@ -926,38 +980,63 @@ class _ConfirmButton extends StatelessWidget {
           ),
         ],
       ),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton(
-          onPressed: enabled ? onTap : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
-            foregroundColor: AppColors.accent,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: enabled ? onTap : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                disabledBackgroundColor:
+                    AppColors.primary.withValues(alpha: 0.4),
+                foregroundColor: AppColors.accent,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                elevation: 0,
+              ),
+              child: isLoading
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        color: AppColors.accent,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : const Text(
+                      'Confirmer la réservation',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
             ),
-            elevation: 0,
           ),
-          child: isLoading
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    color: AppColors.accent,
-                    strokeWidth: 2.5,
-                  ),
-                )
-              : const Text(
-                  'Confirmer la réservation',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
+          if (infoMessage != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 14, color: Colors.red.shade700),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    infoMessage!,
+                    style: TextStyle(
+                      color: Colors.red.shade700,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-        ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
