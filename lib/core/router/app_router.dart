@@ -9,6 +9,7 @@ import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
+import 'package:opassage/features/history/presentation/pages/history_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
@@ -23,6 +24,7 @@ abstract class AppRoutes {
   static const establishmentRooms = '/search/establishment';
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
+  static const history = '/history';
   static const login = '/login';
   static const home = '/';
 
@@ -176,6 +178,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: AppRoutes.history,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HistoryPage(),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.login,
         pageBuilder: (context, state) => slideTransition(
           context: context,
@@ -209,6 +219,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
   late Animation<double> _scaleAnim;
+  String _statusLabel = 'Initialisation...';
 
   @override
   void initState() {
@@ -253,10 +264,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final repository = ref.read(authRepositoryProvider);
 
     // Délai minimum pour voir l'animation
-    await Future.delayed(const Duration(milliseconds: 800));
-
-    if (!mounted) return;
-
+    _setStatus('Verification de la session...');
     final hasSession = await sessionManager.hasSession();
     if (!hasSession) {
       if (!mounted) return;
@@ -267,11 +275,13 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
     // Tente de restaurer l'utilisateur via GET /auth/me
     try {
+      _setStatus('Connexion a votre espace...');
       final user = await repository.getCurrentUser();
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
 
       // Vérifier si biométrie activée
+      _setStatus('Preparation de l\'application...');
       final biometricService = ref.read(biometricServiceProvider);
       final biometricEnabled = await biometricService.isEnabled();
 
@@ -289,6 +299,11 @@ class _SplashPageState extends ConsumerState<SplashPage>
       // ignore: use_build_context_synchronously
       context.go(AppRoutes.login);
     }
+  }
+
+  void _setStatus(String value) {
+    if (!mounted) return;
+    setState(() => _statusLabel = value);
   }
 
   @override
@@ -320,6 +335,19 @@ class _SplashPageState extends ConsumerState<SplashPage>
                   child: CircularProgressIndicator(
                     strokeWidth: 3,
                     color: AppColors.accent,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    _statusLabel,
+                    key: ValueKey(_statusLabel),
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

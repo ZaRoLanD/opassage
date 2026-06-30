@@ -36,4 +36,21 @@ class HomeRemoteDatasource {
 
     return RoomSearchPageDto.fromJson(apiResponse.data!);
   }
+
+  Future<List<Map<String, dynamic>>> getActivePromotions() async {
+    final response = await _dio.get('/promotions/active');
+
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Promotions indisponibles');
+    }
+
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
 }

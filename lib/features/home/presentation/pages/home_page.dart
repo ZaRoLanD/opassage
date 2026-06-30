@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:opassage/core/api/dio_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/home/presentation/providers/home_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/features/home/presentation/widgets/home_header.dart';
@@ -19,6 +23,7 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   int _currentTab = 0;
+  bool _isUploadingProfilePhoto = false;
 
   @override
   void initState() {
@@ -35,17 +40,51 @@ class _HomePageState extends ConsumerState<HomePage> {
         .loadRooms(type: homeState.selectedType);
   }
 
+  Future<void> _uploadProfilePhoto() async {
+    if (_isUploadingProfilePhoto) return;
+
+    final image = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 85,
+    );
+    if (image == null) return;
+
+    setState(() => _isUploadingProfilePhoto = true);
+    try {
+      await ref.read(authRepositoryProvider).uploadProfilePhoto(image.path);
+      if (!mounted) return;
+      setState(() => _isUploadingProfilePhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Photo de profil mise à jour')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isUploadingProfilePhoto = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de mettre à jour la photo'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sessionManager = ref.read(sessionManagerProvider);
-    final firstName = sessionManager.currentUser?.firstName ?? 'vous';
+    final currentUser = sessionManager.currentUser;
+    final firstName = currentUser?.firstName ?? 'vous';
     final homeState = ref.watch(homeNotifierProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
       body: Column(
         children: [
-          HomeHeader(firstName: firstName),
+          HomeHeader(
+            firstName: firstName,
+            profilePhotoUrl: currentUser?.profilePhotoUrl,
+            onUploadProfilePhoto: _uploadProfilePhoto,
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _onRefresh,
@@ -65,7 +104,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                           .filterByType(type),
                     ),
                     const SizedBox(height: 24),
-                    const PromoSection(),
+                    PromoSection(
+                      promotions: homeState.promotions,
+                      isLoading: homeState.isLoadingPromotions,
+                    ),
                     const SizedBox(height: 24),
                     const PopularRoomsSection(),
                     const SizedBox(height: 24),
@@ -78,7 +120,17 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       bottomNavigationBar: HomeBottomNavBar(
         currentIndex: _currentTab,
-        onTap: (index) => setState(() => _currentTab = index),
+        onTap: (index) {
+          if (index == 1) {
+            context.go(AppRoutes.search);
+            return;
+          }
+          if (index == 2) {
+            context.go(AppRoutes.history);
+            return;
+          }
+          setState(() => _currentTab = index);
+        },
       ),
     );
   }

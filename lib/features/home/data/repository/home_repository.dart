@@ -1,4 +1,5 @@
 import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
+import 'package:opassage/features/home/domain/models/home_promotion.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 
 class HomeRepository {
@@ -42,5 +43,69 @@ class HomeRepository {
               establishmentLongitude: dto.establishmentLongitude,
             ))
         .toList();
+  }
+
+  Future<List<HomePromotion>> getActivePromotions() async {
+    final promotions = await _datasource.getActivePromotions();
+
+    return promotions.map(_promotionFromJson).toList(growable: false);
+  }
+
+  HomePromotion _promotionFromJson(Map<String, dynamic> json) {
+    final roomsJson = json['rooms'];
+    final rooms = roomsJson is List
+        ? roomsJson
+            .whereType<Map<String, dynamic>>()
+            .map(_promotionRoomFromJson)
+            .toList(growable: false)
+        : const <HomeRoom>[];
+
+    final firstRoomJson =
+        roomsJson is List && roomsJson.isNotEmpty ? roomsJson.first : null;
+
+    return HomePromotion(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString(),
+      imageUrl: json['imageUrl']?.toString(),
+      badgeLabel: firstRoomJson is Map<String, dynamic>
+          ? firstRoomJson['badgeLabel']?.toString()
+          : null,
+      rooms: rooms,
+    );
+  }
+
+  HomeRoom _promotionRoomFromJson(Map<String, dynamic> json) {
+    return HomeRoom(
+      roomId: json['roomId']?.toString() ?? '',
+      roomName: json['roomName']?.toString() ?? '',
+      establishmentId: json['establishmentId']?.toString() ?? '',
+      establishmentName: json['establishmentName']?.toString() ?? '',
+      establishmentType: json['establishmentType']?.toString() ?? 'HOTEL',
+      city: json['city']?.toString() ?? '',
+      neighborhood: json['neighborhood']?.toString() ?? '',
+      coverPhotoUrl: json['roomCoverPhotoUrl']?.toString(),
+      pricingType: json['pricingType']?.toString(),
+      durationValue: _asInt(json['durationValue']),
+      startTime: json['startTime']?.toString(),
+      endTime: json['endTime']?.toString(),
+      weekdayPrice:
+          _asDouble(json['customPrice']) ?? _asDouble(json['weekdayPrice']),
+      weekendPrice: _asDouble(json['weekendPrice']),
+      isExpress: false,
+      capacity: 1,
+    );
+  }
+
+  int? _asInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  double? _asDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
   }
 }

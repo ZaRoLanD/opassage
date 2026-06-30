@@ -1,0 +1,889 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:opassage/core/api/dio_provider.dart';
+import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/booking/domain/models/reservation.dart';
+import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
+import 'package:opassage/shared/models/user_role.dart';
+
+class HistoryPage extends ConsumerStatefulWidget {
+  const HistoryPage({super.key});
+
+  @override
+  ConsumerState<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends ConsumerState<HistoryPage> {
+  static const _pageBackground = Color(0xFFF8F7FC);
+
+  late Future<List<Reservation>> _reservationsFuture;
+  final Set<String> _hiddenReservationIds = {};
+  String _query = '';
+  DateTime? _emissionDateFilter;
+  String? _selectedReservationId;
+
+  @override
+  void initState() {
+    super.initState();
+    _reservationsFuture = _loadReservations();
+  }
+
+  Future<List<Reservation>> _loadReservations() {
+    final user = ref.read(sessionManagerProvider).currentUser;
+    final repository = ref.read(reservationRepositoryProvider);
+    final isHost = user?.roles.contains(UserRole.hote) ?? false;
+    return isHost
+        ? repository.getHostReservations()
+        : repository.getMyReservations();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _reservationsFuture = _loadReservations());
+    await _reservationsFuture;
+  }
+
+  Future<void> _pickEmissionDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _emissionDateFilter ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+                primary: AppColors.primary,
+                onPrimary: AppColors.white,
+              ),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      setState(() => _emissionDateFilter = picked);
+    }
+  }
+
+  void _handleBottomNavTap(int index) {
+    if (index == 0) {
+      context.go(AppRoutes.home);
+      return;
+    }
+    if (index == 1) {
+      context.go(AppRoutes.search);
+      return;
+    }
+    if (index == 2) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Cette section sera branchée prochainement.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _pageBackground,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _refresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  const SliverToBoxAdapter(child: SizedBox(height: 26)),
+                  const SliverToBoxAdapter(child: _HistoryHeader()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 58)),
+                  SliverToBoxAdapter(
+                    child: _HistorySearchBar(
+                      selectedDate: _emissionDateFilter,
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim().toLowerCase()),
+                      onFilterTap: _pickEmissionDate,
+                      onClearDate: () =>
+                          setState(() => _emissionDateFilter = null),
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                  FutureBuilder<List<Reservation>>(
+                    future: _reservationsFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const SliverToBoxAdapter(
+                          child: _HistoryLoading(),
+                        );
+                      }
+
+                      if (snapshot.hasError) {
+                        return SliverToBoxAdapter(
+                          child: _HistoryMessage(
+                            icon: Icons.cloud_off_outlined,
+                            title: 'Historique indisponible',
+                            subtitle: 'Impossible de charger les réservations.',
+                            onRetry: _refresh,
+                          ),
+                        );
+                      }
+
+                      final reservations = _filter(snapshot.data ?? const []);
+                      if (reservations.isEmpty) {
+                        return const SliverToBoxAdapter(
+                          child: _HistoryMessage(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'Aucune réservation',
+                            subtitle:
+                                'Vos réservations apparaîtront ici dès leur création.',
+                          ),
+                        );
+                      }
+
+                      return SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 30),
+                        sliver: SliverList.separated(
+                          itemCount: reservations.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 24),
+                          itemBuilder: (_, index) {
+                            final reservation = reservations[index];
+                            return Dismissible(
+                              key: ValueKey(reservation.id),
+                              direction: DismissDirection.endToStart,
+                              background: const _DeleteSwipeBackground(),
+                              onDismissed: (_) => _hideReservation(reservation),
+                              child: _ReservationHistoryCard(
+                                reservation: reservation,
+                                isSelected:
+                                    _selectedReservationId == reservation.id,
+                                onTap: () => setState(
+                                  () => _selectedReservationId =
+                                      _selectedReservationId == reservation.id
+                                          ? null
+                                          : reservation.id,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 150)),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: HomeBottomNavBar(
+                currentIndex: 2,
+                onTap: _handleBottomNavTap,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _hideReservation(Reservation reservation) {
+    setState(() {
+      _hiddenReservationIds.add(reservation.id);
+      if (_selectedReservationId == reservation.id) {
+        _selectedReservationId = null;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Réservation retirée de la liste'),
+        action: SnackBarAction(
+          label: 'Annuler',
+          onPressed: () => setState(
+            () => _hiddenReservationIds.remove(reservation.id),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Reservation> _filter(List<Reservation> reservations) {
+    return reservations.where((reservation) {
+      if (_hiddenReservationIds.contains(reservation.id)) return false;
+
+      if (_emissionDateFilter != null &&
+          !_sameDate(reservation.createdAt, _emissionDateFilter!)) {
+        return false;
+      }
+
+      if (_query.isEmpty) return true;
+
+      final searchable = [
+        reservation.reservationNumber,
+        reservation.roomName,
+        reservation.establishmentName,
+        reservation.statusLabel,
+        _dateLabel(reservation.createdAt),
+        _shortDateLabel(reservation.createdAt),
+      ].whereType<String>().join(' ').toLowerCase();
+      return searchable.contains(_query);
+    }).toList(growable: false);
+  }
+
+  bool _sameDate(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+class _HistoryHeader extends StatelessWidget {
+  const _HistoryHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: OutlinedButton(
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                side: const BorderSide(color: AppColors.primary, width: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+              child: const Icon(
+                Icons.chevron_left,
+                size: 34,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 40),
+          const Text(
+            'Historique',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistorySearchBar extends StatelessWidget {
+  final DateTime? selectedDate;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onFilterTap;
+  final VoidCallback onClearDate;
+
+  const _HistorySearchBar({
+    required this.selectedDate,
+    required this.onChanged,
+    required this.onFilterTap,
+    required this.onClearDate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 30),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 74,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2F1F6),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE1DFE7)),
+                  ),
+                  child: TextField(
+                    onChanged: onChanged,
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 38,
+                        color: AppColors.primary,
+                      ),
+                      prefixIconConstraints:
+                          BoxConstraints(minWidth: 76, minHeight: 74),
+                      hintText: 'Rechercher',
+                      hintStyle: TextStyle(
+                        color: Color(0xFFA7A3AB),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onFilterTap,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 74,
+                    height: 74,
+                    decoration: BoxDecoration(
+                      color: selectedDate == null
+                          ? const Color(0xFFF2F1F6)
+                          : AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE1DFE7)),
+                    ),
+                    child: Icon(
+                      Icons.filter_alt_outlined,
+                      size: 38,
+                      color: selectedDate == null
+                          ? const Color(0xFF8E8A92)
+                          : AppColors.accent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (selectedDate != null) ...[
+            const SizedBox(height: 12),
+            InputChip(
+              avatar: const Icon(Icons.event, size: 18),
+              label: Text('Émission : ${_shortDateLabel(selectedDate!)}'),
+              onDeleted: onClearDate,
+              backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+              labelStyle: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ReservationHistoryCard extends StatelessWidget {
+  final Reservation reservation;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ReservationHistoryCard({
+    required this.reservation,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _ReservationCardStyle.fromStatus(reservation.status);
+    final selected = isSelected || style.isPrimary;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : style.background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5E1EA)),
+          boxShadow: [
+            if (selected)
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.22),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 28, 18, 18),
+        child: _ReservationCardContent(
+          reservation: reservation,
+          style: style,
+          selected: selected,
+        ),
+      ),
+    );
+  }
+}
+
+class _ReservationCardContent extends StatelessWidget {
+  final Reservation reservation;
+  final _ReservationCardStyle style;
+  final bool selected;
+
+  const _ReservationCardContent({
+    required this.reservation,
+    required this.style,
+    required this.selected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final titleColor = selected ? AppColors.accent : AppColors.primary;
+    final labelColor = selected ? AppColors.white : AppColors.black;
+    final valueColor = selected ? AppColors.white : AppColors.primary;
+    final dividerColor = selected ? AppColors.white : AppColors.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    reservation.roomName,
+                    style: TextStyle(
+                      color: titleColor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    reservation.establishmentName ?? 'Établissement',
+                    style: TextStyle(
+                      color: titleColor,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _StatusPill(
+              label: style.label,
+              icon: style.icon,
+              background: style.pillBackground,
+              foreground: style.pillForeground,
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Divider(color: dividerColor, height: 1.5, thickness: 1.5),
+        const SizedBox(height: 24),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                children: [
+                  _InfoBlock(
+                    icon: Icons.category_outlined,
+                    label: 'TYPE DE RÉSERVATION',
+                    value: _categoryLabel(reservation),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoBlock(
+                    icon: Icons.payments_outlined,
+                    label: 'TARIF',
+                    value: reservation.totalLabel,
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoBlock(
+                    icon: Icons.schedule_outlined,
+                    label: 'PÉRIODE',
+                    value: _timeRangeLabel(reservation),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 22),
+            Expanded(
+              child: Column(
+                children: [
+                  _InfoBlock(
+                    icon: Icons.event_note_outlined,
+                    label: 'DATE D’ÉMISSION',
+                    value: _dateLabel(reservation.createdAt),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoBlock(
+                    icon: Icons.event_available_outlined,
+                    label: 'DATE DÉBUT DE COMMANDE',
+                    value: _shortDateLabel(reservation.checkInAt),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoBlock(
+                    icon: Icons.confirmation_number_outlined,
+                    label: 'RÉFÉRENCE',
+                    value: reservation.reservationNumber,
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: _DetailsLink(color: titleColor),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReservationCardStyle {
+  final String label;
+  final IconData icon;
+  final Color background;
+  final Color pillBackground;
+  final Color pillForeground;
+  final bool isPrimary;
+
+  const _ReservationCardStyle({
+    required this.label,
+    required this.icon,
+    required this.background,
+    required this.pillBackground,
+    required this.pillForeground,
+    this.isPrimary = false,
+  });
+
+  factory _ReservationCardStyle.fromStatus(String status) {
+    switch (status) {
+      case 'PENDING':
+        return const _ReservationCardStyle(
+          label: 'En attente',
+          icon: Icons.schedule,
+          background: Color(0xFFEDEDEE),
+          pillBackground: AppColors.accent,
+          pillForeground: AppColors.primary,
+        );
+      case 'APPROVED':
+        return const _ReservationCardStyle(
+          label: 'Disponible',
+          icon: Icons.check_circle_outline,
+          background: AppColors.white,
+          pillBackground: Color(0xFFDDF8C9),
+          pillForeground: Color(0xFF47712D),
+          isPrimary: true,
+        );
+      case 'CONFIRMED':
+      case 'CHECKED_IN':
+        return const _ReservationCardStyle(
+          label: 'Confirmée',
+          icon: Icons.check_circle_outline,
+          background: Color(0xFFEDEDEE),
+          pillBackground: AppColors.primary,
+          pillForeground: AppColors.accent,
+        );
+      case 'COMPLETED':
+        return const _ReservationCardStyle(
+          label: 'Usée',
+          icon: Icons.done_all,
+          background: AppColors.white,
+          pillBackground: Color(0xFFE7E0EC),
+          pillForeground: AppColors.primary,
+        );
+      case 'REJECTED':
+        return const _ReservationCardStyle(
+          label: 'Refusée',
+          icon: Icons.close,
+          background: AppColors.white,
+          pillBackground: Color(0xFFE90B2F),
+          pillForeground: AppColors.white,
+        );
+      case 'CANCELLED':
+      case 'EXPIRED':
+        return const _ReservationCardStyle(
+          label: 'Indisponible',
+          icon: Icons.close,
+          background: AppColors.white,
+          pillBackground: Color(0xFFE90B2F),
+          pillForeground: AppColors.white,
+        );
+      default:
+        return _ReservationCardStyle(
+          label: status,
+          icon: Icons.info_outline,
+          background: AppColors.white,
+          pillBackground: AppColors.greyLight,
+          pillForeground: AppColors.primary,
+        );
+    }
+  }
+}
+
+class _InfoBlock extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color labelColor;
+  final Color valueColor;
+
+  const _InfoBlock({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.labelColor,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: valueColor, size: 18),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: labelColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color background;
+  final Color foreground;
+
+  const _StatusPill({
+    required this.label,
+    required this.icon,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 13),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 21, color: foreground),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailsLink extends StatelessWidget {
+  final Color color;
+
+  const _DetailsLink({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Détails',
+          style: TextStyle(
+            color: color,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Icon(Icons.chevron_right, color: color, size: 34),
+      ],
+    );
+  }
+}
+
+class _DeleteSwipeBackground extends StatelessWidget {
+  const _DeleteSwipeBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE90B2F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.delete_outline, color: AppColors.white, size: 30),
+          SizedBox(height: 4),
+          Text(
+            'Supprimer',
+            style: TextStyle(
+              color: AppColors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryLoading extends StatelessWidget {
+  const _HistoryLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(top: 80),
+      child: Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      ),
+    );
+  }
+}
+
+class _HistoryMessage extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Future<void> Function()? onRetry;
+
+  const _HistoryMessage({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(30, 80, 30, 0),
+      child: Column(
+        children: [
+          Icon(icon, color: AppColors.primary, size: 56),
+          const SizedBox(height: 18),
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 18),
+            TextButton(
+              onPressed: onRetry,
+              child: const Text('Réessayer'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _categoryLabel(Reservation reservation) {
+  switch (reservation.pricingType) {
+    case 'REPOS':
+      return 'Dayuse/Repos';
+    case 'HALF_DAY':
+      return 'Demie (1/2) journée';
+    case 'SHORT_STAY':
+      return 'Court séjour';
+    case 'LONG_STAY':
+      return 'Long séjour';
+    default:
+      return 'Réservation';
+  }
+}
+
+String _timeRangeLabel(Reservation reservation) {
+  final start = DateFormat('HH:mm').format(reservation.checkInAt);
+  final end = DateFormat('HH:mm').format(reservation.checkOutAt);
+  return 'De $start à $end';
+}
+
+String _dateLabel(DateTime date) {
+  return DateFormat('dd MMM yyyy', 'fr_FR').format(date);
+}
+
+String _shortDateLabel(DateTime date) {
+  return DateFormat('dd/MM/yyyy').format(date);
+}

@@ -42,8 +42,8 @@ class HomeBottomNavBar extends StatelessWidget {
                 onTap: () => onTap(0),
               ),
               _NavItem(
-                icon: Icons.receipt_long_outlined,
-                label: 'Mes nouvelles\ncommandes',
+                icon: Icons.search,
+                label: 'Recherche',
                 selected: currentIndex == 1,
                 onTap: () => onTap(1),
               ),

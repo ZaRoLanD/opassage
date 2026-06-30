@@ -28,6 +28,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
 
   HomeNotifier(this._repository) : super(const HomeState()) {
     loadRooms();
+    loadPromotions();
   }
 
   Future<void> loadRooms({String? type}) async {
@@ -53,6 +54,20 @@ class HomeNotifier extends StateNotifier<HomeState> {
       loadRooms(); // Désélectionner → tout charger
     } else {
       loadRooms(type: type);
+    }
+  }
+
+  Future<void> loadPromotions() async {
+    state = state.copyWith(isLoadingPromotions: true);
+
+    try {
+      final promotions = await _repository.getActivePromotions();
+      state = state.copyWith(
+        promotions: promotions,
+        isLoadingPromotions: false,
+      );
+    } catch (_) {
+      state = state.copyWith(isLoadingPromotions: false);
     }
   }
 }

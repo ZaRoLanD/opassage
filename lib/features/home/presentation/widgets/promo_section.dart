@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/features/home/domain/models/home_promotion.dart';
 
 class PromoSection extends StatefulWidget {
-  const PromoSection({super.key});
+  final List<HomePromotion> promotions;
+  final bool isLoading;
+
+  const PromoSection({
+    super.key,
+    required this.promotions,
+    this.isLoading = false,
+  });
 
   @override
   State<PromoSection> createState() => _PromoSectionState();
@@ -10,10 +19,11 @@ class PromoSection extends StatefulWidget {
 
 class _PromoSectionState extends State<PromoSection> {
   int _currentPage = 0;
-  final int _itemCount = 3;
 
   @override
   Widget build(BuildContext context) {
+    final itemCount = widget.promotions.isEmpty ? 3 : widget.promotions.length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,40 +46,13 @@ class _PromoSectionState extends State<PromoSection> {
           child: PageView.builder(
             padEnds: false,
             controller: PageController(viewportFraction: 0.9),
-            itemCount: _itemCount,
+            itemCount: itemCount,
             onPageChanged: (index) => setState(() => _currentPage = index),
             itemBuilder: (_, index) => Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'PROMO - 25 %',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: widget.promotions.isEmpty
+                  ? const _PromotionPlaceholderCard()
+                  : _PromotionCard(promotion: widget.promotions[index]),
             ),
           ),
         ),
@@ -79,7 +62,7 @@ class _PromoSectionState extends State<PromoSection> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(
-            _itemCount,
+            itemCount,
             (index) => AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -95,6 +78,124 @@ class _PromoSectionState extends State<PromoSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PromotionCard extends StatelessWidget {
+  final HomePromotion promotion;
+
+  const _PromotionCard({required this.promotion});
+
+  @override
+  Widget build(BuildContext context) {
+    final room = promotion.mainRoom;
+    final imageUrl = ImageUrl.resolve(
+      promotion.imageUrl ?? room?.coverPhotoUrl,
+    );
+    final badge = promotion.badgeLabel ?? 'PROMO';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(16),
+        image: imageUrl != null
+            ? DecorationImage(
+                image: NetworkImage(imageUrl),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(
+                  AppColors.primary.withValues(alpha: 0.45),
+                  BlendMode.multiply,
+                ),
+              )
+            : null,
+      ),
+      child: Stack(
+        children: [
+          Positioned(top: 12, left: 12, child: _PromoBadge(label: badge)),
+          Positioned(
+            left: 18,
+            right: 18,
+            bottom: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  promotion.title,
+                  style: const TextStyle(
+                    color: AppColors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (room != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${room.establishmentName} • ${room.city}',
+                    style: const TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromotionPlaceholderCard extends StatelessWidget {
+  const _PromotionPlaceholderCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Stack(
+        children: [
+          Positioned(
+            top: 12,
+            left: 12,
+            child: _PromoBadge(label: 'PROMO - 25 %'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromoBadge extends StatelessWidget {
+  final String label;
+
+  const _PromoBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
