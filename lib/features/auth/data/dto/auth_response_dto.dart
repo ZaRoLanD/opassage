@@ -11,6 +11,7 @@ class AuthResponseDto with _$AuthResponseDto {
     required String lastName,
     required String email,
     required String phoneNumber,
+    String? profilePhotoUrl,
     @Default(false) bool isVerified,
     @Default([]) List<String> roles,
     String? accessToken,

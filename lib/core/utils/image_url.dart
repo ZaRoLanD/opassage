@@ -23,6 +23,7 @@ abstract class ImageUrl {
         .map((segment) => Uri.encodeComponent(segment))
         .join('/');
 
-    return '${uri.scheme}://${uri.host}:${uri.port}/$encodedPath';
+    final port = uri.hasPort ? ':${uri.port}' : '';
+    return '${uri.scheme}://${uri.host}$port/$encodedPath';
   }
 }

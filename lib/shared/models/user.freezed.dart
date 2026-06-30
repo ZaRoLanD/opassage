@@ -26,6 +26,7 @@ mixin _$User {
   String? get firstName => throw _privateConstructorUsedError;
   String? get lastName => throw _privateConstructorUsedError;
   String? get phoneNumber => throw _privateConstructorUsedError;
+  String? get profilePhotoUrl => throw _privateConstructorUsedError;
   bool get isVerified => throw _privateConstructorUsedError;
 
   /// Serializes this User to a JSON map.
@@ -49,6 +50,7 @@ abstract class $UserCopyWith<$Res> {
       String? firstName,
       String? lastName,
       String? phoneNumber,
+      String? profilePhotoUrl,
       bool isVerified});
 }
 
@@ -73,6 +75,7 @@ class _$UserCopyWithImpl<$Res, $Val extends User>
     Object? firstName = freezed,
     Object? lastName = freezed,
     Object? phoneNumber = freezed,
+    Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
   }) {
     return _then(_value.copyWith(
@@ -100,6 +103,10 @@ class _$UserCopyWithImpl<$Res, $Val extends User>
           ? _value.phoneNumber
           : phoneNumber // ignore: cast_nullable_to_non_nullable
               as String?,
+      profilePhotoUrl: freezed == profilePhotoUrl
+          ? _value.profilePhotoUrl
+          : profilePhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       isVerified: null == isVerified
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
@@ -122,6 +129,7 @@ abstract class _$$UserImplCopyWith<$Res> implements $UserCopyWith<$Res> {
       String? firstName,
       String? lastName,
       String? phoneNumber,
+      String? profilePhotoUrl,
       bool isVerified});
 }
 
@@ -143,6 +151,7 @@ class __$$UserImplCopyWithImpl<$Res>
     Object? firstName = freezed,
     Object? lastName = freezed,
     Object? phoneNumber = freezed,
+    Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
   }) {
     return _then(_$UserImpl(
@@ -170,6 +179,10 @@ class __$$UserImplCopyWithImpl<$Res>
           ? _value.phoneNumber
           : phoneNumber // ignore: cast_nullable_to_non_nullable
               as String?,
+      profilePhotoUrl: freezed == profilePhotoUrl
+          ? _value.profilePhotoUrl
+          : profilePhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       isVerified: null == isVerified
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
@@ -188,6 +201,7 @@ class _$UserImpl implements _User {
       this.firstName,
       this.lastName,
       this.phoneNumber,
+      this.profilePhotoUrl,
       this.isVerified = false})
       : _roles = roles;
 
@@ -213,12 +227,14 @@ class _$UserImpl implements _User {
   @override
   final String? phoneNumber;
   @override
+  final String? profilePhotoUrl;
+  @override
   @JsonKey()
   final bool isVerified;
 
   @override
   String toString() {
-    return 'User(id: $id, email: $email, roles: $roles, firstName: $firstName, lastName: $lastName, phoneNumber: $phoneNumber, isVerified: $isVerified)';
+    return 'User(id: $id, email: $email, roles: $roles, firstName: $firstName, lastName: $lastName, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified)';
   }
 
   @override
@@ -235,6 +251,8 @@ class _$UserImpl implements _User {
                 other.lastName == lastName) &&
             (identical(other.phoneNumber, phoneNumber) ||
                 other.phoneNumber == phoneNumber) &&
+            (identical(other.profilePhotoUrl, profilePhotoUrl) ||
+                other.profilePhotoUrl == profilePhotoUrl) &&
             (identical(other.isVerified, isVerified) ||
                 other.isVerified == isVerified));
   }
@@ -249,6 +267,7 @@ class _$UserImpl implements _User {
       firstName,
       lastName,
       phoneNumber,
+      profilePhotoUrl,
       isVerified);
 
   /// Create a copy of User
@@ -275,6 +294,7 @@ abstract class _User implements User {
       final String? firstName,
       final String? lastName,
       final String? phoneNumber,
+      final String? profilePhotoUrl,
       final bool isVerified}) = _$UserImpl;
 
   factory _User.fromJson(Map<String, dynamic> json) = _$UserImpl.fromJson;
@@ -291,6 +311,8 @@ abstract class _User implements User {
   String? get lastName;
   @override
   String? get phoneNumber;
+  @override
+  String? get profilePhotoUrl;
   @override
   bool get isVerified;
 

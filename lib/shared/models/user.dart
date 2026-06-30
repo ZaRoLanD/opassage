@@ -13,6 +13,7 @@ class User with _$User {
     String? firstName,
     String? lastName,
     String? phoneNumber,
+    String? profilePhotoUrl,
     @Default(false) bool isVerified,
   }) = _User;
 

@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/image_url.dart';
 
 class HomeHeader extends StatelessWidget {
   final String firstName;
+  final String? profilePhotoUrl;
+  final VoidCallback? onUploadProfilePhoto;
 
-  const HomeHeader({super.key, required this.firstName});
+  const HomeHeader({
+    super.key,
+    required this.firstName,
+    this.profilePhotoUrl,
+    this.onUploadProfilePhoto,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,30 +32,30 @@ class HomeHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor:
-                            AppColors.accent.withValues(alpha: 0.2),
-                        child: const Icon(Icons.person,
-                            color: AppColors.accent, size: 32),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          decoration: const BoxDecoration(
-                            color: AppColors.accent,
-                            shape: BoxShape.circle,
+                  GestureDetector(
+                    onTap: onUploadProfilePhoto,
+                    child: Stack(
+                      children: [
+                        _ProfileAvatar(profilePhotoUrl: profilePhotoUrl),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: const BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              color: AppColors.primary,
+                              size: 12,
+                            ),
                           ),
-                          child: const Icon(Icons.add,
-                              color: AppColors.primary, size: 12),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -117,6 +125,26 @@ class HomeHeader extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  final String? profilePhotoUrl;
+
+  const _ProfileAvatar({this.profilePhotoUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedUrl = ImageUrl.resolve(profilePhotoUrl);
+
+    return CircleAvatar(
+      radius: 28,
+      backgroundColor: AppColors.accent.withValues(alpha: 0.2),
+      backgroundImage: resolvedUrl != null ? NetworkImage(resolvedUrl) : null,
+      child: resolvedUrl == null
+          ? const Icon(Icons.person, color: AppColors.accent, size: 32)
+          : null,
     );
   }
 }

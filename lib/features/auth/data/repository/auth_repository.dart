@@ -57,6 +57,7 @@ class AuthRepository {
         firstName: dto.firstName,
         lastName: dto.lastName,
         phoneNumber: dto.phoneNumber,
+        profilePhotoUrl: dto.profilePhotoUrl,
         isVerified: dto.isVerified,
         roles: roles,
       );
@@ -92,9 +93,27 @@ class AuthRepository {
 
   // ── Logout ───────────────────────────────────────
 
+  Future<User> uploadProfilePhoto(String filePath) async {
+    final profilePhotoUrl = await _datasource.uploadProfilePhoto(filePath);
+    final currentUser = _sessionManager.currentUser;
+
+    if (currentUser == null) {
+      throw const AuthFailure();
+    }
+
+    final updatedUser = currentUser.copyWith(
+      profilePhotoUrl: profilePhotoUrl,
+    );
+    _sessionManager.setCurrentUser(updatedUser);
+    return updatedUser;
+  }
+
   Future<void> logout() async {
     try {
-      await _datasource.logout();
+      final refreshToken = await _sessionManager.getRefreshToken();
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        await _datasource.logout(refreshToken: refreshToken);
+      }
     } catch (_) {
       // Session locale fermée même si l'appel réseau échoue
     } finally {

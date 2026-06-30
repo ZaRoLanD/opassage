@@ -25,6 +25,7 @@ mixin _$AuthResponseDto {
   String get lastName => throw _privateConstructorUsedError;
   String get email => throw _privateConstructorUsedError;
   String get phoneNumber => throw _privateConstructorUsedError;
+  String? get profilePhotoUrl => throw _privateConstructorUsedError;
   bool get isVerified => throw _privateConstructorUsedError;
   List<String> get roles => throw _privateConstructorUsedError;
   String? get accessToken => throw _privateConstructorUsedError;
@@ -52,6 +53,7 @@ abstract class $AuthResponseDtoCopyWith<$Res> {
       String lastName,
       String email,
       String phoneNumber,
+      String? profilePhotoUrl,
       bool isVerified,
       List<String> roles,
       String? accessToken,
@@ -78,6 +80,7 @@ class _$AuthResponseDtoCopyWithImpl<$Res, $Val extends AuthResponseDto>
     Object? lastName = null,
     Object? email = null,
     Object? phoneNumber = null,
+    Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
     Object? roles = null,
     Object? accessToken = freezed,
@@ -104,6 +107,10 @@ class _$AuthResponseDtoCopyWithImpl<$Res, $Val extends AuthResponseDto>
           ? _value.phoneNumber
           : phoneNumber // ignore: cast_nullable_to_non_nullable
               as String,
+      profilePhotoUrl: freezed == profilePhotoUrl
+          ? _value.profilePhotoUrl
+          : profilePhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       isVerified: null == isVerified
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
@@ -138,6 +145,7 @@ abstract class _$$AuthResponseDtoImplCopyWith<$Res>
       String lastName,
       String email,
       String phoneNumber,
+      String? profilePhotoUrl,
       bool isVerified,
       List<String> roles,
       String? accessToken,
@@ -162,6 +170,7 @@ class __$$AuthResponseDtoImplCopyWithImpl<$Res>
     Object? lastName = null,
     Object? email = null,
     Object? phoneNumber = null,
+    Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
     Object? roles = null,
     Object? accessToken = freezed,
@@ -188,6 +197,10 @@ class __$$AuthResponseDtoImplCopyWithImpl<$Res>
           ? _value.phoneNumber
           : phoneNumber // ignore: cast_nullable_to_non_nullable
               as String,
+      profilePhotoUrl: freezed == profilePhotoUrl
+          ? _value.profilePhotoUrl
+          : profilePhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       isVerified: null == isVerified
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
@@ -217,6 +230,7 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
       required this.lastName,
       required this.email,
       required this.phoneNumber,
+      this.profilePhotoUrl,
       this.isVerified = false,
       final List<String> roles = const [],
       this.accessToken,
@@ -237,6 +251,8 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
   @override
   final String phoneNumber;
   @override
+  final String? profilePhotoUrl;
+  @override
   @JsonKey()
   final bool isVerified;
   final List<String> _roles;
@@ -255,7 +271,7 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
 
   @override
   String toString() {
-    return 'AuthResponseDto(userId: $userId, firstName: $firstName, lastName: $lastName, email: $email, phoneNumber: $phoneNumber, isVerified: $isVerified, roles: $roles, accessToken: $accessToken, refreshToken: $refreshToken)';
+    return 'AuthResponseDto(userId: $userId, firstName: $firstName, lastName: $lastName, email: $email, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified, roles: $roles, accessToken: $accessToken, refreshToken: $refreshToken)';
   }
 
   @override
@@ -271,6 +287,8 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
             (identical(other.email, email) || other.email == email) &&
             (identical(other.phoneNumber, phoneNumber) ||
                 other.phoneNumber == phoneNumber) &&
+            (identical(other.profilePhotoUrl, profilePhotoUrl) ||
+                other.profilePhotoUrl == profilePhotoUrl) &&
             (identical(other.isVerified, isVerified) ||
                 other.isVerified == isVerified) &&
             const DeepCollectionEquality().equals(other._roles, _roles) &&
@@ -289,6 +307,7 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
       lastName,
       email,
       phoneNumber,
+      profilePhotoUrl,
       isVerified,
       const DeepCollectionEquality().hash(_roles),
       accessToken,
@@ -318,6 +337,7 @@ abstract class _AuthResponseDto implements AuthResponseDto {
       required final String lastName,
       required final String email,
       required final String phoneNumber,
+      final String? profilePhotoUrl,
       final bool isVerified,
       final List<String> roles,
       final String? accessToken,
@@ -336,6 +356,8 @@ abstract class _AuthResponseDto implements AuthResponseDto {
   String get email;
   @override
   String get phoneNumber;
+  @override
+  String? get profilePhotoUrl;
   @override
   bool get isVerified;
   @override

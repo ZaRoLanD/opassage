@@ -49,9 +49,31 @@ class AuthRemoteDatasource {
       firstName: dto.firstName,
       lastName: dto.lastName,
       phoneNumber: dto.phoneNumber,
+      profilePhotoUrl: dto.profilePhotoUrl,
       isVerified: dto.isVerified,
       roles: RoleMapper.fromList(dto.roles),
     );
+  }
+
+  Future<String> uploadProfilePhoto(String filePath) async {
+    final response = await _dio.post(
+      '/users/me/profile-photo',
+      data: FormData.fromMap({
+        'photo': await MultipartFile.fromFile(filePath),
+      }),
+      options: Options(contentType: 'multipart/form-data'),
+    );
+
+    final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as Map<String, dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Upload photo indisponible');
+    }
+
+    return apiResponse.data!['profilePhotoUrl']?.toString() ?? '';
   }
 
   Future<ApiResponse<AuthResponseDto>> refresh({
@@ -68,7 +90,10 @@ class AuthRemoteDatasource {
     );
   }
 
-  Future<void> logout() async {
-    await _dio.post('/auth/logout');
+  Future<void> logout({required String refreshToken}) async {
+    await _dio.post(
+      '/auth/logout',
+      data: {'refreshToken': refreshToken},
+    );
   }
 }

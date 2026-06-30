@@ -15,6 +15,7 @@ _$UserImpl _$$UserImplFromJson(Map<String, dynamic> json) => _$UserImpl(
       firstName: json['firstName'] as String?,
       lastName: json['lastName'] as String?,
       phoneNumber: json['phoneNumber'] as String?,
+      profilePhotoUrl: json['profilePhotoUrl'] as String?,
       isVerified: json['isVerified'] as bool? ?? false,
     );
 
@@ -26,6 +27,7 @@ Map<String, dynamic> _$$UserImplToJson(_$UserImpl instance) =>
       'firstName': instance.firstName,
       'lastName': instance.lastName,
       'phoneNumber': instance.phoneNumber,
+      'profilePhotoUrl': instance.profilePhotoUrl,
       'isVerified': instance.isVerified,
     };
 
