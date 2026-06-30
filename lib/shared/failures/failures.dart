@@ -1,32 +1,49 @@
-/// Hiérarchie des erreurs métier.
-/// Utilisé dans les use cases : Either<Failure, T>
+/// Hierarchie des erreurs metier.
+/// Utilise dans les use cases : `Either<Failure, T>`
 abstract class Failure {
   final String message;
   const Failure(this.message);
 }
 
-/// Erreur réseau (pas de connexion, timeout)
+/// Erreur reseau (pas de connexion, timeout)
 class NetworkFailure extends Failure {
-  const NetworkFailure([super.message = 'Erreur réseau. Vérifiez votre connexion.']);
+  const NetworkFailure([
+    super.message = 'Erreur reseau. Verifiez votre connexion.',
+  ]);
 }
 
 /// Erreur serveur (5xx)
 class ServerFailure extends Failure {
-  const ServerFailure([super.message = 'Erreur serveur. Réessayez plus tard.']);
+  const ServerFailure([
+    super.message = 'Erreur serveur. Reessayez plus tard.',
+  ]);
 }
 
-/// Erreur d'authentification (mauvais credentials, token expiré)
+/// Erreur d'authentification (mauvais credentials, token expire)
 class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Email ou mot de passe incorrect.']);
+  const AuthFailure([
+    super.message = 'Email ou mot de passe incorrect.',
+  ]);
 }
 
-/// Erreur métier retournée par le backend (success: false)
+/// Erreur de validation (champs invalides)
+class ValidationFailure extends Failure {
+  const ValidationFailure(super.message);
+}
+
+/// Erreur API metier
 class ApiFailure extends Failure {
   final String? errorCode;
-  const ApiFailure(super.message, {this.errorCode});
+
+  const ApiFailure(
+    super.message, {
+    this.errorCode,
+  });
 }
 
 /// Erreur inconnue
 class UnknownFailure extends Failure {
-  const UnknownFailure([super.message = 'Une erreur inattendue est survenue.']);
+  const UnknownFailure([
+    super.message = 'Une erreur est survenue.',
+  ]);
 }

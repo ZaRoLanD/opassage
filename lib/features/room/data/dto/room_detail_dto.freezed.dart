@@ -678,6 +678,8 @@ mixin _$RoomPricingDto {
   String get id => throw _privateConstructorUsedError;
   String get pricingType => throw _privateConstructorUsedError;
   int get durationValue => throw _privateConstructorUsedError;
+  String? get startTime => throw _privateConstructorUsedError;
+  String? get endTime => throw _privateConstructorUsedError;
   double get weekdayPrice => throw _privateConstructorUsedError;
   double get weekendPrice => throw _privateConstructorUsedError;
 
@@ -701,6 +703,8 @@ abstract class $RoomPricingDtoCopyWith<$Res> {
       {String id,
       String pricingType,
       int durationValue,
+      String? startTime,
+      String? endTime,
       double weekdayPrice,
       double weekendPrice});
 }
@@ -723,6 +727,8 @@ class _$RoomPricingDtoCopyWithImpl<$Res, $Val extends RoomPricingDto>
     Object? id = null,
     Object? pricingType = null,
     Object? durationValue = null,
+    Object? startTime = freezed,
+    Object? endTime = freezed,
     Object? weekdayPrice = null,
     Object? weekendPrice = null,
   }) {
@@ -739,6 +745,14 @@ class _$RoomPricingDtoCopyWithImpl<$Res, $Val extends RoomPricingDto>
           ? _value.durationValue
           : durationValue // ignore: cast_nullable_to_non_nullable
               as int,
+      startTime: freezed == startTime
+          ? _value.startTime
+          : startTime // ignore: cast_nullable_to_non_nullable
+              as String?,
+      endTime: freezed == endTime
+          ? _value.endTime
+          : endTime // ignore: cast_nullable_to_non_nullable
+              as String?,
       weekdayPrice: null == weekdayPrice
           ? _value.weekdayPrice
           : weekdayPrice // ignore: cast_nullable_to_non_nullable
@@ -763,6 +777,8 @@ abstract class _$$RoomPricingDtoImplCopyWith<$Res>
       {String id,
       String pricingType,
       int durationValue,
+      String? startTime,
+      String? endTime,
       double weekdayPrice,
       double weekendPrice});
 }
@@ -783,6 +799,8 @@ class __$$RoomPricingDtoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? pricingType = null,
     Object? durationValue = null,
+    Object? startTime = freezed,
+    Object? endTime = freezed,
     Object? weekdayPrice = null,
     Object? weekendPrice = null,
   }) {
@@ -799,6 +817,14 @@ class __$$RoomPricingDtoImplCopyWithImpl<$Res>
           ? _value.durationValue
           : durationValue // ignore: cast_nullable_to_non_nullable
               as int,
+      startTime: freezed == startTime
+          ? _value.startTime
+          : startTime // ignore: cast_nullable_to_non_nullable
+              as String?,
+      endTime: freezed == endTime
+          ? _value.endTime
+          : endTime // ignore: cast_nullable_to_non_nullable
+              as String?,
       weekdayPrice: null == weekdayPrice
           ? _value.weekdayPrice
           : weekdayPrice // ignore: cast_nullable_to_non_nullable
@@ -818,6 +844,8 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
       {required this.id,
       required this.pricingType,
       this.durationValue = 1,
+      this.startTime,
+      this.endTime,
       this.weekdayPrice = 0,
       this.weekendPrice = 0});
 
@@ -832,6 +860,10 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
   @JsonKey()
   final int durationValue;
   @override
+  final String? startTime;
+  @override
+  final String? endTime;
+  @override
   @JsonKey()
   final double weekdayPrice;
   @override
@@ -840,7 +872,7 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
 
   @override
   String toString() {
-    return 'RoomPricingDto(id: $id, pricingType: $pricingType, durationValue: $durationValue, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice)';
+    return 'RoomPricingDto(id: $id, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice)';
   }
 
   @override
@@ -853,6 +885,9 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
                 other.pricingType == pricingType) &&
             (identical(other.durationValue, durationValue) ||
                 other.durationValue == durationValue) &&
+            (identical(other.startTime, startTime) ||
+                other.startTime == startTime) &&
+            (identical(other.endTime, endTime) || other.endTime == endTime) &&
             (identical(other.weekdayPrice, weekdayPrice) ||
                 other.weekdayPrice == weekdayPrice) &&
             (identical(other.weekendPrice, weekendPrice) ||
@@ -861,8 +896,8 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType, id, pricingType, durationValue, weekdayPrice, weekendPrice);
+  int get hashCode => Object.hash(runtimeType, id, pricingType, durationValue,
+      startTime, endTime, weekdayPrice, weekendPrice);
 
   /// Create a copy of RoomPricingDto
   /// with the given fields replaced by the non-null parameter values.
@@ -886,6 +921,8 @@ abstract class _RoomPricingDto implements RoomPricingDto {
       {required final String id,
       required final String pricingType,
       final int durationValue,
+      final String? startTime,
+      final String? endTime,
       final double weekdayPrice,
       final double weekendPrice}) = _$RoomPricingDtoImpl;
 
@@ -898,6 +935,10 @@ abstract class _RoomPricingDto implements RoomPricingDto {
   String get pricingType;
   @override
   int get durationValue;
+  @override
+  String? get startTime;
+  @override
+  String? get endTime;
   @override
   double get weekdayPrice;
   @override

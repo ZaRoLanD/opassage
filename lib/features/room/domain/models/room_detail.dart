@@ -1,4 +1,5 @@
 /// Modèles domaine pour le détail d'une chambre.
+library;
 
 class RoomDetail {
   final String id;
@@ -91,6 +92,8 @@ class RoomPricing {
   final String id;
   final String pricingType;
   final int durationValue;
+  final String? startTime;
+  final String? endTime;
   final double weekdayPrice;
   final double weekendPrice;
 
@@ -98,9 +101,18 @@ class RoomPricing {
     required this.id,
     required this.pricingType,
     this.durationValue = 1,
+    this.startTime,
+    this.endTime,
     this.weekdayPrice = 0,
     this.weekendPrice = 0,
   });
+
+  bool get isHalfDay => pricingType == 'HALF_DAY';
+
+  String? get timeRangeLabel {
+    if (startTime == null || endTime == null) return null;
+    return '${_shortTime(startTime!)} - ${_shortTime(endTime!)}';
+  }
 
   String get typeLabel {
     switch (pricingType) {
@@ -110,12 +122,15 @@ class RoomPricing {
         return 'Long séjour';
       case 'REPOS':
         return 'Repos';
+      case 'HALF_DAY':
+        return 'Demi journee';
       default:
         return pricingType;
     }
   }
 
   String get durationLabel {
+    if (isHalfDay && timeRangeLabel != null) return timeRangeLabel!;
     if (durationValue <= 1) return 'Prix / 1 nuitée';
     if (durationValue == 7) return 'Prix à partir d\'1 semaine';
     return 'Prix à partir de $durationValue nuitées';
@@ -133,6 +148,12 @@ class RoomPricing {
 
   String get weekdayLabel => formatPrice(weekdayPrice);
   String get weekendLabel => formatPrice(weekendPrice);
+
+  static String _shortTime(String value) {
+    final parts = value.split(':');
+    if (parts.length < 2) return value;
+    return '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+  }
 }
 
 // ─────────────────────────────────────────────────

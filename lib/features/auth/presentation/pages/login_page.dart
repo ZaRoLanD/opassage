@@ -110,10 +110,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   end: Alignment.bottomCenter,
                   stops: const [0.0, 0.35, 0.55, 1.0],
                   colors: [
-                    Colors.black.withOpacity(0.15),
+                    Colors.black.withValues(alpha: 0.15),
                     Colors.transparent,
-                    Colors.black.withOpacity(0.05),
-                    Colors.black.withOpacity(0.1),
+                    Colors.black.withValues(alpha: 0.05),
+                    Colors.black.withValues(alpha: 0.1),
                   ],
                 ),
               ),
@@ -169,7 +169,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.25),
+                    color: Colors.black.withValues(alpha: 0.25),
                     blurRadius: 24,
                     spreadRadius: 2,
                     offset: const Offset(0, -6),
@@ -483,7 +483,7 @@ class _SocialButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),

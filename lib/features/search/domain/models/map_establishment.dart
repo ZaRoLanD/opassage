@@ -28,26 +28,22 @@ class MapEstablishment {
 
   int get roomCount => rooms.length;
 
-  String get typeLabel =>
-      type == 'HOTEL' ? 'Hôtel' : 'Résidence meublée';
+  String get typeLabel => type == 'HOTEL' ? 'Hôtel' : 'Résidence meublée';
 
-  String get typeShortLabel =>
-      type == 'HOTEL' ? 'Hôtel' : 'Résidence';
+  String get typeShortLabel => type == 'HOTEL' ? 'Hôtel' : 'Résidence';
 
   /// Prix weekday le plus bas.
   double? get minPrice {
-    final prices = rooms
-        .where((r) => r.weekdayPrice != null)
-        .map((r) => r.weekdayPrice!);
+    final prices =
+        rooms.where((r) => r.weekdayPrice != null).map((r) => r.weekdayPrice!);
     if (prices.isEmpty) return null;
     return prices.reduce((a, b) => a < b ? a : b);
   }
 
   /// Prix weekend le plus bas.
   double? get minWeekendPrice {
-    final prices = rooms
-        .where((r) => r.weekendPrice != null)
-        .map((r) => r.weekendPrice!);
+    final prices =
+        rooms.where((r) => r.weekendPrice != null).map((r) => r.weekendPrice!);
     if (prices.isEmpty) return null;
     return prices.reduce((a, b) => a < b ? a : b);
   }

@@ -37,8 +37,7 @@ class _PromoSectionState extends State<PromoSection> {
             padEnds: false,
             controller: PageController(viewportFraction: 0.9),
             itemCount: _itemCount,
-            onPageChanged: (index) =>
-                setState(() => _currentPage = index),
+            onPageChanged: (index) => setState(() => _currentPage = index),
             itemBuilder: (_, index) => Padding(
               padding: const EdgeInsets.only(left: 16, right: 8),
               child: Container(

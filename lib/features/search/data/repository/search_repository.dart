@@ -25,14 +25,14 @@ class SearchRepository {
         .toList();
   }
 
-  // ── Recherche chambres carte (SHORT_STAY uniquement) ──
+  // ── Recherche chambres carte (tous pricingTypes) ──
 
   Future<List<HomeRoom>> searchRooms({
     String? city,
     String? neighborhood,
     String? type,
     int page = 0,
-    int size = 20,
+    int size = 100,
   }) async {
     final pageDto = await _homeDatasource.searchRooms(
       city: city,
@@ -42,10 +42,7 @@ class SearchRepository {
       size: size,
     );
 
-    return pageDto.content
-        .where((dto) => dto.pricingType == 'SHORT_STAY')
-        .map(_toRoom)
-        .toList();
+    return pageDto.content.map(_toRoom).toList();
   }
 
   // ── Toutes les chambres d'un établissement (tous pricingTypes) ──
@@ -76,7 +73,12 @@ class SearchRepository {
         city: dto.city,
         neighborhood: dto.neighborhood,
         coverPhotoUrl: ImageUrl.resolve(dto.coverPhotoUrl),
+        establishmentCoverPhotoUrl:
+            ImageUrl.resolve(dto.establishmentCoverPhotoUrl),
         pricingType: dto.pricingType,
+        durationValue: dto.durationValue,
+        startTime: dto.startTime,
+        endTime: dto.endTime,
         weekdayPrice: dto.weekdayPrice,
         weekendPrice: dto.weekendPrice,
         isExpress: dto.isExpress,

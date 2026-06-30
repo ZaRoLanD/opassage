@@ -20,7 +20,9 @@ class SearchRemoteDatasource {
       (json) => json as List<dynamic>,
     );
 
-    if (!apiResponse.success || apiResponse.data == null) return [];
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Recherche lieux indisponible');
+    }
 
     return apiResponse.data!
         .map((e) => LocationDto.fromJson(e as Map<String, dynamic>))

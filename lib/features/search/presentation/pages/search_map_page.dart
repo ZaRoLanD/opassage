@@ -9,8 +9,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/location_service.dart';
+import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
 
 class SearchMapPage extends ConsumerStatefulWidget {
@@ -49,12 +51,9 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     _mapController.move(_center, _zoom);
   }
 
-  /// Obtient le GPS, recentre la carte et lance searchNearMe.
-  /// Gère chaque cas d'échec avec un dialogue actionnable.
   Future<void> _goToMyPosition() async {
     setState(() => _isLocating = true);
 
-    // 1. Services de localisation activés ?
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       if (!mounted) return;
@@ -70,7 +69,6 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       return;
     }
 
-    // 2. Permission accordée ?
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -84,7 +82,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
         icon: Icons.location_off,
         title: 'Accès refusé définitivement',
         message:
-            'L\'accès à votre position a été refusé. Autorisez-le dans les paramètres de l\'application.',
+            'L\'accès à votre position a été refusé. Autorisez-le dans les paramètres.',
         actionLabel: 'Paramètres',
         onAction: Geolocator.openAppSettings,
       );
@@ -104,7 +102,6 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       return;
     }
 
-    // 3. Récupération de la position
     try {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -168,8 +165,8 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Annuler',
-                style: TextStyle(color: AppColors.grey)),
+            child:
+                const Text('Annuler', style: TextStyle(color: AppColors.grey)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -182,8 +179,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
               elevation: 0,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             ),
             child: Text(actionLabel,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -205,6 +201,22 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     FocusScope.of(context).unfocus();
   }
 
+  void _openBudgetSheet() {
+    final searchState = ref.read(searchNotifierProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _BudgetBottomSheet(
+        allRooms: searchState.allRooms,
+        currentMax: searchState.maxBudget,
+        onApply: (min, max) {
+          ref.read(searchNotifierProvider.notifier).setBudgetRange(min, max);
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -215,7 +227,6 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
   Widget build(BuildContext context) {
     final searchState = ref.watch(searchNotifierProvider);
 
-    // Déplace la carte quand selectLocation met à jour mapCenter
     ref.listen<LatLng?>(
       searchNotifierProvider.select((s) => s.mapCenter),
       (_, center) {
@@ -228,22 +239,24 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
 
     final hasResults = searchState.selectedLocation != null ||
         searchState.establishments.isNotEmpty;
-    final bottomOffset =
-        searchState.selectedEstablishment != null ? 280.0 : (hasResults ? 72.0 : 80.0);
+    final bottomOffset = searchState.selectedEstablishment != null
+        ? 300.0
+        : (hasResults ? 72.0 : 80.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // ── Carte ─────────────────────────────────
+          // ── Carte ─────────────────────────────
           if (_isInitialized)
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: _center,
                 initialZoom: _zoom,
-                onTap: (_, __) =>
-                    ref.read(searchNotifierProvider.notifier).clearEstablishment(),
+                onTap: (_, __) => ref
+                    .read(searchNotifierProvider.notifier)
+                    .clearEstablishment(),
                 onMapEvent: (event) async {
                   if (event is MapEventMoveEnd) {
                     await _locationService.saveLastLocation(
@@ -255,15 +268,14 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.opassage.opassage',
                 ),
-                // ── Marqueurs établissements ──────────
                 MarkerLayer(
                   markers: searchState.establishments
                       .where((e) => e.hasCoordinates)
-                      .map((e) => _buildMarker(e, searchState.selectedEstablishment?.id == e.id))
+                      .map((e) => _buildMarker(
+                          e, searchState.selectedEstablishment?.id == e.id))
                       .toList(),
                 ),
               ],
@@ -276,7 +288,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               ),
             ),
 
-          // ── Bouton Ma position ─────────────────────
+          // ── Bouton Ma position ─────────────────
           Positioned(
             right: 16,
             bottom: bottomOffset,
@@ -298,7 +310,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
             ),
           ),
 
-          // ── Header ────────────────────────────────
+          // ── Header ────────────────────────────
           Positioned(
             top: 0,
             left: 0,
@@ -316,13 +328,17 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               onBack: () => Navigator.of(context).pop(),
               onFilterType: (type) =>
                   ref.read(searchNotifierProvider.notifier).filterByType(type),
+              onFilterPricing: (filter) => ref
+                  .read(searchNotifierProvider.notifier)
+                  .setPricingFilter(filter),
+              onBudgetTap: _openBudgetSheet,
             ),
           ),
 
-          // ── Suggestions ───────────────────────────
+          // ── Suggestions ───────────────────────
           if (_showSuggestions && searchState.suggestions.isNotEmpty)
             Positioned(
-              top: 210,
+              top: 240,
               left: 16,
               right: 16,
               child: Material(
@@ -361,10 +377,10 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               ),
             ),
 
-          // ── Loader suggestions ────────────────────
+          // ── Loader suggestions ────────────────
           if (searchState.isLoadingSuggestions)
             const Positioned(
-              top: 215,
+              top: 245,
               left: 0,
               right: 0,
               child: Center(
@@ -379,7 +395,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               ),
             ),
 
-          // ── Barre de résultats (pas d'établissement sélectionné) ──
+          // ── Barre résultats ───────────────────
           if (hasResults && searchState.selectedEstablishment == null)
             Positioned(
               left: 0,
@@ -388,7 +404,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               child: _ResultsBar(searchState: searchState),
             ),
 
-          // ── Bottom sheet établissement ─────────────
+          // ── Bottom sheet établissement ─────────
           if (searchState.selectedEstablishment != null)
             Positioned(
               left: 0,
@@ -396,8 +412,9 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
               bottom: 0,
               child: _EstablishmentBottomSheet(
                 establishment: searchState.selectedEstablishment!,
-                onClose: () =>
-                    ref.read(searchNotifierProvider.notifier).clearEstablishment(),
+                onClose: () => ref
+                    .read(searchNotifierProvider.notifier)
+                    .clearEstablishment(),
                 onViewRooms: () => context.push(
                   AppRoutes.establishmentRooms,
                   extra: searchState.selectedEstablishment,
@@ -413,11 +430,12 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     return Marker(
       point: LatLng(establishment.latitude!, establishment.longitude!),
       width: 200,
-      height: 82, // 68 card + 14 flèche
+      height: 82,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
-        onTap: () =>
-            ref.read(searchNotifierProvider.notifier).selectEstablishment(establishment),
+        onTap: () => ref
+            .read(searchNotifierProvider.notifier)
+            .selectEstablishment(establishment),
         child: _EstablishmentMarker(
           establishment: establishment,
           isSelected: isSelected,
@@ -427,9 +445,483 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
   }
 }
 
-// ── Widgets ───────────────────────────────────────
+// ── Header ─────────────────────────────────────────
 
-/// Marqueur carte horizontal : [○ photo] | prix · quartier · type + flèche bas
+class _SearchHeader extends StatelessWidget {
+  final TextEditingController controller;
+  final bool showSuggestions;
+  final SearchState searchState;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClear;
+  final VoidCallback onBack;
+  final ValueChanged<String> onFilterType;
+  final ValueChanged<PricingFilter> onFilterPricing;
+  final VoidCallback onBudgetTap;
+
+  const _SearchHeader({
+    required this.controller,
+    required this.showSuggestions,
+    required this.searchState,
+    required this.onSearchChanged,
+    required this.onClear,
+    required this.onBack,
+    required this.onFilterType,
+    required this.onFilterPricing,
+    required this.onBudgetTap,
+  });
+
+  String _budgetLabel() {
+    final min = searchState.minBudget;
+    final max = searchState.maxBudget;
+    if (min == null && max == null) return 'Budget';
+    final fMin = min != null ? _fmt(min) : '0';
+    final fMax = max != null ? _fmt(max) : '∞';
+    return '$fMin – $fMax';
+  }
+
+  String _fmt(double v) {
+    final s = v.round().toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasBudget = searchState.hasBudgetFilter;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Titre ──────────────────────────
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: onBack,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.arrow_back,
+                          color: AppColors.white, size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Rechercher',
+                    style: TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // ── Barre de recherche ──────────────
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: TextField(
+                  controller: controller,
+                  onChanged: onSearchChanged,
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    hintText: 'Ville ou quartier...',
+                    hintStyle:
+                        const TextStyle(color: AppColors.grey, fontSize: 14),
+                    prefixIcon:
+                        const Icon(Icons.search, color: AppColors.primary),
+                    suffixIcon: controller.text.isNotEmpty
+                        ? IconButton(
+                            icon:
+                                const Icon(Icons.clear, color: AppColors.grey),
+                            onPressed: onClear,
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // ── Ligne 1 : type établissement ────
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _HeaderChip(
+                      label: 'Hôtel',
+                      icon: Icons.grid_view_rounded,
+                      selected: searchState.selectedType == 'HOTEL',
+                      onTap: () => onFilterType('HOTEL'),
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderChip(
+                      label: 'Résidence',
+                      icon: Icons.home_outlined,
+                      selected: searchState.selectedType == 'RESIDENCE_MEUBLEE',
+                      onTap: () => onFilterType('RESIDENCE_MEUBLEE'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // ── Ligne 2 : pricingType + budget ──
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ...PricingFilter.values.map((f) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _HeaderChip(
+                            label: f.label,
+                            icon: f.icon,
+                            selected: searchState.pricingFilter == f,
+                            onTap: () => onFilterPricing(f),
+                          ),
+                        )),
+                    // ── Chip budget ───────────────
+                    _HeaderChip(
+                      label: _budgetLabel(),
+                      icon: Icons.payments_outlined,
+                      selected: hasBudget,
+                      trailing: const Icon(Icons.keyboard_arrow_down,
+                          color: Colors.white, size: 14),
+                      onTap: onBudgetTap,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  const _HeaderChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.accent
+              : Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              color: selected ? AppColors.primary : AppColors.white,
+              size: 15,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? AppColors.primary : AppColors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 2),
+              trailing!,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Budget BottomSheet ─────────────────────────────
+
+class _BudgetBottomSheet extends StatefulWidget {
+  final List<HomeRoom> allRooms;
+  final double? currentMax;
+  final void Function(double? min, double? max) onApply;
+
+  const _BudgetBottomSheet({
+    required this.allRooms,
+    required this.currentMax,
+    required this.onApply,
+  });
+
+  @override
+  State<_BudgetBottomSheet> createState() => _BudgetBottomSheetState();
+}
+
+class _BudgetBottomSheetState extends State<_BudgetBottomSheet> {
+  // Intervalles fixes — le dernier (100 000) = illimité
+  static const _steps = [
+    3000.0,
+    5000.0,
+    7000.0,
+    10000.0,
+    15000.0,
+    20000.0,
+    30000.0,
+    50000.0,
+    100000.0,
+  ];
+
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.currentMax == null) {
+      _index = _steps.length - 1; // illimité par défaut
+    } else {
+      _index = _steps.indexWhere((s) => s >= widget.currentMax!);
+      if (_index == -1) _index = _steps.length - 1;
+    }
+  }
+
+  bool get _isUnlimited => _index == _steps.length - 1;
+  double get _selectedMax => _steps[_index];
+
+  String _fmt(double v) {
+    final s = v.round().toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
+      buf.write(s[i]);
+    }
+    return '${buf.toString()} FCFA';
+  }
+
+  int _countInBudget() {
+    if (_isUnlimited) return widget.allRooms.length;
+    return widget.allRooms.where((r) {
+      final best = _bestPrice(r);
+      return best <= _selectedMax;
+    }).length;
+  }
+
+  double _bestPrice(HomeRoom r) {
+    final w = r.weekdayPrice ?? double.infinity;
+    final e = r.weekendPrice ?? double.infinity;
+    return w < e ? w : e;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inBudget = _countInBudget();
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(28),
+          topRight: Radius.circular(28),
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          24, 20, 24, 24 + MediaQuery.of(context).padding.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Poignée
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.greyLight,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+
+          // Titre
+          const Text(
+            'Budget maximum',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$inBudget chambre${inBudget > 1 ? 's' : ''} dans ce budget',
+            style:
+                const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 24),
+
+          // ── Fourchette sélectionnée ────────────
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                '0 FCFA',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              Text(
+                _isUnlimited ? 'Illimité' : _fmt(_selectedMax),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // ── Slider ────────────────────────────
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.primary,
+              inactiveTrackColor: AppColors.greyLight,
+              thumbColor: AppColors.primary,
+              overlayColor: AppColors.primary.withValues(alpha: 0.12),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+              trackHeight: 4,
+            ),
+            child: Slider(
+              min: 0,
+              max: (_steps.length - 1).toDouble(),
+              divisions: _steps.length - 1,
+              value: _index.toDouble(),
+              onChanged: (v) => setState(() => _index = v.round()),
+            ),
+          ),
+
+          // ── Labels des intervalles ─────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(_steps.length, (i) {
+                final isSelected = _index == i;
+                final isLast = i == _steps.length - 1;
+                return Text(
+                  isLast ? '+' : '${(_steps[i] / 1000).round()}k',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
+                );
+              }),
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // ── Boutons ────────────────────────────
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () {
+                    widget.onApply(null, null);
+                    Navigator.of(context).pop();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('Réinitialiser',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton(
+                  onPressed: () {
+                    final applyMax = _isUnlimited ? null : _selectedMax;
+                    widget.onApply(null, applyMax);
+                    Navigator.of(context).pop();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.accent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30)),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text(
+                    'Appliquer',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Marqueur carte ────────────────────────────────
+
 class _EstablishmentMarker extends StatelessWidget {
   final MapEstablishment establishment;
   final bool isSelected;
@@ -448,7 +940,6 @@ class _EstablishmentMarker extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // ── Card ─────────────────────────────────
         AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -461,7 +952,8 @@ class _EstablishmentMarker extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withOpacity(isSelected ? 0.35 : 0.18),
+                color: AppColors.primary
+                    .withValues(alpha: isSelected ? 0.35 : 0.18),
                 blurRadius: isSelected ? 14 : 7,
                 offset: const Offset(0, 3),
               ),
@@ -470,16 +962,12 @@ class _EstablishmentMarker extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // ── Photo circulaire ──────────────
               Container(
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary,
-                    width: 2,
-                  ),
+                  border: Border.all(color: AppColors.primary, width: 2),
                 ),
                 child: ClipOval(
                   child: establishment.coverPhotoUrl != null
@@ -492,10 +980,7 @@ class _EstablishmentMarker extends StatelessWidget {
                       : _PlaceholderAvatar(type: establishment.type),
                 ),
               ),
-
               const SizedBox(width: 9),
-
-              // ── Textes ────────────────────────
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -523,20 +1008,17 @@ class _EstablishmentMarker extends StatelessWidget {
                     establishment.typeLabel,
                     style: TextStyle(
                       fontSize: 10,
-                      color: AppColors.primary.withOpacity(0.85),
+                      color: AppColors.primary.withValues(alpha: 0.85),
                       fontWeight: FontWeight.w500,
                       height: 1.2,
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(width: 2),
             ],
           ),
         ),
-
-        // ── Flèche pointant vers le bas ───────────
         CustomPaint(
           size: const Size(18, 14),
           painter: _ArrowPainter(
@@ -550,7 +1032,6 @@ class _EstablishmentMarker extends StatelessWidget {
   }
 }
 
-/// Flèche triangulaire avec bordure — même couleur que le contour de la card
 class _ArrowPainter extends CustomPainter {
   final Color color;
   final Color borderColor;
@@ -566,32 +1047,26 @@ class _ArrowPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
 
-    // Bordure (triangle légèrement plus grand)
     final borderPaint = Paint()
       ..color = borderColor
       ..style = PaintingStyle.fill;
-
     final borderPath = ui.Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
       ..lineTo(cx, size.height)
       ..close();
-
     canvas.drawPath(borderPath, borderPaint);
 
-    // Remplissage blanc (triangle intérieur, insetté)
     const inset = 1.5;
     final fillPaint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
-
     final ratio = (size.height - inset) / size.height;
     final fillPath = ui.Path()
       ..moveTo(inset, 0)
       ..lineTo(size.width - inset, 0)
       ..lineTo(cx, size.height * ratio)
       ..close();
-
     canvas.drawPath(fillPath, fillPaint);
   }
 
@@ -602,7 +1077,6 @@ class _ArrowPainter extends CustomPainter {
       old.borderWidth != borderWidth;
 }
 
-/// Avatar de remplacement quand pas d'image
 class _PlaceholderAvatar extends StatelessWidget {
   final String type;
   const _PlaceholderAvatar({required this.type});
@@ -610,11 +1084,11 @@ class _PlaceholderAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.primary.withOpacity(0.1),
+      color: AppColors.primary.withValues(alpha: 0.1),
       child: Center(
         child: Icon(
           type == 'HOTEL' ? Icons.hotel : Icons.home_work_outlined,
-          color: AppColors.primary.withOpacity(0.5),
+          color: AppColors.primary.withValues(alpha: 0.5),
           size: 22,
         ),
       ),
@@ -622,181 +1096,10 @@ class _PlaceholderAvatar extends StatelessWidget {
   }
 }
 
-/// Header (search bar + filtres) extrait pour lisibilité
-class _SearchHeader extends StatelessWidget {
-  final TextEditingController controller;
-  final bool showSuggestions;
-  final SearchState searchState;
-  final ValueChanged<String> onSearchChanged;
-  final VoidCallback onClear;
-  final VoidCallback onBack;
-  final ValueChanged<String> onFilterType;
+// ── Barre résultats ────────────────────────────────
 
-  const _SearchHeader({
-    required this.controller,
-    required this.showSuggestions,
-    required this.searchState,
-    required this.onSearchChanged,
-    required this.onClear,
-    required this.onBack,
-    required this.onFilterType,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(24),
-          bottomRight: Radius.circular(24),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: onBack,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.arrow_back,
-                          color: AppColors.white, size: 20),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Rechercher',
-                    style: TextStyle(
-                      color: AppColors.accent,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: TextField(
-                  controller: controller,
-                  onChanged: onSearchChanged,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
-                    hintText: 'Ville ou quartier...',
-                    hintStyle:
-                        const TextStyle(color: AppColors.grey, fontSize: 14),
-                    prefixIcon:
-                        const Icon(Icons.search, color: AppColors.primary),
-                    suffixIcon: controller.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, color: AppColors.grey),
-                            onPressed: onClear,
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  _FilterChip(
-                    label: 'Hôtel',
-                    icon: Icons.grid_view_rounded,
-                    selected: searchState.selectedType == 'HOTEL',
-                    onTap: () => onFilterType('HOTEL'),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterChip(
-                    label: 'Résidence',
-                    icon: Icons.home_outlined,
-                    selected: searchState.selectedType == 'RESIDENCE_MEUBLEE',
-                    onTap: () => onFilterType('RESIDENCE_MEUBLEE'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? const Color(0xFFFFD200)
-              : Colors.white.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: selected ? AppColors.primary : AppColors.white,
-              size: 16,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? AppColors.primary : AppColors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Barre basse montrant le nombre d'établissements trouvés
 class _ResultsBar extends StatelessWidget {
   final SearchState searchState;
-
   const _ResultsBar({required this.searchState});
 
   @override
@@ -814,7 +1117,8 @@ class _ResultsBar extends StatelessWidget {
           topRight: Radius.circular(20),
         ),
         boxShadow: [
-          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, -2)),
+          BoxShadow(
+              color: Colors.black12, blurRadius: 8, offset: Offset(0, -2)),
         ],
       ),
       child: searchState.isLoadingRooms
@@ -823,9 +1127,7 @@ class _ResultsBar extends StatelessWidget {
                 height: 20,
                 width: 20,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.primary,
-                ),
+                    strokeWidth: 2, color: AppColors.primary),
               ),
             )
           : Row(
@@ -835,9 +1137,8 @@ class _ResultsBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     total == 0
-                        ? 'Aucun établissement trouvé'
+                        ? 'Aucun établissement pour ces critères'
                         : withCoords == 0
-                            // Établissements trouvés mais sans coordonnées GPS
                             ? '$total établissement${total > 1 ? 's' : ''} trouvé${total > 1 ? 's' : ''} (positions GPS non disponibles)'
                             : '$withCoords marqueur${withCoords > 1 ? 's' : ''} sur la carte — appuyez pour voir',
                     style: const TextStyle(
@@ -853,7 +1154,8 @@ class _ResultsBar extends StatelessWidget {
   }
 }
 
-/// Bottom sheet affiché quand un marqueur est tapé
+// ── Bottom sheet établissement ─────────────────────
+
 class _EstablishmentBottomSheet extends StatelessWidget {
   final MapEstablishment establishment;
   final VoidCallback onClose;
@@ -882,7 +1184,6 @@ class _EstablishmentBottomSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Poignée
           Center(
             child: Container(
               margin: const EdgeInsets.only(top: 12, bottom: 4),
@@ -894,8 +1195,6 @@ class _EstablishmentBottomSheet extends StatelessWidget {
               ),
             ),
           ),
-
-          // Header avec bouton fermer
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
             child: Row(
@@ -929,14 +1228,12 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onClose,
-                  icon: const Icon(Icons.close, color: AppColors.grey, size: 20),
-                  tooltip: 'Fermer',
+                  icon:
+                      const Icon(Icons.close, color: AppColors.grey, size: 20),
                 ),
               ],
             ),
           ),
-
-          // Infos
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Row(
@@ -948,9 +1245,7 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                   child: Text(
                     '${establishment.neighborhood}, ${establishment.city}',
                     style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
+                        fontSize: 12, color: AppColors.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -962,25 +1257,19 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                 Text(
                   '${establishment.roomCount} chambre${establishment.roomCount > 1 ? 's' : ''}',
                   style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
+                      fontSize: 12, color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
-
-          // Prix minimum
           if (establishment.minPrice != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
                 children: [
-                  const Text(
-                    'À partir de ',
-                    style: TextStyle(
-                        fontSize: 13, color: AppColors.textSecondary),
-                  ),
+                  const Text('À partir de ',
+                      style: TextStyle(
+                          fontSize: 13, color: AppColors.textSecondary)),
                   Text(
                     establishment.minPriceLabel,
                     style: const TextStyle(
@@ -989,16 +1278,12 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                       color: AppColors.primary,
                     ),
                   ),
-                  const Text(
-                    ' / nuit',
-                    style: TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary),
-                  ),
+                  const Text(' / nuit',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
                 ],
               ),
             ),
-
-          // Bouton Voir les chambres
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
             child: SizedBox(
@@ -1010,16 +1295,12 @@ class _EstablishmentBottomSheet extends StatelessWidget {
                   foregroundColor: AppColors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
+                      borderRadius: BorderRadius.circular(30)),
                   elevation: 0,
                 ),
                 child: const Text(
                   'Voir les chambres',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

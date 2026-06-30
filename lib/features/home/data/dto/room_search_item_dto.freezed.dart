@@ -28,7 +28,11 @@ mixin _$RoomSearchItemDto {
   String get city => throw _privateConstructorUsedError;
   String get neighborhood => throw _privateConstructorUsedError;
   String? get coverPhotoUrl => throw _privateConstructorUsedError;
+  String? get establishmentCoverPhotoUrl => throw _privateConstructorUsedError;
   String? get pricingType => throw _privateConstructorUsedError;
+  int? get durationValue => throw _privateConstructorUsedError;
+  String? get startTime => throw _privateConstructorUsedError;
+  String? get endTime => throw _privateConstructorUsedError;
   double? get weekdayPrice => throw _privateConstructorUsedError;
   double? get weekendPrice => throw _privateConstructorUsedError;
   bool get isExpress => throw _privateConstructorUsedError;
@@ -65,7 +69,11 @@ abstract class $RoomSearchItemDtoCopyWith<$Res> {
       String city,
       String neighborhood,
       String? coverPhotoUrl,
+      String? establishmentCoverPhotoUrl,
       String? pricingType,
+      int? durationValue,
+      String? startTime,
+      String? endTime,
       double? weekdayPrice,
       double? weekendPrice,
       bool isExpress,
@@ -97,7 +105,11 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
+    Object? establishmentCoverPhotoUrl = freezed,
     Object? pricingType = freezed,
+    Object? durationValue = freezed,
+    Object? startTime = freezed,
+    Object? endTime = freezed,
     Object? weekdayPrice = freezed,
     Object? weekendPrice = freezed,
     Object? isExpress = null,
@@ -138,9 +150,25 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
           ? _value.coverPhotoUrl
           : coverPhotoUrl // ignore: cast_nullable_to_non_nullable
               as String?,
+      establishmentCoverPhotoUrl: freezed == establishmentCoverPhotoUrl
+          ? _value.establishmentCoverPhotoUrl
+          : establishmentCoverPhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       pricingType: freezed == pricingType
           ? _value.pricingType
           : pricingType // ignore: cast_nullable_to_non_nullable
+              as String?,
+      durationValue: freezed == durationValue
+          ? _value.durationValue
+          : durationValue // ignore: cast_nullable_to_non_nullable
+              as int?,
+      startTime: freezed == startTime
+          ? _value.startTime
+          : startTime // ignore: cast_nullable_to_non_nullable
+              as String?,
+      endTime: freezed == endTime
+          ? _value.endTime
+          : endTime // ignore: cast_nullable_to_non_nullable
               as String?,
       weekdayPrice: freezed == weekdayPrice
           ? _value.weekdayPrice
@@ -187,7 +215,11 @@ abstract class _$$RoomSearchItemDtoImplCopyWith<$Res>
       String city,
       String neighborhood,
       String? coverPhotoUrl,
+      String? establishmentCoverPhotoUrl,
       String? pricingType,
+      int? durationValue,
+      String? startTime,
+      String? endTime,
       double? weekdayPrice,
       double? weekendPrice,
       bool isExpress,
@@ -217,7 +249,11 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
+    Object? establishmentCoverPhotoUrl = freezed,
     Object? pricingType = freezed,
+    Object? durationValue = freezed,
+    Object? startTime = freezed,
+    Object? endTime = freezed,
     Object? weekdayPrice = freezed,
     Object? weekendPrice = freezed,
     Object? isExpress = null,
@@ -258,9 +294,25 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
           ? _value.coverPhotoUrl
           : coverPhotoUrl // ignore: cast_nullable_to_non_nullable
               as String?,
+      establishmentCoverPhotoUrl: freezed == establishmentCoverPhotoUrl
+          ? _value.establishmentCoverPhotoUrl
+          : establishmentCoverPhotoUrl // ignore: cast_nullable_to_non_nullable
+              as String?,
       pricingType: freezed == pricingType
           ? _value.pricingType
           : pricingType // ignore: cast_nullable_to_non_nullable
+              as String?,
+      durationValue: freezed == durationValue
+          ? _value.durationValue
+          : durationValue // ignore: cast_nullable_to_non_nullable
+              as int?,
+      startTime: freezed == startTime
+          ? _value.startTime
+          : startTime // ignore: cast_nullable_to_non_nullable
+              as String?,
+      endTime: freezed == endTime
+          ? _value.endTime
+          : endTime // ignore: cast_nullable_to_non_nullable
               as String?,
       weekdayPrice: freezed == weekdayPrice
           ? _value.weekdayPrice
@@ -302,7 +354,11 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       required this.city,
       required this.neighborhood,
       this.coverPhotoUrl,
+      this.establishmentCoverPhotoUrl,
       this.pricingType,
+      this.durationValue,
+      this.startTime,
+      this.endTime,
       this.weekdayPrice,
       this.weekendPrice,
       this.isExpress = false,
@@ -330,7 +386,15 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
   @override
   final String? coverPhotoUrl;
   @override
+  final String? establishmentCoverPhotoUrl;
+  @override
   final String? pricingType;
+  @override
+  final int? durationValue;
+  @override
+  final String? startTime;
+  @override
+  final String? endTime;
   @override
   final double? weekdayPrice;
   @override
@@ -352,7 +416,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
 
   @override
   String toString() {
-    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, pricingType: $pricingType, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
+    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, establishmentCoverPhotoUrl: $establishmentCoverPhotoUrl, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
   }
 
   @override
@@ -374,8 +438,17 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
                 other.neighborhood == neighborhood) &&
             (identical(other.coverPhotoUrl, coverPhotoUrl) ||
                 other.coverPhotoUrl == coverPhotoUrl) &&
+            (identical(other.establishmentCoverPhotoUrl,
+                    establishmentCoverPhotoUrl) ||
+                other.establishmentCoverPhotoUrl ==
+                    establishmentCoverPhotoUrl) &&
             (identical(other.pricingType, pricingType) ||
                 other.pricingType == pricingType) &&
+            (identical(other.durationValue, durationValue) ||
+                other.durationValue == durationValue) &&
+            (identical(other.startTime, startTime) ||
+                other.startTime == startTime) &&
+            (identical(other.endTime, endTime) || other.endTime == endTime) &&
             (identical(other.weekdayPrice, weekdayPrice) ||
                 other.weekdayPrice == weekdayPrice) &&
             (identical(other.weekendPrice, weekendPrice) ||
@@ -392,23 +465,28 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      roomId,
-      roomName,
-      establishmentId,
-      establishmentName,
-      establishmentType,
-      city,
-      neighborhood,
-      coverPhotoUrl,
-      pricingType,
-      weekdayPrice,
-      weekendPrice,
-      isExpress,
-      capacity,
-      establishmentLatitude,
-      establishmentLongitude);
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        roomId,
+        roomName,
+        establishmentId,
+        establishmentName,
+        establishmentType,
+        city,
+        neighborhood,
+        coverPhotoUrl,
+        establishmentCoverPhotoUrl,
+        pricingType,
+        durationValue,
+        startTime,
+        endTime,
+        weekdayPrice,
+        weekendPrice,
+        isExpress,
+        capacity,
+        establishmentLatitude,
+        establishmentLongitude
+      ]);
 
   /// Create a copy of RoomSearchItemDto
   /// with the given fields replaced by the non-null parameter values.
@@ -437,7 +515,11 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
           required final String city,
           required final String neighborhood,
           final String? coverPhotoUrl,
+          final String? establishmentCoverPhotoUrl,
           final String? pricingType,
+          final int? durationValue,
+          final String? startTime,
+          final String? endTime,
           final double? weekdayPrice,
           final double? weekendPrice,
           final bool isExpress,
@@ -466,7 +548,15 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   @override
   String? get coverPhotoUrl;
   @override
+  String? get establishmentCoverPhotoUrl;
+  @override
   String? get pricingType;
+  @override
+  int? get durationValue;
+  @override
+  String? get startTime;
+  @override
+  String? get endTime;
   @override
   double? get weekdayPrice;
   @override

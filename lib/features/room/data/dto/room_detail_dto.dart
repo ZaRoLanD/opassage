@@ -44,6 +44,8 @@ class RoomPricingDto with _$RoomPricingDto {
     required String id,
     required String pricingType,
     @Default(1) int durationValue,
+    String? startTime,
+    String? endTime,
     @Default(0) double weekdayPrice,
     @Default(0) double weekendPrice,
   }) = _RoomPricingDto;

@@ -22,21 +22,25 @@ class HomeRepository {
     return pageDto.content
         .where((dto) => dto.pricingType == 'SHORT_STAY')
         .map((dto) => HomeRoom(
-      roomId: dto.roomId,
-      roomName: dto.roomName,
-      establishmentId: dto.establishmentId,
-      establishmentName: dto.establishmentName,
-      establishmentType: dto.establishmentType,
-      city: dto.city,
-      neighborhood: dto.neighborhood,
-      coverPhotoUrl: dto.coverPhotoUrl,
-      pricingType: dto.pricingType,
-      weekdayPrice: dto.weekdayPrice,
-      weekendPrice: dto.weekendPrice,
-      isExpress: dto.isExpress,
-      capacity: dto.capacity,
-      establishmentLatitude: dto.establishmentLatitude,
-      establishmentLongitude: dto.establishmentLongitude,
-    )).toList();
+              roomId: dto.roomId,
+              roomName: dto.roomName,
+              establishmentId: dto.establishmentId,
+              establishmentName: dto.establishmentName,
+              establishmentType: dto.establishmentType,
+              city: dto.city,
+              neighborhood: dto.neighborhood,
+              coverPhotoUrl: dto.coverPhotoUrl,
+              pricingType: dto.pricingType,
+              durationValue: dto.durationValue,
+              startTime: dto.startTime,
+              endTime: dto.endTime,
+              weekdayPrice: dto.weekdayPrice,
+              weekendPrice: dto.weekendPrice,
+              isExpress: dto.isExpress,
+              capacity: dto.capacity,
+              establishmentLatitude: dto.establishmentLatitude,
+              establishmentLongitude: dto.establishmentLongitude,
+            ))
+        .toList();
   }
 }

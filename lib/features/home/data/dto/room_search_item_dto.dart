@@ -1,3 +1,5 @@
+// ignore_for_file: invalid_annotation_target
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'room_search_item_dto.freezed.dart';
@@ -16,7 +18,11 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
     required String city,
     required String neighborhood,
     String? coverPhotoUrl,
+    String? establishmentCoverPhotoUrl,
     String? pricingType,
+    int? durationValue,
+    String? startTime,
+    String? endTime,
     double? weekdayPrice,
     double? weekendPrice,
     @Default(false) bool isExpress,

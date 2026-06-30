@@ -5,45 +5,15 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
-import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
-
-// ── Enum filtres pricingType ──────────────────────
-
-enum PricingFilter {
-  repos(
-    label: 'Repos / Dayuse (1H/2H/3H)',
-    icon: Icons.bedtime_outlined,
-    types: ['REPOS'],
-  ),
-  courtLong(
-    label: 'Court / Long Séjour',
-    icon: Icons.bed_outlined,
-    types: ['SHORT_STAY', 'LONG_STAY'],
-  ),
-  halfDay(
-    label: 'Demi Journée',
-    icon: Icons.wb_twilight,
-    types: ['HALF_DAY'],
-  );
-
-  final String label;
-  final IconData icon;
-  final List<String> types;
-
-  const PricingFilter({
-    required this.label,
-    required this.icon,
-    required this.types,
-  });
-
-  bool matches(String? pricingType) => types.contains(pricingType);
-}
+import 'package:opassage/features/search/presentation/providers/search_notifier.dart'
+    show searchRepositoryProvider;
 
 // ── Provider ──────────────────────────────────────
 
 /// Charge toutes les chambres de l'établissement (tous pricingTypes).
-final _establishmentRoomsProvider = FutureProvider.family<List<HomeRoom>,
-    MapEstablishment>((ref, establishment) async {
+final _establishmentRoomsProvider =
+    FutureProvider.family<List<HomeRoom>, MapEstablishment>(
+        (ref, establishment) async {
   return ref.watch(searchRepositoryProvider).getRoomsForEstablishment(
         establishmentId: establishment.id,
         city: establishment.city,
@@ -53,24 +23,14 @@ final _establishmentRoomsProvider = FutureProvider.family<List<HomeRoom>,
 
 // ── Page ──────────────────────────────────────────
 
-class EstablishmentRoomsPage extends ConsumerStatefulWidget {
+class EstablishmentRoomsPage extends ConsumerWidget {
   final MapEstablishment establishment;
 
   const EstablishmentRoomsPage({super.key, required this.establishment});
 
   @override
-  ConsumerState<EstablishmentRoomsPage> createState() =>
-      _EstablishmentRoomsPageState();
-}
-
-class _EstablishmentRoomsPageState
-    extends ConsumerState<EstablishmentRoomsPage> {
-  PricingFilter _selected = PricingFilter.repos;
-
-  @override
-  Widget build(BuildContext context) {
-    final asyncRooms =
-        ref.watch(_establishmentRoomsProvider(widget.establishment));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncRooms = ref.watch(_establishmentRoomsProvider(establishment));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -78,8 +38,7 @@ class _EstablishmentRoomsPageState
         slivers: [
           // ── SliverAppBar ─────────────────────────
           SliverAppBar(
-            expandedHeight:
-                widget.establishment.coverPhotoUrl != null ? 220 : 120,
+            expandedHeight: establishment.coverPhotoUrl != null ? 220 : 120,
             pinned: true,
             backgroundColor: AppColors.primary,
             leading: GestureDetector(
@@ -87,7 +46,7 @@ class _EstablishmentRoomsPageState
               child: Container(
                 margin: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.arrow_back, color: AppColors.white),
@@ -95,7 +54,7 @@ class _EstablishmentRoomsPageState
             ),
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
-                widget.establishment.name,
+                establishment.name,
                 style: const TextStyle(
                   color: AppColors.white,
                   fontSize: 16,
@@ -105,9 +64,9 @@ class _EstablishmentRoomsPageState
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              background: widget.establishment.coverPhotoUrl != null
+              background: establishment.coverPhotoUrl != null
                   ? Image.network(
-                      widget.establishment.coverPhotoUrl!,
+                      establishment.coverPhotoUrl!,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) =>
                           Container(color: AppColors.primary),
@@ -123,16 +82,15 @@ class _EstablishmentRoomsPageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Type badge
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: AppColors.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      widget.establishment.typeLabel,
+                      establishment.typeLabel,
                       style: const TextStyle(
                         color: AppColors.primary,
                         fontSize: 12,
@@ -141,14 +99,13 @@ class _EstablishmentRoomsPageState
                     ),
                   ),
                   const SizedBox(height: 8),
-
                   Row(
                     children: [
                       const Icon(Icons.location_on_outlined,
                           size: 15, color: AppColors.textSecondary),
                       const SizedBox(width: 4),
                       Text(
-                        '${widget.establishment.neighborhood}, ${widget.establishment.city}',
+                        '${establishment.neighborhood}, ${establishment.city}',
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondary,
@@ -157,31 +114,6 @@ class _EstablishmentRoomsPageState
                     ],
                   ),
                 ],
-              ),
-            ),
-          ),
-
-          // ── Chips pricingType ─────────────────────
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 4),
-              child: SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: PricingFilter.values.map((filter) {
-                    final isSelected = _selected == filter;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: _FilterChip(
-                        filter: filter,
-                        isSelected: isSelected,
-                        onTap: () => setState(() => _selected = filter),
-                      ),
-                    );
-                  }).toList(),
-                ),
               ),
             ),
           ),
@@ -201,11 +133,7 @@ class _EstablishmentRoomsPageState
                 ),
               ),
             ),
-            data: (allRooms) {
-              final rooms = allRooms
-                  .where((r) => _selected.matches(r.pricingType))
-                  .toList();
-
+            data: (rooms) {
               if (rooms.isEmpty) {
                 return SliverFillRemaining(
                   child: Center(
@@ -214,7 +142,7 @@ class _EstablishmentRoomsPageState
                       children: [
                         Icon(Icons.hotel_outlined,
                             size: 48,
-                            color: AppColors.primary.withOpacity(0.3)),
+                            color: AppColors.primary.withValues(alpha: 0.3)),
                         const SizedBox(height: 12),
                         Text(
                           'Aucune chambre pour ce type de séjour.',
@@ -255,67 +183,6 @@ class _EstablishmentRoomsPageState
   }
 }
 
-// ── Chip filtre ───────────────────────────────────
-
-class _FilterChip extends StatelessWidget {
-  final PricingFilter filter;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.filter,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.white,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.accent,
-            width: 1.8,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  )
-                ]
-              : [],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              filter.icon,
-              size: 16,
-              color: AppColors.accent,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              filter.label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isSelected ? AppColors.white : AppColors.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Carte chambre avec prix ───────────────────────
 
 class _RoomPricingCard extends StatelessWidget {
@@ -345,7 +212,7 @@ class _RoomPricingCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -437,8 +304,8 @@ class _RoomPricingCard extends StatelessWidget {
             // Flèche
             const Padding(
               padding: EdgeInsets.only(right: 12),
-              child: Icon(Icons.chevron_right,
-                  color: AppColors.primary, size: 20),
+              child:
+                  Icon(Icons.chevron_right, color: AppColors.primary, size: 20),
             ),
           ],
         ),
@@ -447,11 +314,11 @@ class _RoomPricingCard extends StatelessWidget {
   }
 
   Widget _placeholder() => Container(
-        color: AppColors.primary.withOpacity(0.08),
+        color: AppColors.primary.withValues(alpha: 0.08),
         child: Center(
           child: Icon(
             Icons.home_work_outlined,
-            color: AppColors.primary.withOpacity(0.3),
+            color: AppColors.primary.withValues(alpha: 0.3),
             size: 32,
           ),
         ),

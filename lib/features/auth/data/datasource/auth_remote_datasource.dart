@@ -71,4 +71,4 @@ class AuthRemoteDatasource {
   Future<void> logout() async {
     await _dio.post('/auth/logout');
   }
-  }
+}

@@ -1,17 +1,82 @@
-# opassage
+# O'Passage
 
-A new Flutter project.
+Application mobile de réservation — Flutter (iOS & Android).
 
-## Getting Started
+## Prérequis
 
-This project is a starting point for a Flutter application.
+- Flutter >= 3.0.0 / Dart >= 3.0.0
+- Un backend O'Passage démarré et accessible
 
-A few resources to get you started if this is your first Flutter project:
+## Lancer l'application
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### Développement (serveur local)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter run \
+  --dart-define=ENV=dev \
+  --dart-define=API_BASE_URL=http://192.168.X.X:8080/api
+```
+
+Remplace `192.168.X.X` par l'IP locale de ta machine sur laquelle tourne le backend.
+
+### Production
+
+```bash
+# APK Android
+flutter build apk \
+  --dart-define=ENV=prod \
+  --dart-define=API_BASE_URL=https://VOTRE_DOMAINE/api
+
+# iOS
+flutter build ipa \
+  --dart-define=ENV=prod \
+  --dart-define=API_BASE_URL=https://VOTRE_DOMAINE/api
+```
+
+> **Important** : ne jamais builder sans `--dart-define=API_BASE_URL`. Sans ce paramètre, le defaultValue de développement (`192.168.1.30`) sera compilé dans le binaire de production.
+
+## Variables d'environnement (--dart-define)
+
+| Variable | Obligatoire | Description | Exemple |
+|---|---|---|---|
+| `API_BASE_URL` | Oui | URL de base de l'API backend (avec `/api`) | `https://VOTRE_DOMAINE/api` |
+| `ENV` | Non | Environnement courant (`dev` ou `prod`) | `prod` |
+| `APP_NAME` | Non | Nom de l'application | `O'Passage` |
+
+Ces variables sont résolues à la compilation via `AppConfig` (`lib/core/config/app_config.dart`). Aucun fichier `.env` n'est nécessaire.
+
+## Architecture
+
+```
+lib/
+├── core/
+│   ├── api/          # Dio + AuthInterceptor (refresh JWT automatique)
+│   ├── auth/         # SessionManager — source unique de vérité auth
+│   ├── config/       # AppConfig — variables d'environnement
+│   ├── router/       # GoRouter + SplashPage + transitions
+│   ├── security/     # BiometricService
+│   ├── storage/      # SecureStorageService — tokens chiffrés
+│   ├── theme/        # AppColors, AppTextStyles
+│   └── utils/        # ImageUrl, ToastService
+├── features/
+│   ├── auth/         # Login (datasource, DTO, repository, UI)
+│   ├── home/         # Listing chambres (datasource, DTO, domain, UI)
+│   └── security/     # Biometric unlock + dialog setup
+└── shared/           # Modèles partagés (User, Failure, ApiResponse)
+```
+
+## Commandes utiles
+
+```bash
+# Installer les dépendances
+flutter pub get
+
+# Régénérer les fichiers générés (freezed, json_serializable, riverpod)
+dart run build_runner build --delete-conflicting-outputs
+
+# Analyser le code
+flutter analyze
+
+# Lancer les tests
+flutter test
+```

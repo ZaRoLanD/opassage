@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
@@ -115,13 +114,11 @@ class RoomCard extends StatelessWidget {
 
   Widget _placeholder() {
     return Container(
-      color: AppColors.primary.withOpacity(0.08),
+      color: AppColors.primary.withValues(alpha: 0.08),
       child: Center(
         child: Icon(
-          room.establishmentType == 'HOTEL'
-              ? Icons.hotel
-              : Icons.home_outlined,
-          color: AppColors.primary.withOpacity(0.3),
+          room.establishmentType == 'HOTEL' ? Icons.hotel : Icons.home_outlined,
+          color: AppColors.primary.withValues(alpha: 0.3),
           size: 40,
         ),
       ),

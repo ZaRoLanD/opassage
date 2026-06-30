@@ -9,13 +9,14 @@ import 'package:opassage/features/search/data/datasource/search_remote_datasourc
 import 'package:opassage/features/search/data/repository/search_repository.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 
 // ── State ────────────────────────────────────────
 
 class SearchState {
   final List<Location> suggestions;
-  final List<HomeRoom> rooms;
-  final List<MapEstablishment> establishments;
+  final List<HomeRoom> allRooms; // chambres brutes, non filtrées
+  final List<MapEstablishment> establishments; // après filtres
   final bool isLoadingSuggestions;
   final bool isLoadingRooms;
   final String? selectedType;
@@ -24,9 +25,14 @@ class SearchState {
   final LatLng? mapCenter;
   final String? error;
 
+  // Filtres carte
+  final PricingFilter? pricingFilter;
+  final double? minBudget;
+  final double? maxBudget;
+
   const SearchState({
     this.suggestions = const [],
-    this.rooms = const [],
+    this.allRooms = const [],
     this.establishments = const [],
     this.isLoadingSuggestions = false,
     this.isLoadingRooms = false,
@@ -35,11 +41,40 @@ class SearchState {
     this.selectedEstablishment,
     this.mapCenter,
     this.error,
+    this.pricingFilter,
+    this.minBudget,
+    this.maxBudget,
   });
+
+  /// Prix minimum parmi toutes les chambres chargées (pour borner le slider)
+  double get absoluteMinPrice {
+    if (allRooms.isEmpty) return 0;
+    return allRooms.map((r) => _minPrice(r)).reduce((a, b) => a < b ? a : b);
+  }
+
+  /// Prix maximum parmi toutes les chambres chargées (pour borner le slider)
+  double get absoluteMaxPrice {
+    if (allRooms.isEmpty) return 100000;
+    return allRooms.map((r) => _maxPrice(r)).reduce((a, b) => a > b ? a : b);
+  }
+
+  static double _minPrice(HomeRoom r) {
+    final w = r.weekdayPrice ?? double.infinity;
+    final e = r.weekendPrice ?? double.infinity;
+    return w < e ? w : e;
+  }
+
+  static double _maxPrice(HomeRoom r) {
+    final w = r.weekdayPrice ?? 0;
+    final e = r.weekendPrice ?? 0;
+    return w > e ? w : e;
+  }
+
+  bool get hasBudgetFilter => minBudget != null || maxBudget != null;
 
   SearchState copyWith({
     List<Location>? suggestions,
-    List<HomeRoom>? rooms,
+    List<HomeRoom>? allRooms,
     List<MapEstablishment>? establishments,
     bool? isLoadingSuggestions,
     bool? isLoadingRooms,
@@ -48,14 +83,19 @@ class SearchState {
     MapEstablishment? selectedEstablishment,
     LatLng? mapCenter,
     String? error,
+    PricingFilter? pricingFilter,
+    double? minBudget,
+    double? maxBudget,
     bool clearSuggestions = false,
     bool clearError = false,
     bool clearLocation = false,
     bool clearEstablishment = false,
+    bool clearPricingFilter = false,
+    bool clearBudget = false,
   }) {
     return SearchState(
       suggestions: clearSuggestions ? [] : suggestions ?? this.suggestions,
-      rooms: rooms ?? this.rooms,
+      allRooms: allRooms ?? this.allRooms,
       establishments: establishments ?? this.establishments,
       isLoadingSuggestions: isLoadingSuggestions ?? this.isLoadingSuggestions,
       isLoadingRooms: isLoadingRooms ?? this.isLoadingRooms,
@@ -67,6 +107,10 @@ class SearchState {
           : selectedEstablishment ?? this.selectedEstablishment,
       mapCenter: mapCenter ?? this.mapCenter,
       error: clearError ? null : error ?? this.error,
+      pricingFilter:
+          clearPricingFilter ? null : pricingFilter ?? this.pricingFilter,
+      minBudget: clearBudget ? null : minBudget ?? this.minBudget,
+      maxBudget: clearBudget ? null : maxBudget ?? this.maxBudget,
     );
   }
 }
@@ -142,7 +186,6 @@ class SearchNotifier extends StateNotifier<SearchState> {
       clearError: true,
     );
 
-    // Coordonnées centre + chargement des chambres en parallèle
     final coordsFuture = location.hasCoordinates
         ? Future.value(LatLng(location.latitude!, location.longitude!))
         : _locationService.geocodeByName(location.displayName);
@@ -157,10 +200,10 @@ class SearchNotifier extends StateNotifier<SearchState> {
     final coords = results[0] as LatLng?;
     final rooms = results[1] as List<HomeRoom>;
 
-    final establishments = _buildEstablishments(rooms);
+    final establishments = _applyFilters(rooms);
 
     state = state.copyWith(
-      rooms: rooms,
+      allRooms: rooms,
       establishments: establishments,
       isLoadingRooms: false,
       mapCenter: coords,
@@ -169,7 +212,6 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   // ── Ma position ───────────────────────────────
 
-  /// Recentre la carte sur le GPS et recharge les établissements autour.
   Future<void> searchNearMe(LatLng position) async {
     state = state.copyWith(
       isLoadingRooms: true,
@@ -193,9 +235,9 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood: result.neighborhood,
         type: state.selectedType,
       );
-      final establishments = _buildEstablishments(rooms);
+      final establishments = _applyFilters(rooms);
       state = state.copyWith(
-        rooms: rooms,
+        allRooms: rooms,
         establishments: establishments,
         isLoadingRooms: false,
       );
@@ -207,7 +249,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
     }
   }
 
-  // ── Sélection d'un établissement (tap marqueur) ──
+  // ── Sélection d'un établissement ─────────────
 
   void selectEstablishment(MapEstablishment establishment) {
     state = state.copyWith(selectedEstablishment: establishment);
@@ -217,21 +259,24 @@ class SearchNotifier extends StateNotifier<SearchState> {
     state = state.copyWith(clearEstablishment: true);
   }
 
-  // ── Filtre par type ───────────────────────────
+  // ── Filtre type établissement ─────────────────
 
   Future<void> filterByType(String? type) async {
     final newType = type == state.selectedType ? null : type;
     state = state.copyWith(selectedType: newType, isLoadingRooms: true);
-    if (state.selectedLocation == null) return;
+    if (state.selectedLocation == null) {
+      state = state.copyWith(isLoadingRooms: false);
+      return;
+    }
     try {
       final rooms = await _repository.searchRooms(
         city: state.selectedLocation!.city,
         neighborhood: state.selectedLocation!.neighborhood,
         type: newType,
       );
-      final establishments = _buildEstablishments(rooms);
+      final establishments = _applyFilters(rooms);
       state = state.copyWith(
-        rooms: rooms,
+        allRooms: rooms,
         establishments: establishments,
         isLoadingRooms: false,
       );
@@ -243,14 +288,94 @@ class SearchNotifier extends StateNotifier<SearchState> {
     }
   }
 
+  // ── Filtre pricingType — local, sans appel réseau ──
+
+  void setPricingFilter(PricingFilter? filter) {
+    // Toggle : re-cliquer sur le filtre actif le désactive
+    final newFilter = filter == state.pricingFilter ? null : filter;
+    final establishments = _applyFilters(
+      state.allRooms,
+      pricingFilter: newFilter,
+      minBudget: state.minBudget,
+      maxBudget: state.maxBudget,
+    );
+    state = state.copyWith(
+      pricingFilter: newFilter,
+      clearPricingFilter: newFilter == null,
+      establishments: establishments,
+      clearEstablishment: true,
+    );
+  }
+
+  // ── Filtre budget — local, sans appel réseau ──
+
+  void setBudgetRange(double? min, double? max) {
+    final establishments = _applyFilters(
+      state.allRooms,
+      pricingFilter: state.pricingFilter,
+      minBudget: min,
+      maxBudget: max,
+    );
+    // On reconstruit l'état directement pour éviter que copyWith
+    // garde l'ancienne valeur quand min ou max est explicitement null.
+    state = SearchState(
+      suggestions: state.suggestions,
+      allRooms: state.allRooms,
+      establishments: establishments,
+      isLoadingSuggestions: state.isLoadingSuggestions,
+      isLoadingRooms: state.isLoadingRooms,
+      selectedType: state.selectedType,
+      selectedLocation: state.selectedLocation,
+      selectedEstablishment: null,
+      mapCenter: state.mapCenter,
+      error: state.error,
+      pricingFilter: state.pricingFilter,
+      minBudget: min,
+      maxBudget: max,
+    );
+  }
+
   void clearSuggestions() {
     state = state.copyWith(clearSuggestions: true);
   }
 
   // ── Helpers ───────────────────────────────────
 
-  /// Groupe les chambres par établissement.
-  /// Les coordonnées viennent directement du DTO (pas de géocodage).
+  /// Applique pricingFilter + budget sur une liste de chambres
+  /// et groupe par établissement.
+  List<MapEstablishment> _applyFilters(
+    List<HomeRoom> rooms, {
+    PricingFilter? pricingFilter,
+    double? minBudget,
+    double? maxBudget,
+  }) {
+    pricingFilter ??= state.pricingFilter;
+    minBudget ??= state.minBudget;
+    maxBudget ??= state.maxBudget;
+
+    var filtered = rooms.where((r) {
+      // Filtre pricingType
+      if (pricingFilter != null && !pricingFilter.matches(r.pricingType)) {
+        return false;
+      }
+      // Filtre budget : au moins un des prix dans la plage
+      final best = _bestPrice(r);
+      if (minBudget != null && best < minBudget) return false;
+      if (maxBudget != null && best > maxBudget) return false;
+      return true;
+    }).toList();
+
+    return _buildEstablishments(filtered);
+  }
+
+  /// Prix représentatif d'une chambre (min entre semaine et weekend)
+  double _bestPrice(HomeRoom r) {
+    final w = r.weekdayPrice ?? double.infinity;
+    final e = r.weekendPrice ?? double.infinity;
+    return w < e ? w : e;
+  }
+
+  /// Groupe les chambres filtrées par établissement
   List<MapEstablishment> _buildEstablishments(List<HomeRoom> rooms) {
     final grouped = <String, List<HomeRoom>>{};
     for (final room in rooms) {
@@ -266,18 +391,15 @@ class SearchNotifier extends StateNotifier<SearchState> {
         type: first.establishmentType,
         city: first.city,
         neighborhood: first.neighborhood,
-        coverPhotoUrl: first.coverPhotoUrl,
+        coverPhotoUrl: first.establishmentCoverPhotoUrl ?? first.coverPhotoUrl,
         latitude: first.establishmentLatitude,
         longitude: first.establishmentLongitude,
         rooms: estRooms,
       );
     }).toList();
 
-    // Debug — à retirer en production
-    debugPrint('[Search] ${rooms.length} chambre(s) → ${result.length} établissement(s)');
-    for (final e in result) {
-      debugPrint('[Search] "${e.name}" lat=${e.latitude} lng=${e.longitude} hasCoords=${e.hasCoordinates}');
-    }
+    debugPrint(
+        '[Search] ${rooms.length} chambre(s) filtrée(s) → ${result.length} établissement(s)');
 
     return result;
   }

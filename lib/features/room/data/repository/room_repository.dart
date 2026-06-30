@@ -33,6 +33,8 @@ class RoomRepository {
                 id: p.id,
                 pricingType: p.pricingType,
                 durationValue: p.durationValue,
+                startTime: p.startTime,
+                endTime: p.endTime,
                 weekdayPrice: p.weekdayPrice,
                 weekendPrice: p.weekendPrice,
               ))

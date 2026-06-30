@@ -31,14 +31,12 @@ class PopularRoomsSection extends ConsumerWidget {
     );
   }
 
-  Widget _buildContent(
-      BuildContext context, WidgetRef ref, HomeState state) {
+  Widget _buildContent(BuildContext context, WidgetRef ref, HomeState state) {
     if (state.isLoading) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(32),
-          child:
-              CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
@@ -50,15 +48,13 @@ class PopularRoomsSection extends ConsumerWidget {
           children: [
             Text(
               state.error!,
-              style:
-                  const TextStyle(color: AppColors.textSecondary),
+              style: const TextStyle(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             TextButton(
-              onPressed: () => ref
-                  .read(homeNotifierProvider.notifier)
-                  .loadRooms(),
+              onPressed: () =>
+                  ref.read(homeNotifierProvider.notifier).loadRooms(),
               child: const Text('Réessayer'),
             ),
           ],
@@ -82,8 +78,7 @@ class PopularRoomsSection extends ConsumerWidget {
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate:
-            const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 8,

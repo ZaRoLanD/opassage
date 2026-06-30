@@ -22,7 +22,7 @@ class HomeBottomNavBar extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 12,
             offset: const Offset(0, -2),
           ),
@@ -89,9 +89,7 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Actif → jaune, Inactif → violet
-    final color = selected
-        ? const Color(0xFFFFD200)
-        : AppColors.primary;
+    final color = selected ? const Color(0xFFFFD200) : AppColors.primary;
 
     return GestureDetector(
       onTap: onTap,

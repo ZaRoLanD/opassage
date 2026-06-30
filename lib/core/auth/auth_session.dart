@@ -1,7 +1,7 @@
 import 'package:opassage/shared/models/user.dart';
 
-/// Résultat métier d'un login réussi.
-/// Retourné par LoginUseCase : Either<Failure, AuthSession>
+/// Resultat metier d'un login reussi.
+/// Retourne par LoginUseCase : `Either<Failure, AuthSession>`
 class AuthSession {
   final User user;
   final String accessToken;

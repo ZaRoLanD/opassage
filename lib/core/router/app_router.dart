@@ -8,7 +8,6 @@ import 'package:opassage/features/auth/presentation/pages/login_page.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
-import 'package:opassage/features/security/biometric_dialog.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
@@ -142,13 +141,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.establishmentRooms,
-        pageBuilder: (context, state) => slideTransition(
-          context: context,
-          state: state,
-          child: EstablishmentRoomsPage(
-            establishment: state.extra as MapEstablishment,
-          ),
-        ),
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: extra is MapEstablishment
+                ? EstablishmentRoomsPage(establishment: extra)
+                : const HomePage(),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.roomDetail,
@@ -162,11 +164,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.booking,
-        pageBuilder: (context, state) => slideUpTransition(
-          context: context,
-          state: state,
-          child: BookingPage(room: state.extra as RoomDetail),
-        ),
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          return slideUpTransition(
+            context: context,
+            state: state,
+            child: extra is RoomDetail
+                ? BookingPage(room: extra)
+                : const HomePage(),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.login,
@@ -251,8 +258,6 @@ class _SplashPageState extends ConsumerState<SplashPage>
     if (!mounted) return;
 
     final hasSession = await sessionManager.hasSession();
-    debugPrint('=== SPLASH hasSession = $hasSession');
-
     if (!hasSession) {
       if (!mounted) return;
       // ignore: use_build_context_synchronously

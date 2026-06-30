@@ -84,7 +84,8 @@ class LocationService {
 
   /// Géocodage inverse : coordonnées → ville + quartier via Nominatim.
   /// Retourne null en cas d'erreur.
-  Future<({String city, String neighborhood, String displayName})?> reverseGeocode(LatLng position) async {
+  Future<({String city, String neighborhood, String displayName})?>
+      reverseGeocode(LatLng position) async {
     try {
       final dio = Dio();
       final response = await dio.get(
@@ -107,17 +108,18 @@ class LocationService {
 
       // Nominatim peut retourner city, town, village, suburb selon le zoom
       final city = (address['city'] ??
-              address['town'] ??
-              address['village'] ??
-              address['county'] ??
-              '') as String;
+          address['town'] ??
+          address['village'] ??
+          address['county'] ??
+          '') as String;
 
       final neighborhood = (address['suburb'] ??
-              address['quarter'] ??
-              address['neighbourhood'] ??
-              city) as String;
+          address['quarter'] ??
+          address['neighbourhood'] ??
+          city) as String;
 
-      final display = data['display_name'] as String? ?? '$city, Côte d\'Ivoire';
+      final display =
+          data['display_name'] as String? ?? '$city, Côte d\'Ivoire';
 
       return (city: city, neighborhood: neighborhood, displayName: display);
     } catch (_) {

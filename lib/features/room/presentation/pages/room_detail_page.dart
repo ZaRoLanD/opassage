@@ -182,11 +182,11 @@ class _PhotoCarousel extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.35),
+                color: Colors.black.withValues(alpha: 0.35),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.arrow_back,
-                  color: Colors.white, size: 20),
+              child:
+                  const Icon(Icons.arrow_back, color: Colors.white, size: 20),
             ),
           ),
         ),
@@ -217,7 +217,7 @@ class _PhotoCarousel extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.35),
+              color: Colors.black.withValues(alpha: 0.35),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.favorite_border,
@@ -231,8 +231,7 @@ class _PhotoCarousel extends StatelessWidget {
             top: MediaQuery.of(context).padding.top + 48,
             left: 16,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.accent,
                 borderRadius: BorderRadius.circular(20),
@@ -265,7 +264,7 @@ class _PhotoCarousel extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: i == currentPhoto
                         ? AppColors.accent
-                        : Colors.white.withOpacity(0.5),
+                        : Colors.white.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );
@@ -284,12 +283,12 @@ class _PhotoPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.primary.withOpacity(0.1),
+      color: AppColors.primary.withValues(alpha: 0.1),
       child: Center(
         child: Icon(
           type == 'HOTEL' ? Icons.hotel : Icons.home_work_outlined,
           size: 60,
-          color: AppColors.primary.withOpacity(0.3),
+          color: AppColors.primary.withValues(alpha: 0.3),
         ),
       ),
     );
@@ -322,10 +321,9 @@ class _InfoSection extends StatelessWidget {
           const SizedBox(width: 8),
           // Location badge
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.08),
+              color: AppColors.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -386,8 +384,7 @@ class _FeatureChips extends StatelessWidget {
           itemBuilder: (_, i) {
             final f = features[i];
             return Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
@@ -432,7 +429,7 @@ class _PolicySection extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -475,9 +472,7 @@ class _PolicySection extends StatelessWidget {
             // Row 2
             TableRow(
               children: [
-                _TableCell(
-                    label: 'Annulation',
-                    value: room.cancellationLabel),
+                _TableCell(label: 'Annulation', value: room.cancellationLabel),
                 const _TableCell(label: '', value: '7j/7'),
                 const _TableCell(label: '', value: '—'),
               ],
@@ -563,7 +558,7 @@ class _DescriptionSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -608,8 +603,7 @@ class _DescriptionSection extends StatelessWidget {
 class _FeatureCategory extends StatelessWidget {
   final String category;
   final List<RoomFeature> features;
-  const _FeatureCategory(
-      {required this.category, required this.features});
+  const _FeatureCategory({required this.category, required this.features});
 
   @override
   Widget build(BuildContext context) {
@@ -743,8 +737,7 @@ class _LocationSection extends StatelessWidget {
                     ),
                   ),
                   const Center(
-                    child: Icon(Icons.location_on,
-                        color: Colors.red, size: 36),
+                    child: Icon(Icons.location_on, color: Colors.red, size: 36),
                   ),
                 ],
               ),
@@ -760,7 +753,7 @@ class _MapGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.grey.withOpacity(0.25)
+      ..color = Colors.grey.withValues(alpha: 0.25)
       ..strokeWidth = 1;
 
     // Lignes horizontales
@@ -774,12 +767,12 @@ class _MapGridPainter extends CustomPainter {
 
     // Rues principales (plus épaisses)
     final road = Paint()
-      ..color = Colors.white.withOpacity(0.8)
+      ..color = Colors.white.withValues(alpha: 0.8)
       ..strokeWidth = 6;
-    canvas.drawLine(
-        Offset(size.width * 0.3, 0), Offset(size.width * 0.45, size.height), road);
-    canvas.drawLine(
-        Offset(0, size.height * 0.55), Offset(size.width, size.height * 0.45), road);
+    canvas.drawLine(Offset(size.width * 0.3, 0),
+        Offset(size.width * 0.45, size.height), road);
+    canvas.drawLine(Offset(0, size.height * 0.55),
+        Offset(size.width, size.height * 0.45), road);
   }
 
   @override
@@ -814,7 +807,7 @@ class _PricingSection extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -867,8 +860,7 @@ class _PricingSection extends StatelessWidget {
                   (p) => TableRow(
                     decoration: const BoxDecoration(
                       border: Border(
-                        top: BorderSide(
-                            color: AppColors.greyLight, width: 0.5),
+                        top: BorderSide(color: AppColors.greyLight, width: 0.5),
                       ),
                     ),
                     children: [
@@ -932,7 +924,7 @@ class _ReserveButton extends StatelessWidget {
         color: AppColors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 16,
             offset: const Offset(0, -4),
           ),
@@ -992,7 +984,9 @@ class _ErrorView extends StatelessWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
-        leading: BackButton(color: AppColors.white, onPressed: () => Navigator.of(context).pop()),
+        leading: BackButton(
+            color: AppColors.white,
+            onPressed: () => Navigator.of(context).pop()),
       ),
       body: Center(
         child: Padding(

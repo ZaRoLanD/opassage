@@ -30,40 +30,41 @@ class SearchSection extends StatelessWidget {
             GestureDetector(
               onTap: () => context.push(AppRoutes.search),
               child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_on,
-                      color: AppColors.primary, size: 20),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Rechercher près de moi',
-                      style: TextStyle(
-                        color: AppColors.black,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on,
+                        color: AppColors.primary, size: 20),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Rechercher près de moi',
+                        style: TextStyle(
+                          color: AppColors.black,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Icon(Icons.arrow_forward,
+                          color: AppColors.white, size: 16),
                     ),
-                    child: const Icon(Icons.arrow_forward,
-                        color: AppColors.white, size: 16),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),),
+            ),
 
             const SizedBox(height: 16),
 
@@ -128,9 +129,7 @@ class _TypeChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           // Sélectionné → violet, non sélectionné → jaune
-          color: selected
-              ? const Color(0xFF520b85)
-              : const Color(0xFFFFD200),
+          color: selected ? const Color(0xFF520b85) : const Color(0xFFFFD200),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(

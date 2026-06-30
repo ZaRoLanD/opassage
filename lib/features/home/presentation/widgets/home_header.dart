@@ -28,7 +28,8 @@ class HomeHeader extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: AppColors.accent.withOpacity(0.2),
+                        backgroundColor:
+                            AppColors.accent.withValues(alpha: 0.2),
                         child: const Icon(Icons.person,
                             color: AppColors.accent, size: 32),
                       ),
@@ -94,8 +95,8 @@ class HomeHeader extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppColors.accent,
                     borderRadius: BorderRadius.circular(20),
@@ -130,7 +131,7 @@ class _HeaderIcon extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: Colors.white.withValues(alpha: 0.15),
         shape: BoxShape.circle,
       ),
       child: Icon(icon, color: AppColors.white, size: 20),

@@ -81,10 +81,10 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.accent.withOpacity(0.5),
+                        color: AppColors.accent.withValues(alpha: 0.5),
                         width: 2,
                       ),
                     ),
@@ -135,10 +135,10 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
                 // Lien connexion mot de passe
                 TextButton(
                   onPressed: () async {
-                  final sessionManager = ref.read(sessionManagerProvider);
-                  await sessionManager.closeSession();
-                  if (context.mounted) context.go(AppRoutes.login);
-                },
+                    final sessionManager = ref.read(sessionManagerProvider);
+                    await sessionManager.closeSession();
+                    if (context.mounted) context.go(AppRoutes.login);
+                  },
                   child: const Text(
                     'Utiliser mon mot de passe',
                     style: TextStyle(

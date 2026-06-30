@@ -71,6 +71,8 @@ _$RoomPricingDtoImpl _$$RoomPricingDtoImplFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       pricingType: json['pricingType'] as String,
       durationValue: (json['durationValue'] as num?)?.toInt() ?? 1,
+      startTime: json['startTime'] as String?,
+      endTime: json['endTime'] as String?,
       weekdayPrice: (json['weekdayPrice'] as num?)?.toDouble() ?? 0,
       weekendPrice: (json['weekendPrice'] as num?)?.toDouble() ?? 0,
     );
@@ -81,6 +83,8 @@ Map<String, dynamic> _$$RoomPricingDtoImplToJson(
       'id': instance.id,
       'pricingType': instance.pricingType,
       'durationValue': instance.durationValue,
+      'startTime': instance.startTime,
+      'endTime': instance.endTime,
       'weekdayPrice': instance.weekdayPrice,
       'weekendPrice': instance.weekendPrice,
     };

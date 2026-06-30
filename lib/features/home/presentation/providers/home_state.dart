@@ -25,8 +25,7 @@ class HomeState {
       rooms: rooms ?? this.rooms,
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : error ?? this.error,
-      selectedType:
-          clearType ? null : selectedType ?? this.selectedType,
+      selectedType: clearType ? null : selectedType ?? this.selectedType,
     );
   }
 }

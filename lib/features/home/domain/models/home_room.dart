@@ -9,7 +9,11 @@ class HomeRoom {
   final String city;
   final String neighborhood;
   final String? coverPhotoUrl;
+  final String? establishmentCoverPhotoUrl;
   final String? pricingType;
+  final int? durationValue;
+  final String? startTime;
+  final String? endTime;
   final double? weekdayPrice;
   final double? weekendPrice;
   final bool isExpress;
@@ -26,7 +30,11 @@ class HomeRoom {
     required this.city,
     required this.neighborhood,
     this.coverPhotoUrl,
+    this.establishmentCoverPhotoUrl,
     this.pricingType,
+    this.durationValue,
+    this.startTime,
+    this.endTime,
     this.weekdayPrice,
     this.weekendPrice,
     this.isExpress = false,
@@ -39,9 +47,8 @@ class HomeRoom {
   double? get displayPrice => weekdayPrice;
 
   /// Label du type d'établissement en français
-  String get typeLabel => establishmentType == 'HOTEL'
-      ? 'Hôtel'
-      : 'Résidence meublée';
+  String get typeLabel =>
+      establishmentType == 'HOTEL' ? 'Hôtel' : 'Résidence meublée';
 
   /// Remplace localhost par l'IP réelle du backend
   /// pour que les images fonctionnent sur téléphone physique

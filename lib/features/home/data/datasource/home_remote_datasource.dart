@@ -31,7 +31,7 @@ class HomeRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      return const RoomSearchPageDto();
+      throw Exception(apiResponse.message ?? 'Recherche chambres indisponible');
     }
 
     return RoomSearchPageDto.fromJson(apiResponse.data!);

@@ -2,28 +2,17 @@ import 'package:dio/dio.dart';
 import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/auth/session_manager.dart';
 
-/// Intercepteur Dio — deux responsabilités :
-///
-/// 1. Injecter le Bearer token sur chaque requête
-/// 2. Sur 401 : tenter un refresh avec un Dio isolé (sans intercepteur)
-///    puis retenter la requête originale avec le nouveau token.
-///    Si le refresh échoue → closeSession() → laisser remonter l'erreur
-///
-/// _refreshDio est une instance Dio SANS intercepteur pour éviter
-/// toute boucle infinie lors de l'appel /auth/refresh.
 class AuthInterceptor extends Interceptor {
-  final Dio _refreshDio; // Dio isolé — refresh uniquement
+  final Dio _refreshDio;
   final SessionManager _sessionManager;
 
-  bool _isRefreshing = false;
+  Future<String?>? _refreshFuture;
 
   AuthInterceptor({
     required Dio refreshDio,
     required SessionManager sessionManager,
   })  : _refreshDio = refreshDio,
         _sessionManager = sessionManager;
-
-  // ── 1. Injection du token ────────────────────────
 
   @override
   Future<void> onRequest(
@@ -39,8 +28,6 @@ class AuthInterceptor extends Interceptor {
     handler.next(options);
   }
 
-  // ── 2. Gestion 401 → refresh → retry ────────────
-
   @override
   Future<void> onError(
     DioException err,
@@ -48,32 +35,14 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final statusCode = err.response?.statusCode;
 
-    if (statusCode != 401 || _isRefreshing) {
+    if (statusCode != 401) {
       handler.next(_toApiException(err));
       return;
     }
 
-    _isRefreshing = true;
-
     try {
-      final refreshToken = await _sessionManager.getRefreshToken();
-
-      if (refreshToken == null) {
-        await _sessionManager.closeSession();
-        handler.next(_toApiException(err));
-        return;
-      }
-
-      // Appel refresh via Dio isolé — jamais via le Dio principal
-      final refreshResponse = await _refreshDio.post(
-        '/auth/refresh',
-        data: {'refreshToken': refreshToken},
-      );
-
-      final newAccessToken =
-          refreshResponse.data['accessToken'] as String?;
-      final newRefreshToken =
-          refreshResponse.data['refreshToken'] as String?;
+      _refreshFuture ??= _refreshAccessToken();
+      final newAccessToken = await _refreshFuture;
 
       if (newAccessToken == null) {
         await _sessionManager.closeSession();
@@ -81,13 +50,6 @@ class AuthInterceptor extends Interceptor {
         return;
       }
 
-      // Sauvegarde — gère la rotation du refresh token si le backend en renvoie un
-      await _sessionManager.saveTokens(
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken ?? refreshToken,
-      );
-
-      // Retry de la requête originale avec le nouveau token
       final retryOptions = err.requestOptions;
       retryOptions.headers['Authorization'] = 'Bearer $newAccessToken';
 
@@ -97,17 +59,39 @@ class AuthInterceptor extends Interceptor {
       await _sessionManager.closeSession();
       handler.next(_toApiException(err));
     } finally {
-      _isRefreshing = false;
+      _refreshFuture = null;
     }
   }
 
-  // ── Utilitaire ───────────────────────────────────
+  Future<String?> _refreshAccessToken() async {
+    final refreshToken = await _sessionManager.getRefreshToken();
+    if (refreshToken == null) return null;
+
+    final refreshResponse = await _refreshDio.post(
+      '/auth/refresh',
+      data: {'refreshToken': refreshToken},
+    );
+
+    final data = refreshResponse.data as Map<String, dynamic>;
+    final newAccessToken = data['accessToken'] as String?;
+    final newRefreshToken = data['refreshToken'] as String?;
+
+    if (newAccessToken == null) return null;
+
+    await _sessionManager.saveTokens(
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken ?? refreshToken,
+    );
+
+    return newAccessToken;
+  }
 
   DioException _toApiException(DioException err) {
     final statusCode = err.response?.statusCode;
-    final message = err.response?.data?['message'] as String? ??
-        err.message ??
-        'Erreur réseau';
+    final data = err.response?.data;
+    final responseMessage =
+        data is Map<String, dynamic> ? data['message'] as String? : null;
+    final message = responseMessage ?? err.message ?? 'Erreur reseau';
 
     return DioException(
       requestOptions: err.requestOptions,
