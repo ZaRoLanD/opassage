@@ -13,7 +13,6 @@ class ReservationRepository {
     required int guestCount,
     String? specialRequests,
   }) async {
-    // LocalDateTime format (no timezone) expected by Spring backend
     final checkInStr = _formatLocalDateTime(checkInAt);
 
     final data = await _datasource.createReservation(
@@ -24,6 +23,11 @@ class ReservationRepository {
       specialRequests: specialRequests,
     );
 
+    return _fromJson(data);
+  }
+
+  Future<Reservation> getReservationById(String reservationId) async {
+    final data = await _datasource.getReservationById(reservationId);
     return _fromJson(data);
   }
 
@@ -55,19 +59,27 @@ class ReservationRepository {
       depositAmount: _toDouble(j['depositAmount']),
       remainingAmount: _toDouble(j['remainingAmount']),
       status: j['status']?.toString() ?? 'PENDING',
+      qrCodeToken: j['qrCodeToken']?.toString(),
+      qrCodeExpiresAt: _parseNullableDateTime(j['qrCodeExpiresAt']),
+      qrCodeUsed: j['qrCodeUsed'] as bool?,
       createdAt: _parseDateTime(j['createdAt']),
     );
   }
 
   DateTime _parseDateTime(dynamic v) {
     if (v == null) {
-      throw FormatException('Date reservation manquante');
+      throw FormatException('Date rÃ©servation manquante');
     }
     try {
       return DateTime.parse(v.toString());
     } on FormatException {
-      throw FormatException('Date reservation invalide: $v');
+      throw FormatException('Date rÃ©servation invalide: $v');
     }
+  }
+
+  DateTime? _parseNullableDateTime(dynamic v) {
+    if (v == null) return null;
+    return DateTime.tryParse(v.toString());
   }
 
   double _toDouble(dynamic v) {

@@ -42,8 +42,8 @@ class HomeBottomNavBar extends StatelessWidget {
                 onTap: () => onTap(0),
               ),
               _NavItem(
-                icon: Icons.search,
-                label: 'Recherche',
+                icon: Icons.receipt_long_outlined,
+                label: 'Mes commandes',
                 selected: currentIndex == 1,
                 onTap: () => onTap(1),
               ),
@@ -88,7 +88,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Actif → jaune, Inactif → violet
+    // Actif â†’ jaune, Inactif â†’ violet
     final color = selected ? const Color(0xFFFFD200) : AppColors.primary;
 
     return GestureDetector(

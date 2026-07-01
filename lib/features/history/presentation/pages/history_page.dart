@@ -73,14 +73,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       return;
     }
     if (index == 1) {
-      context.go(AppRoutes.search);
+      context.go(AppRoutes.orders);
       return;
     }
     if (index == 2) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Cette section sera branchée prochainement.'),
+        content: Text('Cette section sera branchÃƒÂ©e prochainement.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -127,7 +127,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                           child: _HistoryMessage(
                             icon: Icons.cloud_off_outlined,
                             title: 'Historique indisponible',
-                            subtitle: 'Impossible de charger les réservations.',
+                            subtitle:
+                                'Impossible de charger les rÃƒÂ©servations.',
                             onRetry: _refresh,
                           ),
                         );
@@ -138,9 +139,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         return const SliverToBoxAdapter(
                           child: _HistoryMessage(
                             icon: Icons.receipt_long_outlined,
-                            title: 'Aucune réservation',
+                            title: 'Aucune rÃƒÂ©servation',
                             subtitle:
-                                'Vos réservations apparaîtront ici dès leur création.',
+                                'Vos rÃƒÂ©servations apparaÃƒÂ®tront ici dÃƒÂ¨s leur crÃƒÂ©ation.',
                           ),
                         );
                       }
@@ -204,7 +205,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Réservation retirée de la liste'),
+        content: const Text('RÃƒÂ©servation retirÃƒÂ©e de la liste'),
         action: SnackBarAction(
           label: 'Annuler',
           onPressed: () => setState(
@@ -374,7 +375,7 @@ class _HistorySearchBar extends StatelessWidget {
             const SizedBox(height: 12),
             InputChip(
               avatar: const Icon(Icons.event, size: 18),
-              label: Text('Émission : ${_shortDateLabel(selectedDate!)}'),
+              label: Text('Ãƒâ€°mission : ${_shortDateLabel(selectedDate!)}'),
               onDeleted: onClearDate,
               backgroundColor: AppColors.primary.withValues(alpha: 0.1),
               labelStyle: const TextStyle(
@@ -471,7 +472,7 @@ class _ReservationCardContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    reservation.establishmentName ?? 'Établissement',
+                    reservation.establishmentName ?? 'Ãƒâ€°tablissement',
                     style: TextStyle(
                       color: titleColor,
                       fontSize: 20,
@@ -500,7 +501,7 @@ class _ReservationCardContent extends StatelessWidget {
                 children: [
                   _InfoBlock(
                     icon: Icons.category_outlined,
-                    label: 'TYPE DE RÉSERVATION',
+                    label: 'TYPE DE RÃƒâ€°SERVATION',
                     value: _categoryLabel(reservation),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -516,7 +517,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.schedule_outlined,
-                    label: 'PÉRIODE',
+                    label: 'PÃƒâ€°RIODE',
                     value: _timeRangeLabel(reservation),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -530,7 +531,7 @@ class _ReservationCardContent extends StatelessWidget {
                 children: [
                   _InfoBlock(
                     icon: Icons.event_note_outlined,
-                    label: 'DATE D’ÉMISSION',
+                    label: 'DATE DÃ¢â‚¬â„¢Ãƒâ€°MISSION',
                     value: _dateLabel(reservation.createdAt),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -538,7 +539,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.event_available_outlined,
-                    label: 'DATE DÉBUT DE COMMANDE',
+                    label: 'DATE DÃƒâ€°BUT DE COMMANDE',
                     value: _shortDateLabel(reservation.checkInAt),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -546,7 +547,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.confirmation_number_outlined,
-                    label: 'RÉFÉRENCE',
+                    label: 'RÃƒâ€°FÃƒâ€°RENCE',
                     value: reservation.reservationNumber,
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -605,7 +606,7 @@ class _ReservationCardStyle {
       case 'CONFIRMED':
       case 'CHECKED_IN':
         return const _ReservationCardStyle(
-          label: 'Confirmée',
+          label: 'ConfirmÃƒÂ©e',
           icon: Icons.check_circle_outline,
           background: Color(0xFFEDEDEE),
           pillBackground: AppColors.primary,
@@ -613,7 +614,7 @@ class _ReservationCardStyle {
         );
       case 'COMPLETED':
         return const _ReservationCardStyle(
-          label: 'Usée',
+          label: 'UsÃƒÂ©e',
           icon: Icons.done_all,
           background: AppColors.white,
           pillBackground: Color(0xFFE7E0EC),
@@ -621,7 +622,7 @@ class _ReservationCardStyle {
         );
       case 'REJECTED':
         return const _ReservationCardStyle(
-          label: 'Refusée',
+          label: 'RefusÃƒÂ©e',
           icon: Icons.close,
           background: AppColors.white,
           pillBackground: Color(0xFFE90B2F),
@@ -753,7 +754,7 @@ class _DetailsLink extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Détails',
+          'DÃƒÂ©tails',
           style: TextStyle(
             color: color,
             fontSize: 20,
@@ -850,7 +851,7 @@ class _HistoryMessage extends StatelessWidget {
             const SizedBox(height: 18),
             TextButton(
               onPressed: onRetry,
-              child: const Text('Réessayer'),
+              child: const Text('RÃƒÂ©essayer'),
             ),
           ],
         ],
@@ -864,20 +865,20 @@ String _categoryLabel(Reservation reservation) {
     case 'REPOS':
       return 'Dayuse/Repos';
     case 'HALF_DAY':
-      return 'Demie (1/2) journée';
+      return 'Demie (1/2) journÃƒÂ©e';
     case 'SHORT_STAY':
-      return 'Court séjour';
+      return 'Court sÃƒÂ©jour';
     case 'LONG_STAY':
-      return 'Long séjour';
+      return 'Long sÃƒÂ©jour';
     default:
-      return 'Réservation';
+      return 'RÃƒÂ©servation';
   }
 }
 
 String _timeRangeLabel(Reservation reservation) {
   final start = DateFormat('HH:mm').format(reservation.checkInAt);
   final end = DateFormat('HH:mm').format(reservation.checkOutAt);
-  return 'De $start à $end';
+  return 'De $start ÃƒÂ  $end';
 }
 
 String _dateLabel(DateTime date) {

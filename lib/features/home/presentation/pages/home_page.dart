@@ -122,7 +122,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         currentIndex: _currentTab,
         onTap: (index) {
           if (index == 1) {
-            context.go(AppRoutes.search);
+            context.go(AppRoutes.orders);
             return;
           }
           if (index == 2) {

@@ -9,7 +9,7 @@ class ReservationRemoteDatasource {
   Future<Map<String, dynamic>> createReservation({
     required String roomId,
     required String roomPricingId,
-    required String checkInAt, // ISO 8601 local: "2024-01-15T14:30:00"
+    required String checkInAt,
     required int guestCount,
     String? specialRequests,
   }) async {
@@ -30,7 +30,22 @@ class ReservationRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Erreur lors de la réservation');
+      throw Exception(apiResponse.message ?? 'Erreur lors de la rÃ©servation');
+    }
+
+    return apiResponse.data!;
+  }
+
+  Future<Map<String, dynamic>> getReservationById(String reservationId) async {
+    final response = await _dio.get('/reservations/$reservationId');
+
+    final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as Map<String, dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'RÃ©servation indisponible');
     }
 
     return apiResponse.data!;
@@ -66,7 +81,7 @@ class ReservationRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Reservations indisponibles');
+      throw Exception(apiResponse.message ?? 'RÃ©servations indisponibles');
     }
 
     final content = apiResponse.data!['content'];

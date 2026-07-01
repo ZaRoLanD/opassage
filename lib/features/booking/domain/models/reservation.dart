@@ -1,4 +1,4 @@
-/// Modèle domaine — résultat d'une réservation créée.
+/// ModÃ¨le domaine - rÃ©sultat d'une rÃ©servation.
 class Reservation {
   final String id;
   final String reservationNumber;
@@ -16,6 +16,9 @@ class Reservation {
   final double depositAmount;
   final double remainingAmount;
   final String status;
+  final String? qrCodeToken;
+  final DateTime? qrCodeExpiresAt;
+  final bool? qrCodeUsed;
   final DateTime createdAt;
 
   const Reservation({
@@ -35,25 +38,38 @@ class Reservation {
     required this.depositAmount,
     required this.remainingAmount,
     required this.status,
+    this.qrCodeToken,
+    this.qrCodeExpiresAt,
+    this.qrCodeUsed,
     required this.createdAt,
   });
+
+  bool get hasActiveQrCode =>
+      status == 'CONFIRMED' &&
+      qrCodeToken != null &&
+      qrCodeToken!.isNotEmpty &&
+      qrCodeUsed != true;
 
   String get statusLabel {
     switch (status) {
       case 'PENDING':
         return 'En attente';
       case 'APPROVED':
-        return 'Approuvée';
+        return 'ApprouvÃ©e';
       case 'CONFIRMED':
-        return 'Confirmée';
+        return 'ConfirmÃ©e';
       case 'CHECKED_IN':
         return 'En cours';
       case 'COMPLETED':
-        return 'Terminée';
+        return 'TerminÃ©e';
       case 'CANCELLED':
-        return 'Annulée';
+        return 'AnnulÃ©e';
+      case 'REFUNDED':
+        return 'RemboursÃ©e';
       case 'REJECTED':
-        return 'Refusée';
+        return 'RefusÃ©e';
+      case 'EXPIRED':
+        return 'ExpirÃ©e';
       default:
         return status;
     }
@@ -63,7 +79,7 @@ class Reservation {
     final s = amount.round().toString();
     final buf = StringBuffer();
     for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
       buf.write(s[i]);
     }
     return '${buf.toString()} FCFA';

@@ -10,6 +10,8 @@ import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
 import 'package:opassage/features/history/presentation/pages/history_page.dart';
+import 'package:opassage/features/orders/presentation/pages/orders_page.dart';
+import 'package:opassage/features/orders/presentation/pages/order_detail_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
@@ -25,13 +27,17 @@ abstract class AppRoutes {
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
   static const history = '/history';
+  static const orders = '/orders';
+  static const orderDetail = '/orders/:reservationId';
   static const login = '/login';
   static const home = '/';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
+  static String orderDetailPath(String reservationId) =>
+      '/orders/$reservationId';
 }
 
-// ── Transitions ───────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Transitions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /// Glissement depuis la droite
 CustomTransitionPage<T> slideTransition<T>({
@@ -80,7 +86,7 @@ CustomTransitionPage<T> fadeTransition<T>({
   );
 }
 
-/// Glissement vers le haut (pour Home après login)
+/// Glissement vers le haut (pour Home aprÃƒÂ¨s login)
 CustomTransitionPage<T> slideUpTransition<T>({
   required BuildContext context,
   required GoRouterState state,
@@ -110,7 +116,7 @@ CustomTransitionPage<T> slideUpTransition<T>({
   );
 }
 
-// ── Router Provider ──────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ Router Provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -178,6 +184,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: AppRoutes.orders,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const OrdersPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.orderDetail,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: OrderDetailPage(
+            reservationId: state.pathParameters['reservationId']!,
+          ),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.history,
         pageBuilder: (context, state) => slideTransition(
           context: context,
@@ -205,7 +229,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-// ── SplashPage ───────────────────────────────────
+// Ã¢â€â‚¬Ã¢â€â‚¬ SplashPage Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
@@ -263,7 +287,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final sessionManager = ref.read(sessionManagerProvider);
     final repository = ref.read(authRepositoryProvider);
 
-    // Délai minimum pour voir l'animation
+    // DÃƒÂ©lai minimum pour voir l'animation
     _setStatus('Verification de la session...');
     final hasSession = await sessionManager.hasSession();
     if (!hasSession) {
@@ -280,7 +304,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
 
-      // Vérifier si biométrie activée
+      // VÃƒÂ©rifier si biomÃƒÂ©trie activÃƒÂ©e
       _setStatus('Preparation de l\'application...');
       final biometricService = ref.read(biometricServiceProvider);
       final biometricEnabled = await biometricService.isEnabled();
