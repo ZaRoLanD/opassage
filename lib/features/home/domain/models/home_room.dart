@@ -58,7 +58,7 @@ class HomeRoom {
 
   String get durationLabel {
     final value = durationValue ?? 1;
-    if (isHalfDay) return timeRangeLabel ?? 'Creneau';
+    if (isHalfDay) return timeRangeLabel ?? '08h - 14h';
     if (isRepos) return '${value}h';
     if (isNightlyStay) return '$value nuit${value > 1 ? 's' : ''}';
     return '$value';
@@ -71,7 +71,9 @@ class HomeRoom {
     if (weekdayPrice == null) return '';
     if (isRepos) return '$weekdayPriceLabel / h';
     if (isNightlyStay) return '$weekdayPriceLabel / nuit';
-    if (isHalfDay) return '${timeRangeLabel ?? 'Creneau'} / $weekdayPriceLabel';
+    if (isHalfDay) {
+      return '${timeRangeLabel ?? '08h - 14h'} / $weekdayPriceLabel';
+    }
     return weekdayPriceLabel;
   }
 

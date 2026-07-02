@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 
@@ -90,11 +92,17 @@ class HomeHeader extends StatelessWidget {
                   ),
                   Row(
                     children: [
-                      _HeaderIcon(icon: Icons.headset_mic_outlined),
+                      _HeaderIcon(
+                        icon: Icons.headset_mic_outlined,
+                        onTap: () => context.push(AppRoutes.contactUs),
+                      ),
                       const SizedBox(width: 8),
-                      _HeaderIcon(icon: Icons.notifications_outlined),
+                      const _HeaderIcon(icon: Icons.notifications_outlined),
                       const SizedBox(width: 8),
-                      _HeaderIcon(icon: Icons.menu),
+                      _HeaderIcon(
+                        icon: Icons.menu,
+                        onTap: () => context.push(AppRoutes.profile),
+                      ),
                     ],
                   ),
                 ],
@@ -151,18 +159,22 @@ class _ProfileAvatar extends StatelessWidget {
 
 class _HeaderIcon extends StatelessWidget {
   final IconData icon;
-  const _HeaderIcon({required this.icon});
+  final VoidCallback? onTap;
+  const _HeaderIcon({required this.icon, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        shape: BoxShape.circle,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: AppColors.white, size: 20),
       ),
-      child: Icon(icon, color: AppColors.white, size: 20),
     );
   }
 }

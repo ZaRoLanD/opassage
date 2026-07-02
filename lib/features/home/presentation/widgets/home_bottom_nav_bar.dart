@@ -31,7 +31,7 @@ class HomeBottomNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -96,14 +96,14 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 26),
-          const SizedBox(height: 4),
+          Icon(icon, color: color, size: 32),
+          const SizedBox(height: 6),
           Text(
             label,
             style: TextStyle(
               color: color,
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
             ),
             textAlign: TextAlign.center,
             maxLines: 2,

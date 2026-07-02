@@ -7,6 +7,8 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/core/widgets/confirm_dialog.dart';
+import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
@@ -19,6 +21,13 @@ class HistoryPage extends ConsumerStatefulWidget {
 
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   static const _pageBackground = Color(0xFFF8F7FC);
+  static const _closedStatuses = {
+    'COMPLETED',
+    'CANCELLED',
+    'REFUNDED',
+    'REJECTED',
+    'EXPIRED',
+  };
 
   late Future<List<Reservation>> _reservationsFuture;
   final Set<String> _hiddenReservationIds = {};
@@ -77,10 +86,18 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       return;
     }
     if (index == 2) return;
+    if (index == 3) {
+      context.go(AppRoutes.favorites);
+      return;
+    }
+    if (index == 4) {
+      context.go(AppRoutes.profile);
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Cette section sera branchÃƒÂ©e prochainement.'),
+        content: Text('Cette section sera branchée prochainement.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -88,108 +105,115 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _pageBackground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: _refresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 26)),
-                  const SliverToBoxAdapter(child: _HistoryHeader()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 58)),
-                  SliverToBoxAdapter(
-                    child: _HistorySearchBar(
-                      selectedDate: _emissionDateFilter,
-                      onChanged: (value) =>
-                          setState(() => _query = value.trim().toLowerCase()),
-                      onFilterTap: _pickEmissionDate,
-                      onClearDate: () =>
-                          setState(() => _emissionDateFilter = null),
+    return MenuBackHandler(
+      child: Scaffold(
+        backgroundColor: _pageBackground,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 26)),
+                    const SliverToBoxAdapter(child: _HistoryHeader()),
+                    const SliverToBoxAdapter(child: SizedBox(height: 58)),
+                    SliverToBoxAdapter(
+                      child: _HistorySearchBar(
+                        selectedDate: _emissionDateFilter,
+                        onChanged: (value) =>
+                            setState(() => _query = value.trim().toLowerCase()),
+                        onFilterTap: _pickEmissionDate,
+                        onClearDate: () =>
+                            setState(() => _emissionDateFilter = null),
+                      ),
                     ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
-                  FutureBuilder<List<Reservation>>(
-                    future: _reservationsFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const SliverToBoxAdapter(
-                          child: _HistoryLoading(),
-                        );
-                      }
+                    const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                    FutureBuilder<List<Reservation>>(
+                      future: _reservationsFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const SliverToBoxAdapter(
+                            child: _HistoryLoading(),
+                          );
+                        }
 
-                      if (snapshot.hasError) {
-                        return SliverToBoxAdapter(
-                          child: _HistoryMessage(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Historique indisponible',
-                            subtitle:
-                                'Impossible de charger les rÃƒÂ©servations.',
-                            onRetry: _refresh,
-                          ),
-                        );
-                      }
+                        if (snapshot.hasError) {
+                          return SliverToBoxAdapter(
+                            child: _HistoryMessage(
+                              icon: Icons.cloud_off_outlined,
+                              title: 'Historique indisponible',
+                              subtitle:
+                                  'Impossible de charger les réservations.',
+                              onRetry: _refresh,
+                            ),
+                          );
+                        }
 
-                      final reservations = _filter(snapshot.data ?? const []);
-                      if (reservations.isEmpty) {
-                        return const SliverToBoxAdapter(
-                          child: _HistoryMessage(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Aucune rÃƒÂ©servation',
-                            subtitle:
-                                'Vos rÃƒÂ©servations apparaÃƒÂ®tront ici dÃƒÂ¨s leur crÃƒÂ©ation.',
-                          ),
-                        );
-                      }
+                        final reservations = _filter(snapshot.data ?? const []);
+                        if (reservations.isEmpty) {
+                          return const SliverToBoxAdapter(
+                            child: _HistoryMessage(
+                              icon: Icons.receipt_long_outlined,
+                              title: 'Aucune réservation',
+                              subtitle:
+                                  'Vos réservations apparaîtront ici dès leur création.',
+                            ),
+                          );
+                        }
 
-                      return SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 30),
-                        sliver: SliverList.separated(
-                          itemCount: reservations.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 24),
-                          itemBuilder: (_, index) {
-                            final reservation = reservations[index];
-                            return Dismissible(
-                              key: ValueKey(reservation.id),
-                              direction: DismissDirection.endToStart,
-                              background: const _DeleteSwipeBackground(),
-                              onDismissed: (_) => _hideReservation(reservation),
-                              child: _ReservationHistoryCard(
-                                reservation: reservation,
-                                isSelected:
-                                    _selectedReservationId == reservation.id,
-                                onTap: () => setState(
-                                  () => _selectedReservationId =
-                                      _selectedReservationId == reservation.id
-                                          ? null
-                                          : reservation.id,
+                        return SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 30),
+                          sliver: SliverList.separated(
+                            itemCount: reservations.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 24),
+                            itemBuilder: (_, index) {
+                              final reservation = reservations[index];
+                              return Dismissible(
+                                key: ValueKey(reservation.id),
+                                direction: DismissDirection.endToStart,
+                                background: const _DeleteSwipeBackground(),
+                                confirmDismiss: (_) => showConfirmDialog(
+                                  context,
+                                  icon: Icons.delete_outline,
+                                  title:
+                                      'Retirer cette réservation\nde ton historique ?',
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 150)),
-                ],
+                                onDismissed: (_) =>
+                                    _hideReservation(reservation),
+                                child: _ReservationHistoryCard(
+                                  reservation: reservation,
+                                  isSelected:
+                                      _selectedReservationId == reservation.id,
+                                  onTap: () => context.go(
+                                    AppRoutes.historyDetailPath(reservation.id),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 150)),
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeBottomNavBar(
-                currentIndex: 2,
-                onTap: _handleBottomNavTap,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeBottomNavBar(
+                  currentIndex: 2,
+                  onTap: _handleBottomNavTap,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -205,7 +229,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('RÃƒÂ©servation retirÃƒÂ©e de la liste'),
+        content: const Text('Réservation retirée de la liste'),
         action: SnackBarAction(
           label: 'Annuler',
           onPressed: () => setState(
@@ -219,6 +243,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   List<Reservation> _filter(List<Reservation> reservations) {
     return reservations.where((reservation) {
       if (_hiddenReservationIds.contains(reservation.id)) return false;
+      if (!_closedStatuses.contains(reservation.status)) return false;
 
       if (_emissionDateFilter != null &&
           !_sameDate(reservation.createdAt, _emissionDateFilter!)) {
@@ -375,7 +400,7 @@ class _HistorySearchBar extends StatelessWidget {
             const SizedBox(height: 12),
             InputChip(
               avatar: const Icon(Icons.event, size: 18),
-              label: Text('Ãƒâ€°mission : ${_shortDateLabel(selectedDate!)}'),
+              label: Text('Émission : ${_shortDateLabel(selectedDate!)}'),
               onDeleted: onClearDate,
               backgroundColor: AppColors.primary.withValues(alpha: 0.1),
               labelStyle: const TextStyle(
@@ -472,7 +497,7 @@ class _ReservationCardContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    reservation.establishmentName ?? 'Ãƒâ€°tablissement',
+                    reservation.establishmentName ?? 'établissement',
                     style: TextStyle(
                       color: titleColor,
                       fontSize: 20,
@@ -501,7 +526,7 @@ class _ReservationCardContent extends StatelessWidget {
                 children: [
                   _InfoBlock(
                     icon: Icons.category_outlined,
-                    label: 'TYPE DE RÃƒâ€°SERVATION',
+                    label: 'TYPE DE RÉSERVATION',
                     value: _categoryLabel(reservation),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -517,7 +542,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.schedule_outlined,
-                    label: 'PÃƒâ€°RIODE',
+                    label: 'PÉRIODE',
                     value: _timeRangeLabel(reservation),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -531,7 +556,7 @@ class _ReservationCardContent extends StatelessWidget {
                 children: [
                   _InfoBlock(
                     icon: Icons.event_note_outlined,
-                    label: 'DATE DÃ¢â‚¬â„¢Ãƒâ€°MISSION',
+                    label: "DATE D'ÉMISSION",
                     value: _dateLabel(reservation.createdAt),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -539,7 +564,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.event_available_outlined,
-                    label: 'DATE DÃƒâ€°BUT DE COMMANDE',
+                    label: 'DATE DÉBUT DE COMMANDE',
                     value: _shortDateLabel(reservation.checkInAt),
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -547,7 +572,7 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.confirmation_number_outlined,
-                    label: 'RÃƒâ€°FÃƒâ€°RENCE',
+                    label: 'RÉFÉRENCE',
                     value: reservation.reservationNumber,
                     labelColor: labelColor,
                     valueColor: valueColor,
@@ -606,7 +631,7 @@ class _ReservationCardStyle {
       case 'CONFIRMED':
       case 'CHECKED_IN':
         return const _ReservationCardStyle(
-          label: 'ConfirmÃƒÂ©e',
+          label: 'Confirmée',
           icon: Icons.check_circle_outline,
           background: Color(0xFFEDEDEE),
           pillBackground: AppColors.primary,
@@ -614,7 +639,7 @@ class _ReservationCardStyle {
         );
       case 'COMPLETED':
         return const _ReservationCardStyle(
-          label: 'UsÃƒÂ©e',
+          label: 'Usée',
           icon: Icons.done_all,
           background: AppColors.white,
           pillBackground: Color(0xFFE7E0EC),
@@ -622,7 +647,7 @@ class _ReservationCardStyle {
         );
       case 'REJECTED':
         return const _ReservationCardStyle(
-          label: 'RefusÃƒÂ©e',
+          label: 'Refusée',
           icon: Icons.close,
           background: AppColors.white,
           pillBackground: Color(0xFFE90B2F),
@@ -754,7 +779,7 @@ class _DetailsLink extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'DÃƒÂ©tails',
+          'Détails',
           style: TextStyle(
             color: color,
             fontSize: 20,
@@ -851,7 +876,7 @@ class _HistoryMessage extends StatelessWidget {
             const SizedBox(height: 18),
             TextButton(
               onPressed: onRetry,
-              child: const Text('RÃƒÂ©essayer'),
+              child: const Text('Réessayer'),
             ),
           ],
         ],
@@ -865,20 +890,20 @@ String _categoryLabel(Reservation reservation) {
     case 'REPOS':
       return 'Dayuse/Repos';
     case 'HALF_DAY':
-      return 'Demie (1/2) journÃƒÂ©e';
+      return 'Demie (1/2) journée';
     case 'SHORT_STAY':
-      return 'Court sÃƒÂ©jour';
+      return 'Court séjour';
     case 'LONG_STAY':
-      return 'Long sÃƒÂ©jour';
+      return 'Long séjour';
     default:
-      return 'RÃƒÂ©servation';
+      return 'Réservation';
   }
 }
 
 String _timeRangeLabel(Reservation reservation) {
   final start = DateFormat('HH:mm').format(reservation.checkInAt);
   final end = DateFormat('HH:mm').format(reservation.checkOutAt);
-  return 'De $start ÃƒÂ  $end';
+  return 'De $start à $end';
 }
 
 String _dateLabel(DateTime date) {

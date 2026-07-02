@@ -4,15 +4,27 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
+import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-final reservationDetailProvider =
-    FutureProvider.autoDispose.family<Reservation, String>((ref, id) {
-  return ref.watch(reservationRepositoryProvider).getReservationById(id);
+final reservationDetailProvider = FutureProvider.autoDispose
+    .family<_OrderDetailData, String>((ref, id) async {
+  final repository = ref.watch(reservationRepositoryProvider);
+  final reservation = await repository.getReservationById(id);
+  final payments = await repository.getReservationPayments(id);
+  return _OrderDetailData(reservation: reservation, payments: payments);
 });
+
+class _OrderDetailData {
+  final Reservation reservation;
+  final List<ReservationPayment> payments;
+
+  const _OrderDetailData({required this.reservation, required this.payments});
+}
 
 class OrderDetailPage extends ConsumerWidget {
   final String reservationId;
@@ -23,39 +35,44 @@ class OrderDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reservation = ref.watch(reservationDetailProvider(reservationId));
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            reservation.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
+    return DetailBackHandler(
+      fallbackRoute: AppRoutes.orders,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F7FC),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              reservation.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+                error: (_, __) => _Message(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Commande indisponible',
+                  subtitle: 'Impossible de charger cette commande.',
+                  onRetry: () => ref.invalidate(
+                    reservationDetailProvider(reservationId),
+                  ),
+                ),
+                data: (value) => _OrderDetailContent(data: value),
               ),
-              error: (_, __) => _Message(
-                icon: Icons.cloud_off_outlined,
-                title: 'Commande indisponible',
-                subtitle: 'Impossible de charger cette commande.',
-                onRetry: () => ref.invalidate(
-                  reservationDetailProvider(reservationId),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeBottomNavBar(
+                  currentIndex: 1,
+                  onTap: (index) {
+                    if (index == 0) context.go(AppRoutes.home);
+                    if (index == 1) context.go(AppRoutes.orders);
+                    if (index == 2) context.go(AppRoutes.history);
+                    if (index == 3) context.go(AppRoutes.favorites);
+                    if (index == 4) context.go(AppRoutes.profile);
+                  },
                 ),
               ),
-              data: (value) => _OrderDetailContent(reservation: value),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeBottomNavBar(
-                currentIndex: 1,
-                onTap: (index) {
-                  if (index == 0) context.go(AppRoutes.home);
-                  if (index == 1) context.go(AppRoutes.orders);
-                  if (index == 2) context.go(AppRoutes.history);
-                },
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -63,12 +80,14 @@ class OrderDetailPage extends ConsumerWidget {
 }
 
 class _OrderDetailContent extends StatelessWidget {
-  final Reservation reservation;
+  final _OrderDetailData data;
 
-  const _OrderDetailContent({required this.reservation});
+  const _OrderDetailContent({required this.data});
 
   @override
   Widget build(BuildContext context) {
+    final reservation = data.reservation;
+    final payments = data.payments;
     final dateFormat = DateFormat('dd/MM/yyyy');
     final timeFormat = DateFormat('HH:mm');
 
@@ -76,7 +95,7 @@ class _OrderDetailContent extends StatelessWidget {
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
         SliverToBoxAdapter(
-          child: _Header(title: 'RÃ©servation ${reservation.statusLabel}'),
+          child: _Header(title: 'Réservation ${reservation.statusLabel}'),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 26)),
         SliverPadding(
@@ -88,26 +107,38 @@ class _OrderDetailContent extends StatelessWidget {
               _Notice(status: reservation.status),
               const SizedBox(height: 18),
               _InfoPanel(
+                title: 'Résumé de la commande',
+                icon: Icons.receipt_long_outlined,
                 items: [
-                  _InfoItem('CatÃ©gorie de commande', reservation.pricingType),
-                  const _InfoItem('Type de rÃ©servation', 'Classic'),
                   _InfoItem(
-                    'PÃ©riode',
+                      'Catégorie de commande', _categoryLabel(reservation)),
+                  const _InfoItem('Type de réservation', 'Classic'),
+                  _InfoItem(
+                    'Période',
                     '${timeFormat.format(reservation.checkInAt)} - '
                         '${timeFormat.format(reservation.checkOutAt)}',
                   ),
-                  _InfoItem('Tarif', reservation.totalLabel),
-                  _InfoItem('Date', dateFormat.format(reservation.createdAt)),
+                  _InfoItem('Tarif total', reservation.totalLabel),
+                  _InfoItem('Date d’émission',
+                      dateFormat.format(reservation.createdAt)),
                   _InfoItem(
-                    'DÃ©but de commande',
+                    'Début de commande',
                     dateFormat.format(reservation.checkInAt),
                   ),
+                  _InfoItem('N° commande', reservation.reservationNumber),
+                  _InfoItem('Statut commande', reservation.statusLabel),
                 ],
               ),
+              if (reservation.status == 'COMPLETED' ||
+                  reservation.status == 'CONFIRMED' ||
+                  reservation.paidAt != null) ...[
+                const SizedBox(height: 18),
+                _PaymentPanel(reservation: reservation, payments: payments),
+              ],
               const SizedBox(height: 22),
               _QrCard(reservation: reservation),
               const SizedBox(height: 24),
-              const _ActionRow(),
+              _ActionRow(enabled: reservation.status == 'CONFIRMED'),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -125,7 +156,7 @@ class _OrderDetailContent extends StatelessWidget {
                     ),
                   ),
                   child: const Text(
-                    'Annuler la rÃ©servation',
+                    'Annuler la réservation',
                     style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
@@ -154,7 +185,7 @@ class _Header extends StatelessWidget {
             width: 48,
             height: 48,
             child: OutlinedButton(
-              onPressed: () => context.go(AppRoutes.orders),
+              onPressed: () => context.goBack(AppRoutes.orders),
               style: OutlinedButton.styleFrom(
                 padding: EdgeInsets.zero,
                 side: const BorderSide(color: AppColors.primary, width: 2),
@@ -209,7 +240,7 @@ class _RoomBlock extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         const Text(
-          'Etablissement',
+          'établissement',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 22,
@@ -221,7 +252,7 @@ class _RoomBlock extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                reservation.establishmentName ?? 'Etablissement',
+                reservation.establishmentName ?? 'établissement',
                 style: const TextStyle(
                   color: AppColors.primary,
                   fontSize: 24,
@@ -253,26 +284,20 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isConfirmed = status == 'CONFIRMED';
+    final notice = _StatusNotice.fromStatus(status);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isConfirmed ? const Color(0xFFE90B2F) : AppColors.primary,
+        color: notice.backgroundColor,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         children: [
-          Icon(
-            isConfirmed ? Icons.new_releases_outlined : Icons.info_outline,
-            color: AppColors.white,
-            size: 34,
-          ),
+          Icon(notice.icon, color: AppColors.white, size: 34),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
-              isConfirmed
-                  ? 'Attends le jour ou moment de ta rÃ©servation pour te rendre dans lâ€™Ã©tablissement et prÃ©senter ton QR.'
-                  : 'Cette commande est actuellement au statut $status.',
+              notice.message,
               style: const TextStyle(
                 color: AppColors.white,
                 fontSize: 17,
@@ -286,10 +311,97 @@ class _Notice extends StatelessWidget {
   }
 }
 
+class _StatusNotice {
+  final IconData icon;
+  final String message;
+  final Color backgroundColor;
+
+  const _StatusNotice({
+    required this.icon,
+    required this.message,
+    required this.backgroundColor,
+  });
+
+  factory _StatusNotice.fromStatus(String status) {
+    switch (status) {
+      case 'PENDING':
+        return const _StatusNotice(
+          icon: Icons.schedule_outlined,
+          message: 'Ta commande est en attente de validation par l’hôte.',
+          backgroundColor: AppColors.primary,
+        );
+      case 'APPROVED':
+        return const _StatusNotice(
+          icon: Icons.payments_outlined,
+          message:
+              'Ta commande est acceptée. Paie l’acompte pour la confirmer.',
+          backgroundColor: AppColors.primary,
+        );
+      case 'CONFIRMED':
+        return const _StatusNotice(
+          icon: Icons.new_releases_outlined,
+          message:
+              'Attends le jour ou le moment de ta réservation pour te rendre dans l’établissement et présenter ton QR.',
+          backgroundColor: Color(0xFFE90B2F),
+        );
+      case 'CHECKED_IN':
+        return const _StatusNotice(
+          icon: Icons.login_outlined,
+          message: 'Ton séjour a commencé. Profite de ta réservation.',
+          backgroundColor: AppColors.primary,
+        );
+      case 'COMPLETED':
+        return const _StatusNotice(
+          icon: Icons.done_all,
+          message:
+              'Cette commande est terminée. Les informations de paiement restent disponibles.',
+          backgroundColor: AppColors.primary,
+        );
+      case 'CANCELLED':
+        return const _StatusNotice(
+          icon: Icons.cancel_outlined,
+          message: 'Cette commande a été annulée.',
+          backgroundColor: Color(0xFFE90B2F),
+        );
+      case 'REFUNDED':
+        return const _StatusNotice(
+          icon: Icons.replay_circle_filled_outlined,
+          message: 'Cette commande a été remboursée.',
+          backgroundColor: Color(0xFF185B8F),
+        );
+      case 'REJECTED':
+        return const _StatusNotice(
+          icon: Icons.close,
+          message: 'Cette commande a été refusée par l’hôte.',
+          backgroundColor: Color(0xFFE90B2F),
+        );
+      case 'EXPIRED':
+        return const _StatusNotice(
+          icon: Icons.timer_off_outlined,
+          message:
+              'Cette commande a expiré car l’acompte n’a pas été payé à temps.',
+          backgroundColor: Color(0xFFE90B2F),
+        );
+      default:
+        return const _StatusNotice(
+          icon: Icons.info_outline,
+          message: 'Cette commande est en cours de traitement.',
+          backgroundColor: AppColors.primary,
+        );
+    }
+  }
+}
+
 class _InfoPanel extends StatelessWidget {
+  final String title;
+  final IconData icon;
   final List<_InfoItem> items;
 
-  const _InfoPanel({required this.items});
+  const _InfoPanel({
+    required this.title,
+    required this.icon,
+    required this.items,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -300,40 +412,109 @@ class _InfoPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFF2E8C8)),
       ),
-      child: Wrap(
-        runSpacing: 16,
-        spacing: 16,
-        children: items.map((item) {
-          return SizedBox(
-            width: MediaQuery.of(context).size.width / 2 - 48,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.label.toUpperCase(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
                   style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 12,
+                    color: AppColors.primary,
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  item.value,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            runSpacing: 16,
+            spacing: 16,
+            children: items.map((item) {
+              return SizedBox(
+                width: MediaQuery.of(context).size.width / 2 - 48,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.label.toUpperCase(),
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.value,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        }).toList(),
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
+  }
+}
+
+class _PaymentPanel extends StatelessWidget {
+  final Reservation reservation;
+  final List<ReservationPayment> payments;
+
+  const _PaymentPanel({required this.reservation, required this.payments});
+
+  @override
+  Widget build(BuildContext context) {
+    final payment = _selectedPayment;
+    final paidAt = payment?.paidAt ?? reservation.paidAt;
+    final paidAtLabel =
+        paidAt != null ? DateFormat('dd/MM/yyyy HH:mm').format(paidAt) : '—';
+    final providerLabel = payment?.providerLabel ??
+        reservation.paymentProviderLabel ??
+        'Non renseigné';
+    final paymentReference = payment?.paymentReference.isNotEmpty == true
+        ? payment!.paymentReference
+        : reservation.paymentReference ?? '—';
+
+    return _InfoPanel(
+      title: 'Paiement de l’acompte',
+      icon: Icons.verified_outlined,
+      items: [
+        _InfoItem('Acompte payé',
+            payment?.amountLabel ?? reservation.confirmedDepositLabel),
+        _InfoItem('Moyen de paiement', providerLabel),
+        _InfoItem('Date de paiement', paidAtLabel),
+        _InfoItem('Référence paiement', paymentReference),
+      ],
+    );
+  }
+
+  ReservationPayment? get _selectedPayment {
+    final successfulDeposits = payments.where(
+      (payment) =>
+          payment.paymentType == 'DEPOSIT' && payment.status == 'SUCCESS',
+    );
+    if (successfulDeposits.isNotEmpty) return successfulDeposits.last;
+
+    final deposits =
+        payments.where((payment) => payment.paymentType == 'DEPOSIT');
+    if (deposits.isNotEmpty) return deposits.last;
+
+    return payments.isNotEmpty ? payments.last : null;
   }
 }
 
@@ -403,7 +584,7 @@ class _QrCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Ã€ ton arrivÃ©e, prÃ©sente ce code QR Ã  la rÃ©ception',
+            'à ton arrivée, présente ce code QR à la réception',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.accent,
@@ -418,17 +599,30 @@ class _QrCard extends StatelessWidget {
 }
 
 class _ActionRow extends StatelessWidget {
-  const _ActionRow();
+  final bool enabled;
+
+  const _ActionRow({required this.enabled});
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _RoundAction(
-            icon: Icons.directions_car_outlined, label: 'Je suis en route'),
-        _RoundAction(icon: Icons.call_outlined, label: 'Jâ€™appelle lâ€™hÃ´te'),
-        _RoundAction(icon: Icons.navigation_outlined, label: 'Je mâ€™oriente'),
+          icon: Icons.directions_car_outlined,
+          label: 'Je suis en route',
+          enabled: enabled,
+        ),
+        _RoundAction(
+          icon: Icons.call_outlined,
+          label: "J'appelle l'hôte",
+          enabled: enabled,
+        ),
+        _RoundAction(
+          icon: Icons.navigation_outlined,
+          label: "Je m'oriente",
+          enabled: enabled,
+        ),
       ],
     );
   }
@@ -437,37 +631,64 @@ class _ActionRow extends StatelessWidget {
 class _RoundAction extends StatelessWidget {
   final IconData icon;
   final String label;
+  final bool enabled;
 
-  const _RoundAction({required this.icon, required this.label});
+  const _RoundAction({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final background = enabled ? AppColors.primary : const Color(0xFFE1DFE7);
+    final foreground = enabled ? AppColors.accent : const Color(0xFF8E8A92);
+    final textColor = enabled ? AppColors.primary : const Color(0xFF8E8A92);
+
     return SizedBox(
       width: 96,
-      child: Column(
-        children: [
-          Container(
-            width: 66,
-            height: 66,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.72,
+        child: Column(
+          children: [
+            Container(
+              width: 66,
+              height: 66,
+              decoration: BoxDecoration(
+                color: background,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: foreground, size: 30),
             ),
-            child: Icon(icon, color: AppColors.accent, size: 30),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
+            const SizedBox(height: 8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+}
+
+String _categoryLabel(Reservation reservation) {
+  switch (reservation.pricingType) {
+    case 'REPOS':
+      return 'Dayuse/Repos';
+    case 'HALF_DAY':
+      return 'Demi-journée';
+    case 'SHORT_STAY':
+      return 'Court séjour';
+    case 'LONG_STAY':
+      return 'Long séjour';
+    default:
+      return reservation.pricingType;
   }
 }
 
@@ -521,7 +742,7 @@ class _Message extends StatelessWidget {
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary),
                 ),
-                child: const Text('RÃ©essayer'),
+                child: const Text('Réessayer'),
               ),
             ],
           ],

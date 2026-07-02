@@ -1,5 +1,7 @@
-import 'package:opassage/features/booking/data/datasource/reservation_remote_datasource.dart';
+﻿import 'package:opassage/features/booking/data/datasource/reservation_remote_datasource.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
+import 'package:opassage/features/booking/domain/models/reservation_history_entry.dart';
+import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
 
 class ReservationRepository {
   final ReservationRemoteDatasource _datasource;
@@ -31,6 +33,20 @@ class ReservationRepository {
     return _fromJson(data);
   }
 
+  Future<List<ReservationHistoryEntry>> getReservationHistory(
+    String reservationId,
+  ) async {
+    final data = await _datasource.getReservationHistory(reservationId);
+    return data.map(_historyFromJson).toList(growable: false);
+  }
+
+  Future<List<ReservationPayment>> getReservationPayments(
+    String reservationId,
+  ) async {
+    final data = await _datasource.getReservationPayments(reservationId);
+    return data.map(_paymentFromJson).toList(growable: false);
+  }
+
   Future<List<Reservation>> getMyReservations() async {
     final data = await _datasource.getMyReservations();
     return data.map(_fromJson).toList(growable: false);
@@ -57,8 +73,17 @@ class ReservationRepository {
       specialRequests: j['specialRequests']?.toString(),
       totalAmount: _toDouble(j['totalAmount']),
       depositAmount: _toDouble(j['depositAmount']),
+      paidAmount: _toDouble(j['paidAmount']),
       remainingAmount: _toDouble(j['remainingAmount']),
       status: j['status']?.toString() ?? 'PENDING',
+      paymentProvider: j['paymentProvider']?.toString(),
+      paymentType: j['paymentType']?.toString(),
+      paymentAmount:
+          j['paymentAmount'] == null ? null : _toDouble(j['paymentAmount']),
+      paymentReference: j['paymentReference']?.toString(),
+      transactionReference: j['transactionReference']?.toString(),
+      providerTransactionId: j['providerTransactionId']?.toString(),
+      paidAt: _parseNullableDateTime(j['paidAt']),
       qrCodeToken: j['qrCodeToken']?.toString(),
       qrCodeExpiresAt: _parseNullableDateTime(j['qrCodeExpiresAt']),
       qrCodeUsed: j['qrCodeUsed'] as bool?,
@@ -66,14 +91,45 @@ class ReservationRepository {
     );
   }
 
+  ReservationHistoryEntry _historyFromJson(Map<String, dynamic> j) {
+    return ReservationHistoryEntry(
+      id: j['id']?.toString() ?? '',
+      oldStatus: j['oldStatus']?.toString(),
+      newStatus: j['newStatus']?.toString() ?? '',
+      changedBy: j['changedBy']?.toString(),
+      comment: j['comment']?.toString(),
+      createdAt: _parseDateTime(j['createdAt']),
+    );
+  }
+
+  ReservationPayment _paymentFromJson(Map<String, dynamic> j) {
+    return ReservationPayment(
+      id: j['id']?.toString() ?? '',
+      paymentReference: j['paymentReference']?.toString() ?? '',
+      reservationId: j['reservationId']?.toString(),
+      reservationNumber: j['reservationNumber']?.toString(),
+      userId: j['userId']?.toString(),
+      amount: _toDouble(j['amount']),
+      provider: j['provider']?.toString(),
+      paymentType: j['paymentType']?.toString(),
+      status: j['status']?.toString(),
+      transactionReference: j['transactionReference']?.toString(),
+      providerTransactionId: j['providerTransactionId']?.toString(),
+      providerResponse: j['providerResponse']?.toString(),
+      paidAt: _parseNullableDateTime(j['paidAt']),
+      createdAt: _parseNullableDateTime(j['createdAt']),
+      updatedAt: _parseNullableDateTime(j['updatedAt']),
+    );
+  }
+
   DateTime _parseDateTime(dynamic v) {
     if (v == null) {
-      throw FormatException('Date rÃ©servation manquante');
+      throw FormatException('Date réservation manquante');
     }
     try {
       return DateTime.parse(v.toString());
     } on FormatException {
-      throw FormatException('Date rÃ©servation invalide: $v');
+      throw FormatException('Date réservation invalide: $v');
     }
   }
 

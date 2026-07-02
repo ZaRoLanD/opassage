@@ -5,6 +5,10 @@ class RoomDetail {
   final String id;
   final String establishmentId;
   final String? establishmentName;
+  final String? city;
+  final String? neighborhood;
+  final double? latitude;
+  final double? longitude;
   final String name;
   final String? description;
   final int capacity;
@@ -20,6 +24,10 @@ class RoomDetail {
     required this.id,
     required this.establishmentId,
     this.establishmentName,
+    this.city,
+    this.neighborhood,
+    this.latitude,
+    this.longitude,
     required this.name,
     this.description,
     this.capacity = 1,
@@ -32,27 +40,39 @@ class RoomDetail {
     this.features = const [],
   });
 
-  /// Photos triées par displayOrder
   List<RoomPhoto> get sortedPhotos {
     final copy = [...photos];
     copy.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     return copy;
   }
 
-  /// Tarifs triés par durée croissante
   List<RoomPricing> get sortedPricings {
     final copy = [...pricings];
-    copy.sort((a, b) => a.durationValue.compareTo(b.durationValue));
+    copy.sort((a, b) {
+      final typeCompare = a.pricingType.compareTo(b.pricingType);
+      if (typeCompare != 0) return typeCompare;
+      final startCompare = (a.startTime ?? '').compareTo(b.startTime ?? '');
+      if (startCompare != 0) return startCompare;
+      return a.durationValue.compareTo(b.durationValue);
+    });
     return copy;
   }
 
-  /// Features groupées par catégorie (ordre d'insertion préservé)
   Map<String, List<RoomFeature>> get featuresByCategory {
     final map = <String, List<RoomFeature>>{};
     for (final f in features) {
       map.putIfAbsent(f.categoryName, () => []).add(f);
     }
     return map;
+  }
+
+  String get locationLabel {
+    final parts = [
+      if (city != null && city!.trim().isNotEmpty) city!.trim(),
+      if (neighborhood != null && neighborhood!.trim().isNotEmpty)
+        neighborhood!.trim(),
+    ];
+    return parts.join(', ');
   }
 
   String get accessLabel {
@@ -72,8 +92,6 @@ class RoomDetail {
   }
 }
 
-// ─────────────────────────────────────────────────
-
 class RoomPhoto {
   final String id;
   final String photoUrl;
@@ -85,8 +103,6 @@ class RoomPhoto {
     this.displayOrder = 0,
   });
 }
-
-// ─────────────────────────────────────────────────
 
 class RoomPricing {
   final String id;
@@ -113,7 +129,9 @@ class RoomPricing {
       pricingType == 'SHORT_STAY' || pricingType == 'LONG_STAY';
 
   String? get timeRangeLabel {
-    if (startTime == null || endTime == null) return null;
+    if (startTime == null || endTime == null) {
+      return isHalfDay ? '08h - 14h' : null;
+    }
     return '${_shortTime(startTime!)} - ${_shortTime(endTime!)}';
   }
 
@@ -126,14 +144,14 @@ class RoomPricing {
       case 'REPOS':
         return 'Repos';
       case 'HALF_DAY':
-        return 'Demi journee';
+        return 'Demi-journée';
       default:
         return pricingType;
     }
   }
 
   String get durationLabel {
-    if (isHalfDay && timeRangeLabel != null) return timeRangeLabel!;
+    if (isHalfDay) return timeRangeLabel ?? '08h - 14h';
     if (isRepos) {
       return '$durationValue heure${durationValue > 1 ? 's' : ''}';
     }
@@ -141,7 +159,7 @@ class RoomPricing {
       return '$durationValue nuitée${durationValue > 1 ? 's' : ''}';
     }
     if (durationValue <= 1) return 'Prix / 1 nuitée';
-    if (durationValue == 7) return 'Prix à partir d\'1 semaine';
+    if (durationValue == 7) return "Prix à partir d'1 semaine";
     return 'Prix à partir de $durationValue nuitées';
   }
 
@@ -152,7 +170,7 @@ class RoomPricing {
     final s = price.round().toString();
     final buf = StringBuffer();
     for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' '); // espace fine
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
       buf.write(s[i]);
     }
     return '${buf.toString()} FCFA';
@@ -170,8 +188,6 @@ class RoomPricing {
   }
 }
 
-// ─────────────────────────────────────────────────
-
 class RoomFeature {
   final String featureName;
   final String categoryName;
@@ -185,7 +201,6 @@ class RoomFeature {
     this.customValue,
   });
 
-  /// Libellé complet : "2 Chambres" ou "Piscine privé"
   String get chipLabel {
     final v = featureOptionValue;
     if (v != null && v.isNotEmpty && v != 'true' && v != '1') {
@@ -194,10 +209,9 @@ class RoomFeature {
     return featureName;
   }
 
-  /// Libellé pour la liste de détails
   String get detailLabel {
     final c = customValue;
     if (c != null && c.isNotEmpty) return '$featureName : $c';
-    return featureName;
+    return chipLabel;
   }
 }

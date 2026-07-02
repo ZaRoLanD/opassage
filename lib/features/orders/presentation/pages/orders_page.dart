@@ -5,13 +5,16 @@ import 'package:intl/intl.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class OrdersPage extends ConsumerStatefulWidget {
-  const OrdersPage({super.key});
+  final String? initialStatus;
+
+  const OrdersPage({super.key, this.initialStatus});
 
   @override
   ConsumerState<OrdersPage> createState() => _OrdersPageState();
@@ -22,22 +25,23 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   static const _statuses = <_OrderStatusFilter>[
     _OrderStatusFilter(null, 'Toutes'),
     _OrderStatusFilter('PENDING', 'En attente'),
-    _OrderStatusFilter('APPROVED', 'AcceptÃƒÂ©es'),
-    _OrderStatusFilter('CONFIRMED', 'ConfirmÃƒÂ©es'),
+    _OrderStatusFilter('APPROVED', 'Acceptées'),
+    _OrderStatusFilter('CONFIRMED', 'Confirmées'),
     _OrderStatusFilter('CHECKED_IN', 'En cours'),
-    _OrderStatusFilter('COMPLETED', 'TerminÃƒÂ©es'),
-    _OrderStatusFilter('CANCELLED', 'AnnulÃƒÂ©es'),
-    _OrderStatusFilter('REFUNDED', 'RemboursÃƒÂ©es'),
-    _OrderStatusFilter('REJECTED', 'RefusÃƒÂ©es'),
-    _OrderStatusFilter('EXPIRED', 'ExpirÃƒÂ©es'),
+    _OrderStatusFilter('COMPLETED', 'Terminées'),
+    _OrderStatusFilter('CANCELLED', 'Annulées'),
+    _OrderStatusFilter('REFUNDED', 'Remboursées'),
+    _OrderStatusFilter('REJECTED', 'Refusées'),
+    _OrderStatusFilter('EXPIRED', 'Expirées'),
   ];
 
   late Future<List<Reservation>> _ordersFuture;
-  String? _selectedStatus;
+  late String? _selectedStatus;
 
   @override
   void initState() {
     super.initState();
+    _selectedStatus = widget.initialStatus;
     _ordersFuture = _loadOrders();
   }
 
@@ -65,10 +69,18 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       context.go(AppRoutes.history);
       return;
     }
+    if (index == 3) {
+      context.go(AppRoutes.favorites);
+      return;
+    }
+    if (index == 4) {
+      context.go(AppRoutes.profile);
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Cette section sera branchÃƒÂ©e prochainement.'),
+        content: Text('Cette section sera branchée prochainement.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -76,100 +88,104 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _background,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: _refresh,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                  const SliverToBoxAdapter(child: _OrdersHeader()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 22)),
-                  FutureBuilder<List<Reservation>>(
-                    future: _ordersFuture,
-                    builder: (context, snapshot) {
-                      final allOrders = snapshot.data ?? const <Reservation>[];
-                      return SliverToBoxAdapter(
-                        child: _StatusFilterBar(
-                          statuses: _statuses,
-                          selectedStatus: _selectedStatus,
-                          counts: _statusCounts(allOrders),
-                          onSelected: (status) => setState(
-                            () => _selectedStatus = status,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 18)),
-                  FutureBuilder<List<Reservation>>(
-                    future: _ordersFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const SliverToBoxAdapter(
-                          child: _OrdersLoading(),
-                        );
-                      }
-
-                      if (snapshot.hasError) {
+    return MenuBackHandler(
+      child: Scaffold(
+        backgroundColor: _background,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    const SliverToBoxAdapter(child: _OrdersHeader()),
+                    const SliverToBoxAdapter(child: SizedBox(height: 22)),
+                    FutureBuilder<List<Reservation>>(
+                      future: _ordersFuture,
+                      builder: (context, snapshot) {
+                        final allOrders =
+                            snapshot.data ?? const <Reservation>[];
                         return SliverToBoxAdapter(
-                          child: _OrdersMessage(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Commandes indisponibles',
-                            subtitle: 'Impossible de charger vos commandes.',
-                            onRetry: _refresh,
-                          ),
-                        );
-                      }
-
-                      final orders = _filter(snapshot.data ?? const []);
-                      if (orders.isEmpty) {
-                        return SliverToBoxAdapter(
-                          child: _OrdersMessage(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Aucune commande',
-                            subtitle: _selectedStatus == null
-                                ? 'Vos commandes apparaÃƒÂ®tront ici.'
-                                : 'Aucune commande pour ce statut.',
-                          ),
-                        );
-                      }
-
-                      return SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        sliver: SliverList.separated(
-                          itemCount: orders.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 14),
-                          itemBuilder: (_, index) => _OrderCard(
-                            reservation: orders[index],
-                            onTap: () => context.go(
-                              AppRoutes.orderDetailPath(orders[index].id),
+                          child: _StatusFilterBar(
+                            statuses: _statuses,
+                            selectedStatus: _selectedStatus,
+                            counts: _statusCounts(allOrders),
+                            onSelected: (status) => setState(
+                              () => _selectedStatus = status,
                             ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 128)),
-                ],
+                        );
+                      },
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 18)),
+                    FutureBuilder<List<Reservation>>(
+                      future: _ordersFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const SliverToBoxAdapter(
+                            child: _OrdersLoading(),
+                          );
+                        }
+
+                        if (snapshot.hasError) {
+                          return SliverToBoxAdapter(
+                            child: _OrdersMessage(
+                              icon: Icons.cloud_off_outlined,
+                              title: 'Commandes indisponibles',
+                              subtitle: 'Impossible de charger vos commandes.',
+                              onRetry: _refresh,
+                            ),
+                          );
+                        }
+
+                        final orders = _filter(snapshot.data ?? const []);
+                        if (orders.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: _OrdersMessage(
+                              icon: Icons.receipt_long_outlined,
+                              title: 'Aucune commande',
+                              subtitle: _selectedStatus == null
+                                  ? 'Vos commandes apparaîtront ici.'
+                                  : 'Aucune commande pour ce statut.',
+                            ),
+                          );
+                        }
+
+                        return SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          sliver: SliverList.separated(
+                            itemCount: orders.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 14),
+                            itemBuilder: (_, index) => _OrderCard(
+                              reservation: orders[index],
+                              onTap: () => context.push(
+                                AppRoutes.orderDetailPath(orders[index].id),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 128)),
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeBottomNavBar(
-                currentIndex: 1,
-                onTap: _handleBottomNavTap,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeBottomNavBar(
+                  currentIndex: 1,
+                  onTap: _handleBottomNavTap,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -186,7 +202,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   List<Reservation> _filter(List<Reservation> reservations) {
     final filtered = _selectedStatus == null
-        ? reservations
+        ? [...reservations]
         : reservations.where((r) => r.status == _selectedStatus).toList();
     filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return filtered;
@@ -229,12 +245,14 @@ class _OrdersHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 22),
-          const Text(
-            'Mes commandes',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
+          const Expanded(
+            child: Text(
+              'Mes commandes',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 34,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ],
@@ -298,140 +316,208 @@ class _StatusFilterBar extends StatelessWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends StatefulWidget {
   final Reservation reservation;
   final VoidCallback onTap;
 
   const _OrderCard({required this.reservation, required this.onTap});
 
   @override
+  State<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends State<_OrderCard> {
+  bool _isHeld = false;
+
+  @override
   Widget build(BuildContext context) {
-    final style = _OrderStatusStyle.fromStatus(reservation.status);
+    final baseStyle = _OrderStatusStyle.fromStatus(widget.reservation.status);
+    final style = _isHeld ? baseStyle.held() : baseStyle;
+    final reservation = widget.reservation;
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     return Material(
       color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            color: style.background,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: style.borderColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          reservation.roomName,
-                          style: TextStyle(
-                            color: style.titleColor,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
+      child: GestureDetector(
+        onLongPressStart: (_) => setState(() => _isHeld = true),
+        onLongPressEnd: (_) => setState(() => _isHeld = false),
+        onLongPressCancel: () => setState(() => _isHeld = false),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(
+              color: style.background,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: style.borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            reservation.roomName,
+                            style: TextStyle(
+                              color: style.titleColor,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const SizedBox(height: 4),
+                          Text(
+                            reservation.establishmentName ?? 'établissement',
+                            style: TextStyle(
+                              color: style.textColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    _StatusPill(style: style),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Divider(color: style.dividerColor, height: 1),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _OrderInfo(
+                        icon: Icons.confirmation_number_outlined,
+                        label: 'Commande',
+                        value: reservation.reservationNumber.isEmpty
+                            ? reservation.id
+                            : reservation.reservationNumber,
+                        color: style.textColor,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _OrderInfo(
+                        icon: Icons.payments_outlined,
+                        label: 'Tarif',
+                        value: reservation.totalLabel,
+                        color: style.textColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _OrderInfo(
+                        icon: Icons.event_available_outlined,
+                        label: 'Arrivée',
+                        value: dateFormat.format(reservation.checkInAt),
+                        color: style.textColor,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _OrderInfo(
+                        icon: Icons.schedule_outlined,
+                        label: 'émission',
+                        value: DateFormat('dd/MM/yyyy')
+                            .format(reservation.createdAt),
+                        color: style.textColor,
+                      ),
+                    ),
+                  ],
+                ),
+                if (reservation.status == 'COMPLETED') ...[
+                  const SizedBox(height: 14),
+                  Divider(color: style.dividerColor, height: 1),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _OrderInfo(
+                          icon: Icons.check_circle_outline,
+                          label: 'Acompte payé',
+                          value: reservation.confirmedDepositLabel,
+                          color: style.textColor,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          reservation.establishmentName ?? 'Etablissement',
-                          style: TextStyle(
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _OrderInfo(
+                          icon: Icons.access_time,
+                          label: 'Date de paiement',
+                          value: reservation.paidAt != null
+                              ? DateFormat('dd/MM/yyyy HH:mm')
+                                  .format(reservation.paidAt!)
+                              : '—',
+                          color: style.textColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (reservation.paymentProviderLabel != null) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _OrderInfo(
+                            icon: Icons.payment_outlined,
+                            label: 'Moyen de paiement',
+                            value: reservation.paymentProviderLabel!,
                             color: style.textColor,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _OrderInfo(
+                            icon: Icons.tag_outlined,
+                            label: 'Référence',
+                            value: reservation.paymentReference ?? '—',
+                            color: style.textColor,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  _StatusPill(style: style),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Divider(color: style.dividerColor, height: 1),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OrderInfo(
-                      icon: Icons.confirmation_number_outlined,
-                      label: 'Commande',
-                      value: reservation.reservationNumber.isEmpty
-                          ? reservation.id
-                          : reservation.reservationNumber,
-                      color: style.textColor,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _OrderInfo(
-                      icon: Icons.payments_outlined,
-                      label: 'Tarif',
-                      value: reservation.totalLabel,
-                      color: style.textColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OrderInfo(
-                      icon: Icons.event_available_outlined,
-                      label: 'ArrivÃƒÂ©e',
-                      value: dateFormat.format(reservation.checkInAt),
-                      color: style.textColor,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _OrderInfo(
-                      icon: Icons.schedule_outlined,
-                      label: 'Emission',
-                      value: DateFormat('dd/MM/yyyy')
-                          .format(reservation.createdAt),
-                      color: style.textColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'DÃƒÂ©tails',
-                      style: TextStyle(
-                        color: style.detailsColor,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: style.detailsColor),
                   ],
+                ],
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Détails',
+                        style: TextStyle(
+                          color: style.detailsColor,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, color: style.detailsColor),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -558,35 +644,45 @@ class _OrderStatusStyle {
         );
       case 'APPROVED':
         return _light(
-          label: 'AcceptÃƒÂ©e',
+          label: 'Acceptée',
           icon: Icons.task_alt,
           pillBackground: const Color(0xFFDDF8C9),
           pillForeground: const Color(0xFF47712D),
         );
       case 'CONFIRMED':
-        return _primary(label: 'ConfirmÃƒÂ©e', icon: Icons.verified_outlined);
+        return _light(
+          label: 'Confirmée',
+          icon: Icons.verified_outlined,
+          pillBackground: AppColors.primary,
+          pillForeground: AppColors.accent,
+        );
       case 'CHECKED_IN':
-        return _primary(label: 'En cours', icon: Icons.login_outlined);
+        return _light(
+          label: 'En cours',
+          icon: Icons.login_outlined,
+          pillBackground: AppColors.primary,
+          pillForeground: AppColors.accent,
+        );
       case 'COMPLETED':
         return _light(
-          label: 'TerminÃƒÂ©e',
+          label: 'Terminée',
           icon: Icons.done_all,
           pillBackground: const Color(0xFFE7E0EC),
           pillForeground: AppColors.primary,
         );
       case 'CANCELLED':
-        return _danger(label: 'AnnulÃƒÂ©e', icon: Icons.cancel_outlined);
+        return _danger(label: 'Annulée', icon: Icons.cancel_outlined);
       case 'REFUNDED':
         return _light(
-          label: 'RemboursÃƒÂ©e',
+          label: 'Remboursée',
           icon: Icons.replay_circle_filled_outlined,
           pillBackground: const Color(0xFFDCEFFF),
           pillForeground: const Color(0xFF185B8F),
         );
       case 'REJECTED':
-        return _danger(label: 'RefusÃƒÂ©e', icon: Icons.close);
+        return _danger(label: 'Refusée', icon: Icons.close);
       case 'EXPIRED':
-        return _danger(label: 'ExpirÃƒÂ©e', icon: Icons.timer_off_outlined);
+        return _danger(label: 'Expirée', icon: Icons.timer_off_outlined);
       default:
         return _light(
           label: status,
@@ -597,47 +693,18 @@ class _OrderStatusStyle {
     }
   }
 
-  factory _OrderStatusStyle._({
-    required String label,
-    required IconData icon,
-    required Color background,
-    required Color borderColor,
-    required Color titleColor,
-    required Color textColor,
-    required Color detailsColor,
-    required Color dividerColor,
-    required Color pillBackground,
-    required Color pillForeground,
-  }) {
-    return _OrderStatusStyle(
-      label: label,
-      icon: icon,
-      background: background,
-      borderColor: borderColor,
-      titleColor: titleColor,
-      textColor: textColor,
-      detailsColor: detailsColor,
-      dividerColor: dividerColor,
-      pillBackground: pillBackground,
-      pillForeground: pillForeground,
-    );
-  }
-
-  static _OrderStatusStyle _primary(
-      {required String label, required IconData icon}) {
-    return _OrderStatusStyle._(
-      label: label,
-      icon: icon,
-      background: AppColors.primary,
-      borderColor: AppColors.primary,
-      titleColor: AppColors.accent,
-      textColor: AppColors.white,
-      detailsColor: AppColors.accent,
-      dividerColor: AppColors.white.withValues(alpha: 0.72),
-      pillBackground: AppColors.accent,
-      pillForeground: AppColors.primary,
-    );
-  }
+  _OrderStatusStyle held() => _OrderStatusStyle(
+        label: label,
+        icon: icon,
+        background: AppColors.primary,
+        borderColor: AppColors.primary,
+        titleColor: AppColors.accent,
+        textColor: AppColors.white,
+        detailsColor: AppColors.accent,
+        dividerColor: AppColors.white.withValues(alpha: 0.72),
+        pillBackground: AppColors.accent,
+        pillForeground: AppColors.primary,
+      );
 
   static _OrderStatusStyle _light({
     required String label,
@@ -645,7 +712,7 @@ class _OrderStatusStyle {
     required Color pillBackground,
     required Color pillForeground,
   }) {
-    return _OrderStatusStyle._(
+    return _OrderStatusStyle(
       label: label,
       icon: icon,
       background: AppColors.white,
@@ -661,7 +728,7 @@ class _OrderStatusStyle {
 
   static _OrderStatusStyle _danger(
       {required String label, required IconData icon}) {
-    return _OrderStatusStyle._(
+    return _OrderStatusStyle(
       label: label,
       icon: icon,
       background: AppColors.white,
@@ -738,7 +805,7 @@ class _OrdersMessage extends StatelessWidget {
                 foregroundColor: AppColors.primary,
                 side: const BorderSide(color: AppColors.primary),
               ),
-              child: const Text('RÃƒÂ©essayer'),
+              child: const Text('Réessayer'),
             ),
           ],
         ],

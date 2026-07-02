@@ -43,6 +43,21 @@ class MapEstablishment {
   HomeRoom? get representativePriceRoom {
     final pricedRooms = rooms.where((r) => r.weekdayPrice != null).toList();
     if (pricedRooms.isEmpty) return null;
+
+    final morningHalfDayRooms = pricedRooms.where((r) {
+      if (!r.isHalfDay) return false;
+      final start = r.startTime;
+      final end = r.endTime;
+      return (start == null || start.startsWith('08:00')) &&
+          (end == null || end.startsWith('14:00'));
+    }).toList();
+
+    if (morningHalfDayRooms.isNotEmpty) {
+      morningHalfDayRooms
+          .sort((a, b) => a.weekdayPrice!.compareTo(b.weekdayPrice!));
+      return morningHalfDayRooms.first;
+    }
+
     pricedRooms.sort((a, b) => a.weekdayPrice!.compareTo(b.weekdayPrice!));
     return pricedRooms.first;
   }

@@ -96,4 +96,43 @@ class AuthRemoteDatasource {
       data: {'refreshToken': refreshToken},
     );
   }
+
+  Future<void> updateProfile({
+    required String fullName,
+    String? phoneNumber,
+    String? email,
+  }) async {
+    final response = await _dio.put(
+      '/users/me',
+      data: {
+        'fullName': fullName,
+        if (phoneNumber != null && phoneNumber.isNotEmpty)
+          'phoneNumber': phoneNumber,
+        if (email != null && email.isNotEmpty) 'email': email,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Mise à jour impossible');
+    }
+  }
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final response = await _dio.put(
+      '/users/me/password',
+      data: {
+        'oldPassword': oldPassword,
+        'newPassword': newPassword,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Changement impossible');
+    }
+  }
 }

@@ -108,6 +108,31 @@ class AuthRepository {
     return updatedUser;
   }
 
+  // ── Modification profil / mot de passe ───────────
+
+  Future<User> updateProfile({
+    required String fullName,
+    String? phoneNumber,
+    String? email,
+  }) async {
+    await _datasource.updateProfile(
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+      email: email,
+    );
+    return getCurrentUser();
+  }
+
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) {
+    return _datasource.changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+    );
+  }
+
   Future<void> logout() async {
     try {
       final refreshToken = await _sessionManager.getRefreshToken();

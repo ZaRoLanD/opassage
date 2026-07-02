@@ -1,4 +1,4 @@
-/// ModÃ¨le domaine - rÃ©sultat d'une rÃ©servation.
+﻿/// Modèle domaine - résultat d'une réservation.
 class Reservation {
   final String id;
   final String reservationNumber;
@@ -14,8 +14,17 @@ class Reservation {
   final String? specialRequests;
   final double totalAmount;
   final double depositAmount;
+  final double paidAmount;
   final double remainingAmount;
   final String status;
+  final String? paymentProvider;
+  final String? paymentType;
+  final String? paymentStatus;
+  final double? paymentAmount;
+  final String? paymentReference;
+  final String? transactionReference;
+  final String? providerTransactionId;
+  final DateTime? paidAt;
   final String? qrCodeToken;
   final DateTime? qrCodeExpiresAt;
   final bool? qrCodeUsed;
@@ -36,8 +45,17 @@ class Reservation {
     this.specialRequests,
     required this.totalAmount,
     required this.depositAmount,
+    this.paidAmount = 0,
     required this.remainingAmount,
     required this.status,
+    this.paymentProvider,
+    this.paymentType,
+    this.paymentStatus,
+    this.paymentAmount,
+    this.paymentReference,
+    this.transactionReference,
+    this.providerTransactionId,
+    this.paidAt,
     this.qrCodeToken,
     this.qrCodeExpiresAt,
     this.qrCodeUsed,
@@ -55,21 +73,21 @@ class Reservation {
       case 'PENDING':
         return 'En attente';
       case 'APPROVED':
-        return 'ApprouvÃ©e';
+        return 'Approuvée';
       case 'CONFIRMED':
-        return 'ConfirmÃ©e';
+        return 'Confirmée';
       case 'CHECKED_IN':
         return 'En cours';
       case 'COMPLETED':
-        return 'TerminÃ©e';
+        return 'Terminée';
       case 'CANCELLED':
-        return 'AnnulÃ©e';
+        return 'Annulée';
       case 'REFUNDED':
-        return 'RemboursÃ©e';
+        return 'Remboursée';
       case 'REJECTED':
-        return 'RefusÃ©e';
+        return 'Refusée';
       case 'EXPIRED':
-        return 'ExpirÃ©e';
+        return 'Expirée';
       default:
         return status;
     }
@@ -85,6 +103,79 @@ class Reservation {
     return '${buf.toString()} FCFA';
   }
 
+  String? get paymentTypeLabel {
+    switch (paymentType) {
+      case 'DEPOSIT':
+        return 'Acompte';
+      case 'FINAL_PAYMENT':
+        return 'Solde';
+      case 'REFUND':
+        return 'Remboursement';
+      case 'SOUBSCRIPTION':
+        return 'Abonnement';
+      default:
+        return paymentType;
+    }
+  }
+
+  String? get paymentStatusLabel {
+    switch (paymentStatus) {
+      case 'SUCCESS':
+        return 'Succès';
+      case 'PENDING':
+        return 'En attente';
+      case 'FAILED':
+        return 'Échec';
+      case 'CANCELLED':
+        return 'Annulé';
+      default:
+        return paymentStatus;
+    }
+  }
+
+  double get onSiteRemainingAmount {
+    final remaining = totalAmount - confirmedDepositAmount;
+    return remaining > 0 ? remaining : 0;
+  }
+
+  String get onSiteRemainingLabel => formatPrice(onSiteRemainingAmount);
+
+  String? get paymentProviderLabel {
+    switch (paymentProvider) {
+      case 'ORANGE_MONEY':
+        return 'Orange Money';
+      case 'MTN_MONEY':
+        return 'MTN Money';
+      case 'WAVE':
+        return 'Wave';
+      case 'DJAMO':
+        return 'Djamo';
+      case 'BANK_TRANSFER':
+        return 'Virement bancaire';
+      case 'CARD':
+        return 'Carte bancaire';
+      case 'CASH':
+        return 'Espèces';
+      case 'MANUAL':
+        return 'Paiement manuel';
+      case 'PROMO_CREDIT':
+        return 'Crédit promo';
+      default:
+        return paymentProvider;
+    }
+  }
+
   String get totalLabel => formatPrice(totalAmount);
   String get depositLabel => formatPrice(depositAmount);
+  double get confirmedDepositAmount {
+    final amount = paymentAmount;
+    if (amount != null && amount > 0) return amount;
+    if (depositAmount > 0) return depositAmount;
+    return paidAmount;
+  }
+
+  String get confirmedDepositLabel => formatPrice(confirmedDepositAmount);
+  String get paidLabel => formatPrice(paidAmount);
+  String get remainingLabel => formatPrice(remainingAmount);
+  bool get isFullyPaid => paidAmount >= totalAmount;
 }

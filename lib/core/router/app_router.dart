@@ -10,14 +10,38 @@ import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
 import 'package:opassage/features/history/presentation/pages/history_page.dart';
+import 'package:opassage/features/history/presentation/pages/history_detail_page.dart';
 import 'package:opassage/features/orders/presentation/pages/orders_page.dart';
 import 'package:opassage/features/orders/presentation/pages/order_detail_page.dart';
+import 'package:opassage/features/profile/presentation/pages/profile_page.dart';
+import 'package:opassage/features/favorites/presentation/pages/favorites_page.dart';
+import 'package:opassage/features/promocodes/presentation/pages/promo_codes_page.dart';
+import 'package:opassage/features/account_settings/presentation/pages/account_settings_page.dart';
+import 'package:opassage/features/account_settings/presentation/pages/edit_profile_page.dart';
+import 'package:opassage/features/account_settings/presentation/pages/change_password_page.dart';
+import 'package:opassage/features/account_settings/presentation/pages/rate_app_page.dart';
+import 'package:opassage/features/account_settings/presentation/pages/contact_us_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
+
+/// Retour arrière sûr : pop la pile de navigation si possible (cas
+/// normal quand la page a été ouverte via push), sinon retombe sur
+/// une route de secours (cas où la page a été ouverte via go(), ex.
+/// bottom nav ou lien direct — sans quoi le bouton retour matériel
+/// quitterait l'application faute de pile à dépiler).
+extension AppNavigation on BuildContext {
+  void goBack(String fallbackRoute) {
+    if (canPop()) {
+      pop();
+    } else {
+      go(fallbackRoute);
+    }
+  }
+}
 
 abstract class AppRoutes {
   static const splash = '/splash';
@@ -27,14 +51,26 @@ abstract class AppRoutes {
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
   static const history = '/history';
+  static const historyDetail = '/history/:reservationId';
   static const orders = '/orders';
   static const orderDetail = '/orders/:reservationId';
+  static const profile = '/profile';
+  static const favorites = '/favorites';
+  static const promoCodes = '/promo-codes';
+  static const accountSettings = '/account-settings';
+  static const editProfile = '/account-settings/profile';
+  static const changePassword = '/account-settings/password';
+  static const rateApp = '/account-settings/rate';
+  static const contactUs = '/account-settings/contact';
   static const login = '/login';
   static const home = '/';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
+  static String ordersFilteredPath(String status) => '/orders?status=$status';
   static String orderDetailPath(String reservationId) =>
       '/orders/$reservationId';
+  static String historyDetailPath(String reservationId) =>
+      '/history/$reservationId';
 }
 
 // Ã¢â€â‚¬Ã¢â€â‚¬ Transitions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
@@ -188,7 +224,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => slideTransition(
           context: context,
           state: state,
-          child: const OrdersPage(),
+          child: OrdersPage(
+            initialStatus: state.uri.queryParameters['status'],
+          ),
         ),
       ),
       GoRoute(
@@ -197,6 +235,80 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: OrderDetailPage(
+            reservationId: state.pathParameters['reservationId']!,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const ProfilePage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.favorites,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const FavoritesPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.promoCodes,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const PromoCodesPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.accountSettings,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const AccountSettingsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.editProfile,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const EditProfilePage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const ChangePasswordPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.rateApp,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const RateAppPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.contactUs,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const ContactUsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.historyDetail,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: HistoryDetailPage(
             reservationId: state.pathParameters['reservationId']!,
           ),
         ),

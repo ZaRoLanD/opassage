@@ -30,7 +30,7 @@ class ReservationRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Erreur lors de la rÃ©servation');
+      throw Exception(apiResponse.message ?? 'Erreur lors de la réservation');
     }
 
     return apiResponse.data!;
@@ -45,10 +45,48 @@ class ReservationRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'RÃ©servation indisponible');
+      throw Exception(apiResponse.message ?? 'Réservation indisponible');
     }
 
     return apiResponse.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> getReservationHistory(
+    String reservationId,
+  ) async {
+    final response = await _dio.get('/reservations/$reservationId/history');
+
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Historique indisponible');
+    }
+
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> getReservationPayments(
+    String reservationId,
+  ) async {
+    final response = await _dio.get('/reservations/$reservationId/payments');
+
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Paiements indisponibles');
+    }
+
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
   }
 
   Future<List<Map<String, dynamic>>> getMyReservations({
@@ -81,7 +119,7 @@ class ReservationRemoteDatasource {
     );
 
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'RÃ©servations indisponibles');
+      throw Exception(apiResponse.message ?? 'Réservations indisponibles');
     }
 
     final content = apiResponse.data!['content'];

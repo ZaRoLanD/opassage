@@ -23,6 +23,10 @@ mixin _$RoomDetailDto {
   String get id => throw _privateConstructorUsedError;
   String get establishmentId => throw _privateConstructorUsedError;
   String? get establishmentName => throw _privateConstructorUsedError;
+  String? get city => throw _privateConstructorUsedError;
+  String? get neighborhood => throw _privateConstructorUsedError;
+  double? get latitude => throw _privateConstructorUsedError;
+  double? get longitude => throw _privateConstructorUsedError;
   String get name => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
   int get capacity => throw _privateConstructorUsedError;
@@ -55,6 +59,10 @@ abstract class $RoomDetailDtoCopyWith<$Res> {
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? city,
+      String? neighborhood,
+      double? latitude,
+      double? longitude,
       String name,
       String? description,
       int capacity,
@@ -86,6 +94,10 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? city = freezed,
+    Object? neighborhood = freezed,
+    Object? latitude = freezed,
+    Object? longitude = freezed,
     Object? name = null,
     Object? description = freezed,
     Object? capacity = null,
@@ -111,6 +123,22 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
               as String?,
+      city: freezed == city
+          ? _value.city
+          : city // ignore: cast_nullable_to_non_nullable
+              as String?,
+      neighborhood: freezed == neighborhood
+          ? _value.neighborhood
+          : neighborhood // ignore: cast_nullable_to_non_nullable
+              as String?,
+      latitude: freezed == latitude
+          ? _value.latitude
+          : latitude // ignore: cast_nullable_to_non_nullable
+              as double?,
+      longitude: freezed == longitude
+          ? _value.longitude
+          : longitude // ignore: cast_nullable_to_non_nullable
+              as double?,
       name: null == name
           ? _value.name
           : name // ignore: cast_nullable_to_non_nullable
@@ -171,6 +199,10 @@ abstract class _$$RoomDetailDtoImplCopyWith<$Res>
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? city,
+      String? neighborhood,
+      double? latitude,
+      double? longitude,
       String name,
       String? description,
       int capacity,
@@ -200,6 +232,10 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? city = freezed,
+    Object? neighborhood = freezed,
+    Object? latitude = freezed,
+    Object? longitude = freezed,
     Object? name = null,
     Object? description = freezed,
     Object? capacity = null,
@@ -225,6 +261,22 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
               as String?,
+      city: freezed == city
+          ? _value.city
+          : city // ignore: cast_nullable_to_non_nullable
+              as String?,
+      neighborhood: freezed == neighborhood
+          ? _value.neighborhood
+          : neighborhood // ignore: cast_nullable_to_non_nullable
+              as String?,
+      latitude: freezed == latitude
+          ? _value.latitude
+          : latitude // ignore: cast_nullable_to_non_nullable
+              as double?,
+      longitude: freezed == longitude
+          ? _value.longitude
+          : longitude // ignore: cast_nullable_to_non_nullable
+              as double?,
       name: null == name
           ? _value.name
           : name // ignore: cast_nullable_to_non_nullable
@@ -280,6 +332,10 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       {required this.id,
       required this.establishmentId,
       this.establishmentName,
+      this.city,
+      this.neighborhood,
+      this.latitude,
+      this.longitude,
       required this.name,
       this.description,
       this.capacity = 1,
@@ -304,6 +360,14 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
   final String establishmentId;
   @override
   final String? establishmentName;
+  @override
+  final String? city;
+  @override
+  final String? neighborhood;
+  @override
+  final double? latitude;
+  @override
+  final double? longitude;
   @override
   final String name;
   @override
@@ -355,7 +419,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
 
   @override
   String toString() {
-    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, name: $name, description: $description, capacity: $capacity, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features)';
+    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, city: $city, neighborhood: $neighborhood, latitude: $latitude, longitude: $longitude, name: $name, description: $description, capacity: $capacity, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features)';
   }
 
   @override
@@ -368,6 +432,13 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
                 other.establishmentId == establishmentId) &&
             (identical(other.establishmentName, establishmentName) ||
                 other.establishmentName == establishmentName) &&
+            (identical(other.city, city) || other.city == city) &&
+            (identical(other.neighborhood, neighborhood) ||
+                other.neighborhood == neighborhood) &&
+            (identical(other.latitude, latitude) ||
+                other.latitude == latitude) &&
+            (identical(other.longitude, longitude) ||
+                other.longitude == longitude) &&
             (identical(other.name, name) || other.name == name) &&
             (identical(other.description, description) ||
                 other.description == description) &&
@@ -396,6 +467,10 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       id,
       establishmentId,
       establishmentName,
+      city,
+      neighborhood,
+      latitude,
+      longitude,
       name,
       description,
       capacity,
@@ -429,6 +504,10 @@ abstract class _RoomDetailDto implements RoomDetailDto {
       {required final String id,
       required final String establishmentId,
       final String? establishmentName,
+      final String? city,
+      final String? neighborhood,
+      final double? latitude,
+      final double? longitude,
       required final String name,
       final String? description,
       final int capacity,
@@ -450,6 +529,14 @@ abstract class _RoomDetailDto implements RoomDetailDto {
   String get establishmentId;
   @override
   String? get establishmentName;
+  @override
+  String? get city;
+  @override
+  String? get neighborhood;
+  @override
+  double? get latitude;
+  @override
+  double? get longitude;
   @override
   String get name;
   @override

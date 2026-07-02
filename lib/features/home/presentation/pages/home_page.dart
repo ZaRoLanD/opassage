@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/double_back_to_exit.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/home/presentation/providers/home_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
@@ -76,61 +77,71 @@ class _HomePageState extends ConsumerState<HomePage> {
     final firstName = currentUser?.firstName ?? 'vous';
     final homeState = ref.watch(homeNotifierProvider);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: Column(
-        children: [
-          HomeHeader(
-            firstName: firstName,
-            profilePhotoUrl: currentUser?.profilePhotoUrl,
-            onUploadProfilePhoto: _uploadProfilePhoto,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _onRefresh,
-              color: AppColors.primary,
-              backgroundColor: AppColors.white,
-              child: SingleChildScrollView(
-                // AlwaysScrollableScrollPhysics permet le pull-to-refresh
-                // même quand le contenu ne dépasse pas l'écran
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    SearchSection(
-                      selectedType: homeState.selectedType,
-                      onTypeSelected: (type) => ref
-                          .read(homeNotifierProvider.notifier)
-                          .filterByType(type),
-                    ),
-                    const SizedBox(height: 24),
-                    PromoSection(
-                      promotions: homeState.promotions,
-                      isLoading: homeState.isLoadingPromotions,
-                    ),
-                    const SizedBox(height: 24),
-                    const PopularRoomsSection(),
-                    const SizedBox(height: 24),
-                  ],
+    return DoubleBackToExit(
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF5F5F5),
+        body: Column(
+          children: [
+            HomeHeader(
+              firstName: firstName,
+              profilePhotoUrl: currentUser?.profilePhotoUrl,
+              onUploadProfilePhoto: _uploadProfilePhoto,
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _onRefresh,
+                color: AppColors.primary,
+                backgroundColor: AppColors.white,
+                child: SingleChildScrollView(
+                  // AlwaysScrollableScrollPhysics permet le pull-to-refresh
+                  // même quand le contenu ne dépasse pas l'écran
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 16),
+                      SearchSection(
+                        selectedType: homeState.selectedType,
+                        onTypeSelected: (type) => ref
+                            .read(homeNotifierProvider.notifier)
+                            .filterByType(type),
+                      ),
+                      const SizedBox(height: 24),
+                      PromoSection(
+                        promotions: homeState.promotions,
+                        isLoading: homeState.isLoadingPromotions,
+                      ),
+                      const SizedBox(height: 24),
+                      const PopularRoomsSection(),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: HomeBottomNavBar(
-        currentIndex: _currentTab,
-        onTap: (index) {
-          if (index == 1) {
-            context.go(AppRoutes.orders);
-            return;
-          }
-          if (index == 2) {
-            context.go(AppRoutes.history);
-            return;
-          }
-          setState(() => _currentTab = index);
-        },
+          ],
+        ),
+        bottomNavigationBar: HomeBottomNavBar(
+          currentIndex: _currentTab,
+          onTap: (index) {
+            if (index == 1) {
+              context.go(AppRoutes.orders);
+              return;
+            }
+            if (index == 2) {
+              context.go(AppRoutes.history);
+              return;
+            }
+            if (index == 3) {
+              context.go(AppRoutes.favorites);
+              return;
+            }
+            if (index == 4) {
+              context.go(AppRoutes.profile);
+              return;
+            }
+            setState(() => _currentTab = index);
+          },
+        ),
       ),
     );
   }
