@@ -6,7 +6,7 @@ import 'package:opassage/features/home/presentation/providers/home_state.dart';
 
 export 'home_state.dart';
 
-// ── Providers ────────────────────────────────────
+// Providers
 
 final homeDatasourceProvider = Provider<HomeRemoteDatasource>((ref) {
   return HomeRemoteDatasource(ref.watch(dioProvider));
@@ -21,7 +21,7 @@ final homeNotifierProvider =
   return HomeNotifier(ref.watch(homeRepositoryProvider));
 });
 
-// ── Notifier ─────────────────────────────────────
+// Notifier
 
 class HomeNotifier extends StateNotifier<HomeState> {
   final HomeRepository _repository;
@@ -39,7 +39,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
     );
 
     try {
-      final rooms = await _repository.getPopularRooms(type: type);
+      final rooms = await _repository.getPromotedRooms(type: type, limit: 20);
       state = state.copyWith(rooms: rooms, isLoading: false);
     } catch (_) {
       state = state.copyWith(
@@ -51,7 +51,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
 
   void filterByType(String? type) {
     if (type == state.selectedType) {
-      loadRooms(); // Désélectionner → tout charger
+      loadRooms();
     } else {
       loadRooms(type: type);
     }

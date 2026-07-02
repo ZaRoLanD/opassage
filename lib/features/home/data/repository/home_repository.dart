@@ -51,6 +51,20 @@ class HomeRepository {
     return promotions.map(_promotionFromJson).toList(growable: false);
   }
 
+  Future<List<HomeRoom>> getPromotedRooms(
+      {String? type, int limit = 10}) async {
+    final rooms = await _datasource.getHomePromotedRooms(limit: limit);
+    final mappedRooms = rooms.map(_promotionRoomFromJson);
+
+    if (type == null) {
+      return mappedRooms.toList(growable: false);
+    }
+
+    return mappedRooms
+        .where((room) => room.establishmentType == type)
+        .toList(growable: false);
+  }
+
   HomePromotion _promotionFromJson(Map<String, dynamic> json) {
     final roomsJson = json['rooms'];
     final rooms = roomsJson is List
@@ -93,7 +107,9 @@ class HomeRepository {
           _asDouble(json['customPrice']) ?? _asDouble(json['weekdayPrice']),
       weekendPrice: _asDouble(json['weekendPrice']),
       isExpress: false,
-      capacity: 1,
+      capacity: _asInt(json['capacity']) ?? 1,
+      establishmentLatitude: _asDouble(json['establishmentLatitude']),
+      establishmentLongitude: _asDouble(json['establishmentLongitude']),
     );
   }
 

@@ -30,7 +30,7 @@ class _PromoSectionState extends State<PromoSection> {
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            'Nouveautés et offres importantes',
+            'Nouveautes et offres importantes',
             style: TextStyle(
               color: AppColors.primary,
               fontSize: 22,
@@ -133,7 +133,7 @@ class _PromotionCard extends StatelessWidget {
                 if (room != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '${room.establishmentName} • ${room.city}',
+                    '${room.establishmentName} - ${room.city}',
                     style: const TextStyle(
                       color: AppColors.accent,
                       fontSize: 13,

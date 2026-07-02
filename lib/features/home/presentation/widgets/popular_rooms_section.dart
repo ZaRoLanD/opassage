@@ -55,7 +55,7 @@ class PopularRoomsSection extends ConsumerWidget {
             TextButton(
               onPressed: () =>
                   ref.read(homeNotifierProvider.notifier).loadRooms(),
-              child: const Text('Réessayer'),
+              child: const Text('Reessayer'),
             ),
           ],
         ),
@@ -88,7 +88,7 @@ class PopularRoomsSection extends ConsumerWidget {
         itemBuilder: (_, index) => RoomCard(
           room: state.rooms[index],
           onTap: () {
-            // TODO: Sprint 3 — détail chambre
+            // TODO: Sprint 3 - detail chambre
           },
         ),
       ),

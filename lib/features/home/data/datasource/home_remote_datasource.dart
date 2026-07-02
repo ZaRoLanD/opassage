@@ -53,4 +53,25 @@ class HomeRemoteDatasource {
         .whereType<Map<String, dynamic>>()
         .toList(growable: false);
   }
+
+  Future<List<Map<String, dynamic>>> getHomePromotedRooms(
+      {int limit = 10}) async {
+    final response = await _dio.get(
+      '/promotions/home',
+      queryParameters: {'limit': limit},
+    );
+
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Chambres promues indisponibles');
+    }
+
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
 }
