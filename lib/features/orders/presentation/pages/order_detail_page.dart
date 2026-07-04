@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
+import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -54,7 +56,11 @@ class OrderDetailPage extends ConsumerWidget {
                     reservationDetailProvider(reservationId),
                   ),
                 ),
-                data: (value) => _OrderDetailContent(data: value),
+                data: (value) => _OrderDetailContent(
+                  data: value,
+                  onCancel: () => _cancelReservation(context, ref),
+                  onPay: () => _goToPayment(context, ref, value.reservation),
+                ),
               ),
               Positioned(
                 left: 0,
@@ -77,12 +83,210 @@ class OrderDetailPage extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _goToPayment(
+    BuildContext context,
+    WidgetRef ref,
+    Reservation reservation,
+  ) async {
+    await context.push(AppRoutes.depositPayment, extra: reservation);
+    // Au retour du flux de paiement, recharge le détail : si le
+    // paiement a abouti, le statut est passé à CONFIRMED (QR dispo).
+    ref.invalidate(reservationDetailProvider(reservationId));
+  }
+
+  Future<void> _cancelReservation(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: Icons.event_busy_outlined,
+      title: 'Veux-tu vraiment annuler\ncette réservation ?',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    // Choix du mode de remboursement (mockup "Dis nous ce que tu préfères")
+    final refundChoice = await showDialog<String>(
+      context: context,
+      barrierColor: AppColors.primary,
+      builder: (_) => const _RefundChoiceDialog(),
+    );
+    if (refundChoice == null || !context.mounted) return;
+
+    try {
+      await ref.read(reservationRepositoryProvider).refundReservation(
+            reservationId: reservationId,
+            refundChoice: refundChoice,
+            reason: 'Annulation par le client',
+          );
+      if (!context.mounted) return;
+      await showSuccessDialog(
+        context,
+        title: 'Réservation annulée',
+        message: refundChoice == 'PROMO_CREDIT'
+            ? 'Ton paiement a été converti en crédit O\'Passage, '
+                'utilisable pour une prochaine réservation.'
+            : 'Ton remboursement Mobile Money sera traité sous 72h.',
+      );
+      if (!context.mounted) return;
+      ref.invalidate(reservationDetailProvider(reservationId));
+    } catch (e) {
+      if (!context.mounted) return;
+      var message = e.toString();
+      if (message.startsWith('Exception: ')) {
+        message = message.substring('Exception: '.length);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+  }
+}
+
+// ── Choix du mode de remboursement (mockup) ────────
+
+class _RefundChoiceDialog extends StatefulWidget {
+  const _RefundChoiceDialog();
+
+  @override
+  State<_RefundChoiceDialog> createState() => _RefundChoiceDialogState();
+}
+
+class _RefundChoiceDialogState extends State<_RefundChoiceDialog> {
+  String _choice = 'PROMO_CREDIT';
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 36, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Dis nous ce que tu\npréfères stp…',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 28),
+            _RefundOption(
+              label: 'Je désire conserver mon paiement en code promo '
+                  'utilisable pour une prochaine réservation.',
+              selected: _choice == 'PROMO_CREDIT',
+              onTap: () => setState(() => _choice = 'PROMO_CREDIT'),
+            ),
+            const SizedBox(height: 16),
+            _RefundOption(
+              label: 'Je désire me faire rembourser mon paiement '
+                  'via mon mobile money sous 72H.',
+              selected: _choice == 'CASH_REFUND',
+              onTap: () => setState(() => _choice = 'CASH_REFUND'),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(_choice),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'Ok',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RefundOption extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RefundOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFBF2D6),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 20,
+              height: 20,
+              margin: const EdgeInsets.only(top: 2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? AppColors.primary : Colors.transparent,
+                border: Border.all(
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.grey.withValues(alpha: 0.5),
+                  width: 2,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _OrderDetailContent extends StatelessWidget {
   final _OrderDetailData data;
+  final VoidCallback onCancel;
+  final VoidCallback onPay;
 
-  const _OrderDetailContent({required this.data});
+  const _OrderDetailContent({
+    required this.data,
+    required this.onCancel,
+    required this.onPay,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +347,9 @@ class _OrderDetailContent extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: reservation.status == 'CONFIRMED' ? () {} : null,
+                  onPressed: reservation.status == 'APPROVED'
+                      ? onPay
+                      : (reservation.status == 'CONFIRMED' ? onCancel : null),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     disabledBackgroundColor:
@@ -155,9 +361,11 @@ class _OrderDetailContent extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'Annuler la réservation',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                  child: Text(
+                    reservation.status == 'APPROVED'
+                        ? 'Procéder au paiement'
+                        : 'Annuler la réservation',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
               ),

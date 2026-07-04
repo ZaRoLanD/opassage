@@ -1,5 +1,6 @@
 import 'package:opassage/features/promocodes/data/datasource/promo_code_remote_datasource.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
+import 'package:opassage/features/promocodes/domain/models/promo_code_usage.dart';
 
 class PromoCodeRepository {
   final PromoCodeRemoteDatasource _datasource;
@@ -14,6 +15,26 @@ class PromoCodeRepository {
   Future<PromoCode> previewCode(String code) async {
     final json = await _datasource.previewCode(code);
     return _fromJson(json);
+  }
+
+  Future<List<PromoCodeUsage>> getMyHistory() async {
+    final items = await _datasource.getMyHistory();
+    return items.map(_usageFromJson).toList(growable: false);
+  }
+
+  PromoCodeUsage _usageFromJson(Map<String, dynamic> j) {
+    return PromoCodeUsage(
+      id: j['id']?.toString() ?? '',
+      promoCode: j['promoCode']?.toString() ?? '',
+      reservationNumber: j['reservationNumber']?.toString(),
+      amountApplied: _toDouble(j['amountApplied']) ?? 0,
+      refundedAt: j['refundedAt'] != null
+          ? DateTime.tryParse(j['refundedAt'].toString())
+          : null,
+      usedAt: j['usedAt'] != null
+          ? DateTime.tryParse(j['usedAt'].toString())
+          : null,
+    );
   }
 
   PromoCode _fromJson(Map<String, dynamic> j) {

@@ -51,6 +51,52 @@ class ReservationRemoteDatasource {
     return apiResponse.data!;
   }
 
+  /// Paie l'acompte d'une réservation APPROVED en une seule ligne de
+  /// paiement (Mobile Money / carte). Confirme la réservation et
+  /// génère le QR code côté backend.
+  Future<void> processDeposit({
+    required String reservationId,
+    required String provider,
+    required double amount,
+  }) async {
+    final response = await _dio.post(
+      '/payments/deposit',
+      data: {
+        'reservationId': reservationId,
+        'payments': [
+          {'provider': provider, 'amount': amount},
+        ],
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Paiement impossible');
+    }
+  }
+
+  /// Annule une réservation CONFIRMED avec choix du mode de
+  /// remboursement : PROMO_CREDIT (crédit O'Passage) ou CASH_REFUND
+  /// (Mobile Money sous 72h).
+  Future<void> refundReservation({
+    required String reservationId,
+    required String refundChoice,
+    String? reason,
+  }) async {
+    final response = await _dio.put(
+      '/reservations/$reservationId/refund',
+      data: {
+        'refundChoice': refundChoice,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Annulation impossible');
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getReservationHistory(
     String reservationId,
   ) async {

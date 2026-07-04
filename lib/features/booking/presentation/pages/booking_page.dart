@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -205,9 +207,13 @@ class _BookingPageState extends ConsumerState<BookingPage> {
         bookingState.reservation != null) {
       return _SuccessPage(
         reservation: bookingState.reservation!,
-        onBack: () {
+        onOrders: () {
           ref.read(bookingNotifierProvider.notifier).reset();
-          Navigator.of(context).pop();
+          context.go(AppRoutes.orders);
+        },
+        onHome: () {
+          ref.read(bookingNotifierProvider.notifier).reset();
+          context.go(AppRoutes.home);
         },
       );
     }
@@ -524,6 +530,11 @@ class _Section extends StatelessWidget {
 
   const _Section({required this.title, required this.child});
 
+  bool get _isPrimaryTitle =>
+      title == 'Tarif' ||
+      title.startsWith('Date et heure') ||
+      title.startsWith('Demandes');
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -535,10 +546,11 @@ class _Section extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+                color:
+                    _isPrimaryTitle ? AppColors.primary : AppColors.textPrimary,
               ),
             ),
           ),
@@ -1008,7 +1020,7 @@ class _ConfirmButton extends StatelessWidget {
                       ),
                     )
                   : const Text(
-                      'Confirmer la réservation',
+                      'Confirmer la commande',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -1042,16 +1054,18 @@ class _ConfirmButton extends StatelessWidget {
   }
 }
 
-// ── Page de succès ────────────────────────────────
+// ── Page de succes ────────────────────────────────
 
 class _SuccessPage extends StatelessWidget {
   final Reservation reservation;
-  final VoidCallback onBack;
+  final VoidCallback onOrders;
+  final VoidCallback onHome;
 
-  const _SuccessPage({required this.reservation, required this.onBack});
-
-  String _formatDT(DateTime dt) =>
-      DateFormat('d MMM yyyy à HH:mm', 'fr_FR').format(dt);
+  const _SuccessPage({
+    required this.reservation,
+    required this.onOrders,
+    required this.onHome,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1059,194 +1073,93 @@ class _SuccessPage extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icône succès
+              const Spacer(flex: 3),
               Container(
-                width: 80,
-                height: 80,
+                width: 112,
+                height: 112,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF1DB954),
+                  color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check, color: Colors.white, size: 44),
+                child: Center(
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: const BoxDecoration(
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check,
+                      color: AppColors.primary,
+                      size: 34,
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(height: 24),
-
+              const SizedBox(height: 34),
               const Text(
-                'Réservation envoyée !',
+                'Réservation validée',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                  fontSize: 31,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Ta réservation a bien été prise en compte,\nMerci de surveiller “Mes Nouvelles Commandes”',
+                textAlign: TextAlign.center,
+                style: TextStyle(
                   color: AppColors.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Votre demande a été transmise à l\'hôte. Vous recevrez une confirmation dès que possible.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 32),
-
-              // Carte infos réservation
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Numéro réservation
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        reservation.reservationNumber,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Numéro de réservation',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    _InfoRow(
-                      label: 'Établissement',
-                      value: reservation.establishmentName ?? '—',
-                    ),
-                    _InfoRow(
-                      label: 'Chambre',
-                      value: reservation.roomName,
-                    ),
-                    _InfoRow(
-                      label: 'Arrivée',
-                      value: _formatDT(reservation.checkInAt),
-                    ),
-                    _InfoRow(
-                      label: 'Départ',
-                      value: _formatDT(reservation.checkOutAt),
-                    ),
-                    _InfoRow(
-                      label: 'Voyageurs',
-                      value:
-                          '${reservation.guestCount} personne${reservation.guestCount > 1 ? 's' : ''}',
-                    ),
-                    const Divider(height: 20, color: AppColors.greyLight),
-                    _InfoRow(
-                      label: 'Montant total',
-                      value: reservation.totalLabel,
-                      highlight: true,
-                    ),
-                    _InfoRow(
-                      label: 'Statut',
-                      value: reservation.statusLabel,
-                    ),
-                  ],
+                  fontSize: 15,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-
-              const SizedBox(height: 32),
-
+              const SizedBox(height: 46),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: onBack,
+                  onPressed: onOrders,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.accent,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     elevation: 0,
                   ),
                   child: const Text(
-                    'Retour',
+                    'Voir Mes Nouvelles Commandes',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
               ),
+              const SizedBox(height: 22),
+              TextButton(
+                onPressed: onHome,
+                child: const Text(
+                  'Retour à l’accueil',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const Spacer(flex: 4),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool highlight;
-
-  const _InfoRow({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: highlight ? 14 : 12,
-                fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
-                color: highlight ? AppColors.primary : AppColors.textPrimary,
-              ),
-              textAlign: TextAlign.end,
-            ),
-          ),
-        ],
       ),
     );
   }

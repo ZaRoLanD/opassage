@@ -7,8 +7,8 @@ import 'package:opassage/features/favorites/presentation/providers/favorite_prov
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/providers/room_detail_provider.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class RoomDetailPage extends ConsumerStatefulWidget {
   final String roomId;
@@ -370,24 +370,138 @@ class _FeatureChips extends StatelessWidget {
   const _FeatureChips({required this.features});
 
   static const _chipIcons = <String, IconData>{
-    'chambre': Icons.bed_outlined,
-    'salon': Icons.weekend_outlined,
+    'taille tv': Icons.tv,
+    'television': Icons.tv,
+    'tv cable': Icons.live_tv_outlined,
+    'satellite': Icons.live_tv_outlined,
+    'lecteur dvd': Icons.movie_outlined,
+    'ecteur dvd': Icons.movie_outlined,
+    'netflix': Icons.connected_tv_outlined,
+    'streaming': Icons.connected_tv_outlined,
+    'hifi': Icons.speaker_outlined,
+    'enceinte': Icons.speaker_outlined,
+    'bluetooth': Icons.speaker_outlined,
+    'taille de lit': Icons.bed_outlined,
+    'type de lit': Icons.bed_outlined,
+    'nombre de lits': Icons.bed_outlined,
+    'linge de lit': Icons.bed_outlined,
+    'taille lit': Icons.bed_outlined,
+    'lit': Icons.bed_outlined,
+    'oreiller': Icons.hotel_outlined,
+    'couverture': Icons.bed_outlined,
+    'drap': Icons.bed_outlined,
+    'drapl': Icons.bed_outlined,
+    'armoire': Icons.checkroom_outlined,
+    'dressing': Icons.checkroom_outlined,
+    'coffre': Icons.lock_outline,
+    'salle de bain privee': Icons.bathtub_outlined,
+    'salle de bain partagee': Icons.bathtub_outlined,
     'salle de bain': Icons.bathtub_outlined,
-    'piscine': Icons.pool,
-    'ascenseur': Icons.elevator_outlined,
-    'cuisine': Icons.kitchen_outlined,
+    'eau chaude': Icons.hot_tub_outlined,
     'baignoire': Icons.bathtub_outlined,
-    'jacuzzi': Icons.hot_tub_outlined,
-    'wifi': Icons.wifi,
-    'parking': Icons.local_parking,
+    'douche': Icons.shower_outlined,
+    'seche cheveux': Icons.air_outlined,
+    'toilette': Icons.inventory_2_outlined,
     'clim': Icons.ac_unit,
+    'ventilateur': Icons.air_outlined,
+    'chauffage': Icons.device_thermostat_outlined,
+    'moustiquaire': Icons.pest_control_outlined,
+    'wifi': Icons.wifi,
+    'cable reseau': Icons.settings_ethernet,
+    'reseau': Icons.settings_ethernet,
+    'chaise de bureau': Icons.chair_outlined,
+    'chaise': Icons.chair_outlined,
+    'bureau de travail': Icons.business_center_outlined,
+    'bureau': Icons.business_center_outlined,
+    'prise usb': Icons.usb,
+    'usb': Icons.usb,
+    'prises electriques': Icons.electrical_services_outlined,
+    'prise electrique': Icons.electrical_services_outlined,
+    'onduleur': Icons.electric_bolt_outlined,
+    'groupe electrogene': Icons.electrical_services_outlined,
+    'panneau solaire': Icons.wb_sunny_outlined,
+    'eau courante': Icons.water_drop_outlined,
+    'eau potable': Icons.local_drink_outlined,
+    'eaupotable': Icons.local_drink_outlined,
+    'citerne': Icons.water_drop_outlined,
+    'reception': Icons.support_agent_outlined,
+    'menage': Icons.cleaning_services_outlined,
+    'blanchisserie': Icons.local_laundry_service_outlined,
+    'taxi': Icons.local_taxi_outlined,
+    'navette': Icons.airport_shuttle_outlined,
+    'conciergerie': Icons.room_service_outlined,
+    'baby sitting': Icons.child_care_outlined,
+    'baby-sitting': Icons.child_care_outlined,
+    'salle de reunion': Icons.meeting_room_outlined,
+    'piscine': Icons.pool,
+    'type de piscine': Icons.pool,
+    'salle de sport': Icons.fitness_center,
+    'terrain de sport': Icons.sports_soccer,
+    'terrainde sport': Icons.sports_soccer,
+    'espace detente': Icons.spa_outlined,
+    'salon': Icons.weekend_outlined,
+    'jardin': Icons.park_outlined,
+    'espace vert': Icons.park_outlined,
+    'terrasse': Icons.balcony_outlined,
+    'balcon': Icons.balcony_outlined,
+    'parking securise': Icons.local_parking,
+    'parking gratuit': Icons.local_parking,
+    'parking payant': Icons.local_parking,
+    'parking': Icons.local_parking,
+    'acces pmr': Icons.accessible_outlined,
+    'mobilite reduite': Icons.accessible_outlined,
+    'ascenseur': Icons.elevator_outlined,
+    'portail electrique': Icons.electric_bolt_outlined,
+    'gardien': Icons.security_outlined,
+    'camera': Icons.videocam_outlined,
+    'surveillance': Icons.videocam_outlined,
+    'porte blindee': Icons.door_front_door_outlined,
+    'serrure a code': Icons.lock_outline,
+    'interphone': Icons.settings_input_component,
+    'alarme incendie': Icons.local_fire_department_outlined,
+    'extincteur': Icons.fire_extinguisher,
+    'vue sur la mer': Icons.beach_access_outlined,
+    'vu sur la mer': Icons.beach_access_outlined,
+    'dejeuner': Icons.restaurant_outlined,
+    'petit dejeuner': Icons.free_breakfast_outlined,
+    'ptit dej': Icons.free_breakfast_outlined,
+    'repas': Icons.restaurant_outlined,
+    'bar': Icons.local_bar_outlined,
+    'restaurant': Icons.restaurant_outlined,
+    'service en chambre': Icons.room_service_outlined,
+    'cuisine equipee': Icons.kitchen_outlined,
+    'cuisine': Icons.kitchen_outlined,
+    'kitchenette': Icons.kitchen_outlined,
+    'refrigerateur': Icons.kitchen_outlined,
+    'micro ondes': Icons.microwave_outlined,
+    'micro-ondes': Icons.microwave_outlined,
+    'bouilloire': Icons.local_cafe_outlined,
+    'machine a cafe': Icons.coffee_outlined,
+    'ustensiles': Icons.flatware_outlined,
+    'chambre': Icons.bed_outlined,
+    'jacuzzi': Icons.hot_tub_outlined,
     'tv': Icons.tv,
   };
 
+  static String _normalizeFeatureName(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[àáâãäå]'), 'a')
+        .replaceAll(RegExp(r'[ç]'), 'c')
+        .replaceAll(RegExp(r'[èéêë]'), 'e')
+        .replaceAll(RegExp(r'[ìíîï]'), 'i')
+        .replaceAll(RegExp(r'[ñ]'), 'n')
+        .replaceAll(RegExp(r'[òóôõö]'), 'o')
+        .replaceAll(RegExp(r'[ùúûü]'), 'u')
+        .replaceAll(RegExp(r'[ýÿ]'), 'y')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+  }
+
   IconData _iconFor(String name) {
-    final lower = name.toLowerCase();
+    final normalized = _normalizeFeatureName(name);
     for (final entry in _chipIcons.entries) {
-      if (lower.contains(entry.key)) return entry.value;
+      if (normalized.contains(entry.key)) return entry.value;
     }
     return Icons.check_circle_outline;
   }
@@ -757,7 +871,7 @@ class _LocationSection extends StatelessWidget {
                       ),
                       child: Text(
                         hasCoordinates
-                            ? "Touchez la carte pour lancer l'itinéraire"
+                            ? "Touchez la carte pour ouvrir l'itinéraire"
                             : 'Position exacte indisponible',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -777,20 +891,232 @@ class _LocationSection extends StatelessWidget {
     );
   }
 
-  Future<void> _openDirections(BuildContext context, LatLng point) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=${point.latitude},${point.longitude}&travelmode=driving',
+  void _openDirections(BuildContext context, LatLng point) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _InAppDirectionsPage(
+          destination: point,
+          title: room.establishmentName ?? room.name,
+        ),
+      ),
     );
-    var launched = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-    if (!launched) {
-      launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
-    }
-    if (!launched) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Impossible d'ouvrir l'itinéraire")),
+  }
+}
+
+class _InAppDirectionsPage extends StatefulWidget {
+  final LatLng destination;
+  final String title;
+
+  const _InAppDirectionsPage({
+    required this.destination,
+    required this.title,
+  });
+
+  @override
+  State<_InAppDirectionsPage> createState() => _InAppDirectionsPageState();
+}
+
+class _InAppDirectionsPageState extends State<_InAppDirectionsPage> {
+  LatLng? _currentPosition;
+  bool _isLoadingPosition = true;
+  String? _positionError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentPosition();
+  }
+
+  Future<void> _loadCurrentPosition() async {
+    setState(() {
+      _isLoadingPosition = true;
+      _positionError = null;
+    });
+
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        setState(() {
+          _positionError = 'Position actuelle indisponible';
+          _isLoadingPosition = false;
+        });
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
+      if (!mounted) return;
+      setState(() {
+        _currentPosition = LatLng(position.latitude, position.longitude);
+        _isLoadingPosition = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _positionError = 'Impossible de recuperer votre position';
+        _isLoadingPosition = false;
+      });
     }
+  }
+
+  double? get _distanceKm {
+    final current = _currentPosition;
+    if (current == null) return null;
+    return const Distance().as(
+      LengthUnit.Kilometer,
+      current,
+      widget.destination,
+    );
+  }
+
+  LatLng get _initialCenter {
+    final current = _currentPosition;
+    if (current == null) return widget.destination;
+    return LatLng(
+      (current.latitude + widget.destination.latitude) / 2,
+      (current.longitude + widget.destination.longitude) / 2,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _currentPosition;
+    final routePoints =
+        current == null ? <LatLng>[] : <LatLng>[current, widget.destination];
+    final distance = _distanceKm;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
+        title: const Text('Itineraire'),
+      ),
+      body: Stack(
+        children: [
+          FlutterMap(
+            options: MapOptions(
+              initialCenter: _initialCenter,
+              initialZoom: current == null ? 15 : 13,
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.opassage.app',
+              ),
+              if (routePoints.isNotEmpty)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: routePoints,
+                      color: AppColors.primary,
+                      strokeWidth: 5,
+                    ),
+                  ],
+                ),
+              MarkerLayer(
+                markers: [
+                  if (current != null)
+                    Marker(
+                      point: current,
+                      width: 44,
+                      height: 44,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.my_location,
+                          color: AppColors.primary,
+                          size: 30,
+                        ),
+                      ),
+                    ),
+                  Marker(
+                    point: widget.destination,
+                    width: 48,
+                    height: 48,
+                    child: const Icon(
+                      Icons.location_on,
+                      color: Colors.red,
+                      size: 44,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 20 + MediaQuery.of(context).padding.bottom,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x26000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _isLoadingPosition
+                        ? 'Recherche de votre position...'
+                        : distance != null
+                            ? 'Distance approximative : ${distance.toStringAsFixed(1)} km'
+                            : _positionError ??
+                                'Position actuelle indisponible',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (!_isLoadingPosition && current == null) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _loadCurrentPosition,
+                        icon: const Icon(Icons.my_location),
+                        label: const Text('Autoriser ma position'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -983,7 +1309,7 @@ class _ReserveButton extends StatelessWidget {
             elevation: 0,
           ),
           child: const Text(
-            'Réserver',
+            'Commander',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w900,

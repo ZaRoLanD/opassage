@@ -47,6 +47,30 @@ class ReservationRepository {
     return data.map(_paymentFromJson).toList(growable: false);
   }
 
+  Future<void> processDeposit({
+    required String reservationId,
+    required String provider,
+    required double amount,
+  }) {
+    return _datasource.processDeposit(
+      reservationId: reservationId,
+      provider: provider,
+      amount: amount,
+    );
+  }
+
+  Future<void> refundReservation({
+    required String reservationId,
+    required String refundChoice,
+    String? reason,
+  }) {
+    return _datasource.refundReservation(
+      reservationId: reservationId,
+      refundChoice: refundChoice,
+      reason: reason,
+    );
+  }
+
   Future<List<Reservation>> getMyReservations() async {
     final data = await _datasource.getMyReservations();
     return data.map(_fromJson).toList(growable: false);

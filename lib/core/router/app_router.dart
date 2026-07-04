@@ -22,6 +22,8 @@ import 'package:opassage/features/account_settings/presentation/pages/change_pas
 import 'package:opassage/features/account_settings/presentation/pages/rate_app_page.dart';
 import 'package:opassage/features/account_settings/presentation/pages/contact_us_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
+import 'package:opassage/features/booking/presentation/pages/deposit_payment_page.dart';
+import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
@@ -50,6 +52,7 @@ abstract class AppRoutes {
   static const establishmentRooms = '/search/establishment';
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
+  static const depositPayment = '/payment/deposit';
   static const history = '/history';
   static const historyDetail = '/history/:reservationId';
   static const orders = '/orders';
@@ -215,6 +218,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             state: state,
             child: extra is RoomDetail
                 ? BookingPage(room: extra)
+                : const HomePage(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.depositPayment,
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          return slideUpTransition(
+            context: context,
+            state: state,
+            child: extra is Reservation
+                ? DepositPaymentPage(reservation: extra)
                 : const HomePage(),
           );
         },
