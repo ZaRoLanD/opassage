@@ -1,4 +1,4 @@
-﻿/// Modèle domaine - résultat d'une réservation.
+/// Modèle domaine - résultat d'une réservation.
 class Reservation {
   final String id;
   final String reservationNumber;
@@ -6,6 +6,8 @@ class Reservation {
   final String roomName;
   final String? establishmentName;
   final String? establishmentCity;
+  final double? establishmentLatitude;
+  final double? establishmentLongitude;
   final String pricingType;
   final int durationValue;
   final DateTime checkInAt;
@@ -37,6 +39,8 @@ class Reservation {
     required this.roomName,
     this.establishmentName,
     this.establishmentCity,
+    this.establishmentLatitude,
+    this.establishmentLongitude,
     required this.pricingType,
     required this.durationValue,
     required this.checkInAt,

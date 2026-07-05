@@ -1,4 +1,4 @@
-﻿import 'package:opassage/features/booking/data/datasource/reservation_remote_datasource.dart';
+import 'package:opassage/features/booking/data/datasource/reservation_remote_datasource.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_history_entry.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
@@ -89,6 +89,8 @@ class ReservationRepository {
       roomName: j['roomName']?.toString() ?? '',
       establishmentName: j['establishmentName']?.toString(),
       establishmentCity: j['establishmentCity']?.toString(),
+      establishmentLatitude: _toNullableDouble(j['establishmentLatitude']),
+      establishmentLongitude: _toNullableDouble(j['establishmentLongitude']),
       pricingType: j['pricingType']?.toString() ?? '',
       durationValue: (j['durationValue'] as num?)?.toInt() ?? 1,
       checkInAt: _parseDateTime(j['checkInAt']),
@@ -164,7 +166,14 @@ class ReservationRepository {
 
   double _toDouble(dynamic v) {
     if (v == null) return 0.0;
-    return (v as num).toDouble();
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString()) ?? 0.0;
+  }
+
+  double? _toNullableDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
   }
 
   String _formatLocalDateTime(DateTime dt) {

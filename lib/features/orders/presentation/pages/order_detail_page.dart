@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
+import 'package:opassage/shared/widgets/in_app_directions_page.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -288,6 +290,27 @@ class _OrderDetailContent extends StatelessWidget {
     required this.onPay,
   });
 
+  void _openDirections(BuildContext context, Reservation reservation) {
+    final latitude = reservation.establishmentLatitude;
+    final longitude = reservation.establishmentLongitude;
+    if (latitude == null || longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text("Position de l'etablissement indisponible")),
+      );
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => InAppDirectionsPage(
+          destination: LatLng(latitude, longitude),
+          title: reservation.establishmentName ?? reservation.roomName,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reservation = data.reservation;
@@ -342,7 +365,10 @@ class _OrderDetailContent extends StatelessWidget {
               const SizedBox(height: 22),
               _QrCard(reservation: reservation),
               const SizedBox(height: 24),
-              _ActionRow(enabled: reservation.status == 'CONFIRMED'),
+              _ActionRow(
+                enabled: reservation.status == 'CONFIRMED',
+                onOrient: () => _openDirections(context, reservation),
+              ),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -808,8 +834,9 @@ class _QrCard extends StatelessWidget {
 
 class _ActionRow extends StatelessWidget {
   final bool enabled;
+  final VoidCallback onOrient;
 
-  const _ActionRow({required this.enabled});
+  const _ActionRow({required this.enabled, required this.onOrient});
 
   @override
   Widget build(BuildContext context) {
@@ -830,6 +857,7 @@ class _ActionRow extends StatelessWidget {
           icon: Icons.navigation_outlined,
           label: "Je m'oriente",
           enabled: enabled,
+          onTap: onOrient,
         ),
       ],
     );
@@ -840,11 +868,13 @@ class _RoundAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool enabled;
+  final VoidCallback? onTap;
 
   const _RoundAction({
     required this.icon,
     required this.label,
     required this.enabled,
+    this.onTap,
   });
 
   @override
@@ -857,28 +887,31 @@ class _RoundAction extends StatelessWidget {
       width: 96,
       child: Opacity(
         opacity: enabled ? 1 : 0.72,
-        child: Column(
-          children: [
-            Container(
-              width: 66,
-              height: 66,
-              decoration: BoxDecoration(
-                color: background,
-                shape: BoxShape.circle,
+        child: GestureDetector(
+          onTap: enabled ? onTap : null,
+          child: Column(
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: foreground, size: 30),
               ),
-              child: Icon(icon, color: foreground, size: 30),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
