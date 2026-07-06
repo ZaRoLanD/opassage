@@ -16,6 +16,8 @@ _$AuthResponseDtoImpl _$$AuthResponseDtoImplFromJson(
       phoneNumber: json['phoneNumber'] as String,
       profilePhotoUrl: json['profilePhotoUrl'] as String?,
       isVerified: json['isVerified'] as bool? ?? false,
+      emailVerified: json['emailVerified'] as bool? ?? false,
+      phoneVerified: json['phoneVerified'] as bool? ?? false,
       roles:
           (json['roles'] as List<dynamic>?)?.map((e) => e as String).toList() ??
               const [],
@@ -33,6 +35,8 @@ Map<String, dynamic> _$$AuthResponseDtoImplToJson(
       'phoneNumber': instance.phoneNumber,
       'profilePhotoUrl': instance.profilePhotoUrl,
       'isVerified': instance.isVerified,
+      'emailVerified': instance.emailVerified,
+      'phoneVerified': instance.phoneVerified,
       'roles': instance.roles,
       'accessToken': instance.accessToken,
       'refreshToken': instance.refreshToken,

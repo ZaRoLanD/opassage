@@ -397,6 +397,13 @@ class _OrderCardState extends State<_OrderCard> {
                     _StatusPill(style: style),
                   ],
                 ),
+                if (reservation.status == 'REJECTED') ...[
+                  const SizedBox(height: 14),
+                  _RejectionNotice(
+                    message: reservation.rejectionMessage,
+                    onSearchAgain: () => context.push(AppRoutes.search),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Divider(color: style.dividerColor, height: 1),
                 const SizedBox(height: 14),
@@ -520,6 +527,74 @@ class _OrderCardState extends State<_OrderCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RejectionNotice extends StatelessWidget {
+  final String message;
+  final VoidCallback onSearchAgain;
+
+  const _RejectionNotice({
+    required this.message,
+    required this.onSearchAgain,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDECEC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF3B9B9)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                color: Color(0xFFC53030),
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF9B2C2C),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 38,
+            child: OutlinedButton.icon(
+              onPressed: onSearchAgain,
+              icon: const Icon(Icons.search, size: 18),
+              label: const Text(
+                'Chercher une autre chambre',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF9B2C2C),
+                side: const BorderSide(color: Color(0xFFC53030)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

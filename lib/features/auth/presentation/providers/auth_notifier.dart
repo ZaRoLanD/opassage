@@ -67,6 +67,59 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> register({
+    required String firstName,
+    required String lastName,
+    String? email,
+    String? phoneNumber,
+    required String password,
+    required String role,
+  }) async {
+    state = const AuthState.loading();
+
+    final (session, failure) = await _repository.register(
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phoneNumber: phoneNumber,
+      password: password,
+      role: role,
+    );
+
+    if (failure != null) {
+      state = AuthState.failure(failure.message);
+      return;
+    }
+
+    state = AuthState.authenticated(session!.user);
+  }
+
+  Future<void> confirmFirebaseEmail() async {
+    await _runVerificationUpdate(_repository.confirmFirebaseEmail);
+  }
+
+  Future<void> sendWhatsappOtp() async {
+    await _runVerificationUpdate(_repository.sendWhatsappOtp);
+  }
+
+  Future<void> verifyWhatsappOtp(String code) async {
+    await _runVerificationUpdate(() => _repository.verifyWhatsappOtp(code));
+  }
+
+  Future<void> refreshVerificationStatus() async {
+    await _runVerificationUpdate(_repository.refreshVerificationStatus);
+  }
+
+  Future<void> _runVerificationUpdate(Future<dynamic> Function() action) async {
+    state = const AuthState.loading();
+    try {
+      final user = await action();
+      state = AuthState.authenticated(user);
+    } catch (e) {
+      state = AuthState.failure(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     state = const AuthState.unauthenticated();

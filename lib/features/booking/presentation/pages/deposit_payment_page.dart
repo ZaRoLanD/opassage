@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
 
 /// Flux de paiement de l'acompte d'une réservation APPROVED, en deux
 /// étapes : choix du moyen de paiement, puis récapitulatif sécurisé.
@@ -69,8 +71,49 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   late String _phoneNumber;
   bool _isPaying = false;
 
+  // Attente de la confirmation passerelle (webhook Wave) après
+  // ouverture de l'URL de paiement.
+  bool _awaitingGateway = false;
+  int _pollGeneration = 0;
+
+  // Codes appliqués au paiement : un coupon PERCENTAGE (réduction du
+  // total, un seul autorisé par réservation côté backend) et/ou un
+  // crédit FIXED (ligne de paiement PROMO_CREDIT).
+  final _promoController = TextEditingController();
+  String? _discountCode;
+  double _discountAmount = 0; // réduction sur le TOTAL (calcul serveur)
+  String? _creditCode;
+  double _creditRawApplicable = 0; // applicable brut retourné par validate
+  bool _isApplyingCode = false;
+
   _PaymentMethod get _selectedMethod =>
       _methods.firstWhere((m) => m.provider == _selectedProvider);
+
+  static double _round2(double v) => (v * 100).round() / 100;
+
+  /// Acompte après coupon % — réplique applyDiscount côté backend :
+  /// newDeposit = (total − discount) × 0,5 arrondi HALF_UP à 2 déc.
+  double get _effectiveDeposit {
+    if (_discountCode == null) return widget.reservation.depositAmount;
+    final newTotal = widget.reservation.totalAmount - _discountAmount;
+    return _round2(newTotal * 0.5);
+  }
+
+  /// Part de l'acompte couverte par le crédit FIXED.
+  double get _creditApplied {
+    if (_creditCode == null) return 0;
+    final deposit = _effectiveDeposit;
+    return _creditRawApplicable > deposit ? deposit : _creditRawApplicable;
+  }
+
+  double get _remaining {
+    final remaining = _effectiveDeposit - _creditApplied;
+    return remaining < 0 ? 0 : _round2(remaining);
+  }
+
+  bool get _hasPromo => _discountCode != null || _creditCode != null;
+
+  bool get _promoCoversAll => _hasPromo && _remaining == 0;
 
   @override
   void initState() {
@@ -79,8 +122,106 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
         ref.read(sessionManagerProvider).currentUser?.phoneNumber ?? '';
   }
 
+  @override
+  void dispose() {
+    _pollGeneration++; // stoppe la boucle de polling éventuelle
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _applyPromo() async {
+    final code = _promoController.text.trim();
+    if (code.isEmpty || _isApplyingCode) return;
+
+    setState(() => _isApplyingCode = true);
+    try {
+      // amountToPay = total : pour un PERCENTAGE, le serveur calcule
+      // la réduction sur le total (même base que applyDiscount) ; pour
+      // un FIXED, le montant est re-clampé à l'acompte côté client.
+      final validation =
+          await ref.read(promoCodeRepositoryProvider).validateCode(
+                code: code,
+                amountToPay: widget.reservation.totalAmount,
+              );
+      if (!mounted) return;
+
+      if (!validation.valid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(validation.message)),
+        );
+        return;
+      }
+
+      if (validation.isPercentageDiscount) {
+        if (_discountCode != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Un seul coupon de réduction par réservation — '
+                'retire celui déjà appliqué pour en changer.',
+              ),
+            ),
+          );
+          return;
+        }
+        setState(() {
+          _discountCode = validation.code;
+          _discountAmount = validation.applicableAmount;
+          _promoController.clear();
+        });
+      } else {
+        if (_creditCode != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Un seul code promo par paiement — retire celui '
+                'déjà appliqué pour en changer.',
+              ),
+            ),
+          );
+          return;
+        }
+        setState(() {
+          _creditCode = validation.code;
+          _creditRawApplicable = validation.applicableAmount;
+          _promoController.clear();
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      var message = e.toString();
+      if (message.startsWith('Exception: ')) {
+        message = message.substring('Exception: '.length);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } finally {
+      if (mounted) setState(() => _isApplyingCode = false);
+    }
+  }
+
+  void _removeDiscount() {
+    setState(() {
+      _discountCode = null;
+      _discountAmount = 0;
+    });
+  }
+
+  void _removeCredit() {
+    setState(() {
+      _creditCode = null;
+      _creditRawApplicable = 0;
+    });
+  }
+
   void _goBack() {
-    if (_step == 1) {
+    if (_awaitingGateway) {
+      // Quitter l'attente n'annule pas le paiement Wave en cours :
+      // s'il aboutit, le webhook confirmera la réservation quand même.
+      _pollGeneration++;
+      setState(() => _awaitingGateway = false);
+    } else if (_step == 1) {
       setState(() => _step = 0);
     } else {
       context.pop();
@@ -122,12 +263,38 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
     if (_isPaying) return;
     setState(() => _isPaying = true);
     try {
-      await ref.read(reservationRepositoryProvider).processDeposit(
-            reservationId: widget.reservation.id,
-            provider: _selectedProvider,
-            amount: widget.reservation.depositAmount,
-          );
+      final paymentUrl =
+          await ref.read(reservationRepositoryProvider).processDeposit(
+                reservationId: widget.reservation.id,
+                amount: _effectiveDeposit,
+                provider: _remaining > 0 ? _selectedProvider : null,
+                promoCode: _creditCode,
+                promoAmount: _creditCode != null ? _creditApplied : null,
+                discountCode: _discountCode,
+              );
       if (!mounted) return;
+
+      if (paymentUrl != null) {
+        // Passerelle réelle : ouvrir Wave puis attendre le webhook.
+        final launched = await launchUrl(
+          Uri.parse(paymentUrl),
+          mode: LaunchMode.externalApplication,
+        );
+        if (!mounted) return;
+        if (!launched) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Impossible d\'ouvrir la page de paiement'),
+            ),
+          );
+          return;
+        }
+        setState(() => _awaitingGateway = true);
+        _startGatewayPolling();
+        return;
+      }
+
+      // Mode simulation / paiement promo seul : confirmé immédiatement.
       await showSuccessDialog(
         context,
         title: 'Paiement effectué',
@@ -160,7 +327,118 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
       },
       child: Scaffold(
         backgroundColor: _background,
-        body: _step == 0 ? _buildMethodStep() : _buildSummaryStep(),
+        body: _awaitingGateway
+            ? _buildWaitingStep()
+            : (_step == 0 ? _buildMethodStep() : _buildSummaryStep()),
+      ),
+    );
+  }
+
+  // ── Attente de confirmation passerelle ───────────
+
+  Future<void> _startGatewayPolling() async {
+    final generation = ++_pollGeneration;
+    // ~3 minutes de polling (45 × 4 s) — le webhook Wave confirme
+    // généralement en quelques secondes après le paiement.
+    for (var i = 0; i < 45; i++) {
+      await Future.delayed(const Duration(seconds: 4));
+      if (!mounted || generation != _pollGeneration) return;
+      final confirmed = await _checkGatewayStatus();
+      if (confirmed || !mounted || generation != _pollGeneration) return;
+    }
+  }
+
+  /// Vérifie le statut de la réservation ; retourne true si confirmée
+  /// (le dialog de succès a alors été affiché et la page fermée).
+  Future<bool> _checkGatewayStatus() async {
+    try {
+      final reservation = await ref
+          .read(reservationRepositoryProvider)
+          .getReservationById(widget.reservation.id);
+      if (!mounted) return true;
+      if (reservation.status == 'CONFIRMED') {
+        _pollGeneration++;
+        await showSuccessDialog(
+          context,
+          title: 'Paiement effectué',
+          message: 'Ta réservation est confirmée.\n'
+              'Ton QR code d\'accès est maintenant disponible.',
+        );
+        if (mounted) context.pop();
+        return true;
+      }
+    } catch (_) {
+      // Erreur réseau passagère : on retentera au prochain tour.
+    }
+    return false;
+  }
+
+  Widget _buildWaitingStep() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const CircularProgressIndicator(color: AppColors.primary),
+            const SizedBox(height: 28),
+            const Text(
+              'Paiement Wave en cours…',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Termine le paiement dans l\'application Wave puis '
+              'reviens ici — la confirmation est automatique.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 36),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _checkGatewayStatus,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'J\'ai payé — vérifier',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _goBack,
+              child: const Text(
+                'Revenir au récapitulatif',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -243,15 +521,129 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 24),
-                for (final method in _methods) ...[
-                  _MethodCard(
-                    method: method,
-                    selected: _selectedProvider == method.provider,
-                    onTap: () => setState(
-                        () => _selectedProvider = method.provider),
+                const SizedBox(height: 20),
+
+                // ── Codes promo / coupons ───────────
+                if (_discountCode == null || _creditCode == null) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 48,
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                                color: const Color(0xFFE2DEEB)),
+                          ),
+                          child: TextField(
+                            controller: _promoController,
+                            textCapitalization:
+                                TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              hintText: 'Code promo ou coupon (optionnel)',
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: _isApplyingCode ? null : _applyPromo,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.accent,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: _isApplyingCode
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.accent,
+                                  ),
+                                )
+                              : const Text(
+                                  'Appliquer',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                ],
+                if (_discountCode != null) ...[
+                  _AppliedCodeChip(
+                    label: 'Coupon $_discountCode : '
+                        '-${widget.reservation.formatPrice(widget.reservation.depositAmount - _effectiveDeposit)} '
+                        'sur l\'acompte',
+                    onRemove: _removeDiscount,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_creditCode != null) ...[
+                  _AppliedCodeChip(
+                    label: 'Code $_creditCode : '
+                        '-${widget.reservation.formatPrice(_creditApplied)}',
+                    onRemove: _removeCredit,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                const SizedBox(height: 8),
+
+                // ── Moyens de paiement mobile ───────
+                if (_promoCoversAll)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Text(
+                      'Ton code promo couvre la totalité de l\'acompte — '
+                      'aucun paiement Mobile Money nécessaire.',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else ...[
+                  if (_hasPromo) ...[
+                    Text(
+                      'Reste à payer : '
+                      '${widget.reservation.formatPrice(_remaining)}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  for (final method in _methods) ...[
+                    _MethodCard(
+                      method: method,
+                      selected: _selectedProvider == method.provider,
+                      onTap: () => setState(
+                          () => _selectedProvider = method.provider),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                 ],
               ],
             ),
@@ -348,44 +740,91 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
               ),
             ),
             const SizedBox(height: 18),
-            Row(
-              children: [
-                _MethodBadge(method: _selectedMethod, size: 52),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _selectedMethod.name,
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+            if (_remaining > 0)
+              Row(
+                children: [
+                  _MethodBadge(method: _selectedMethod, size: 52),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _selectedMethod.name,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      Text(
-                        _phoneNumber.isEmpty
-                            ? 'Numéro non renseigné'
-                            : _phoneNumber,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
+                        Text(
+                          _phoneNumber.isEmpty
+                              ? 'Numéro non renseigné'
+                              : _phoneNumber,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  onPressed: _editPhone,
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.primary,
+                  IconButton(
+                    onPressed: _editPhone,
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: AppColors.primary,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: const BoxDecoration(
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.confirmation_number_outlined,
+                      color: AppColors.primary,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Crédit promo',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          [
+                            if (_creditCode != null) 'Code $_creditCode',
+                            if (_discountCode != null)
+                              'Coupon $_discountCode',
+                          ].join(' • '),
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 24),
             Container(
               decoration: BoxDecoration(
@@ -404,11 +843,43 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                   const Divider(color: AppColors.primary, height: 1),
                   _SummaryRow(label: 'Période', value: period),
                   const Divider(color: AppColors.primary, height: 1),
-                  _SummaryRow(
-                    label: 'Montant payé',
-                    value: reservation.depositLabel,
-                    valueColor: AppColors.primary,
-                  ),
+                  if (_hasPromo) ...[
+                    _SummaryRow(
+                      label: 'Acompte',
+                      value: reservation.depositLabel,
+                    ),
+                    if (_discountCode != null) ...[
+                      const Divider(color: AppColors.primary, height: 1),
+                      _SummaryRow(
+                        label: 'Coupon ($_discountCode)',
+                        value:
+                            '-${reservation.formatPrice(reservation.depositAmount - _effectiveDeposit)}',
+                        valueColor: const Color(0xFF2E9E4A),
+                      ),
+                    ],
+                    if (_creditCode != null) ...[
+                      const Divider(color: AppColors.primary, height: 1),
+                      _SummaryRow(
+                        label: 'Code promo ($_creditCode)',
+                        value:
+                            '-${reservation.formatPrice(_creditApplied)}',
+                        valueColor: const Color(0xFF2E9E4A),
+                      ),
+                    ],
+                    const Divider(color: AppColors.primary, height: 1),
+                    _SummaryRow(
+                      label: _remaining > 0
+                          ? 'À payer via ${_selectedMethod.name}'
+                          : 'Reste à payer',
+                      value: reservation.formatPrice(_remaining),
+                      valueColor: AppColors.primary,
+                    ),
+                  ] else
+                    _SummaryRow(
+                      label: 'Montant payé',
+                      value: reservation.depositLabel,
+                      valueColor: AppColors.primary,
+                    ),
                 ],
               ),
             ),
@@ -467,6 +938,47 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
 }
 
 // ── Widgets ────────────────────────────────────────
+
+class _AppliedCodeChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+
+  const _AppliedCodeChip({required this.label, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3FBEF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2E9E4A)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle,
+              color: Color(0xFF2E9E4A), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF1D6B33),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: onRemove,
+            child: const Icon(Icons.close,
+                color: Color(0xFF1D6B33), size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _MethodCard extends StatelessWidget {
   final _PaymentMethod method;

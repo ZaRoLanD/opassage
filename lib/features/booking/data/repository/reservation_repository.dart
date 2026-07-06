@@ -47,15 +47,23 @@ class ReservationRepository {
     return data.map(_paymentFromJson).toList(growable: false);
   }
 
-  Future<void> processDeposit({
+  /// Retourne l'URL de paiement passerelle à ouvrir, ou null si le
+  /// paiement a été confirmé immédiatement (simulation / promo seul).
+  Future<String?> processDeposit({
     required String reservationId,
-    required String provider,
     required double amount,
+    String? provider,
+    String? promoCode,
+    double? promoAmount,
+    String? discountCode,
   }) {
     return _datasource.processDeposit(
       reservationId: reservationId,
-      provider: provider,
       amount: amount,
+      provider: provider,
+      promoCode: promoCode,
+      promoAmount: promoAmount,
+      discountCode: discountCode,
     );
   }
 
@@ -102,6 +110,7 @@ class ReservationRepository {
       paidAmount: _toDouble(j['paidAmount']),
       remainingAmount: _toDouble(j['remainingAmount']),
       status: j['status']?.toString() ?? 'PENDING',
+      hostComment: j['hostComment']?.toString(),
       paymentProvider: j['paymentProvider']?.toString(),
       paymentType: j['paymentType']?.toString(),
       paymentAmount:

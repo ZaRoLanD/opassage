@@ -51,21 +51,48 @@ class ReservationRemoteDatasource {
     return apiResponse.data!;
   }
 
-  /// Paie l'acompte d'une réservation APPROVED en une seule ligne de
-  /// paiement (Mobile Money / carte). Confirme la réservation et
-  /// génère le QR code côté backend.
-  Future<void> processDeposit({
+  /// Paie l'acompte d'une réservation APPROVED. Compose les lignes de
+  /// paiement : crédit promo (si fourni) puis Mobile Money / carte
+  /// pour le restant. La somme doit égaler exactement l'acompte —
+  /// vérifié côté backend. Confirme la réservation et génère le QR.
+  /// Retourne l'URL de paiement passerelle (Wave) à ouvrir si le
+  /// backend fonctionne en mode passerelle réelle, null si le
+  /// paiement a été confirmé immédiatement (simulation / promo seul).
+  Future<String?> processDeposit({
     required String reservationId,
-    required String provider,
     required double amount,
+    String? provider,
+    String? promoCode,
+    double? promoAmount,
+    String? discountCode,
   }) async {
+    final lines = <Map<String, dynamic>>[];
+
+    if (promoCode != null && promoAmount != null && promoAmount > 0) {
+      lines.add({
+        'provider': 'PROMO_CREDIT',
+        'amount': promoAmount,
+        'promoCode': promoCode,
+      });
+    }
+
+    final remaining = amount - (promoAmount ?? 0);
+    if (remaining > 0) {
+      if (provider == null) {
+        throw Exception(
+          'Moyen de paiement requis pour le montant restant',
+        );
+      }
+      lines.add({'provider': provider, 'amount': remaining});
+    }
+
     final response = await _dio.post(
       '/payments/deposit',
       data: {
         'reservationId': reservationId,
-        'payments': [
-          {'provider': provider, 'amount': amount},
-        ],
+        if (discountCode != null && discountCode.isNotEmpty)
+          'discountCode': discountCode,
+        'payments': lines,
       },
     );
 
@@ -73,6 +100,16 @@ class ReservationRemoteDatasource {
     if (data['success'] != true) {
       throw Exception(data['message']?.toString() ?? 'Paiement impossible');
     }
+
+    final payments = data['data'];
+    if (payments is List) {
+      for (final p in payments) {
+        if (p is Map<String, dynamic> && p['paymentUrl'] != null) {
+          return p['paymentUrl'].toString();
+        }
+      }
+    }
+    return null;
   }
 
   /// Annule une réservation CONFIRMED avec choix du mode de

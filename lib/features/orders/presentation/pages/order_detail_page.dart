@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
@@ -132,14 +134,196 @@ class OrderDetailPage extends ConsumerWidget {
       ref.invalidate(reservationDetailProvider(reservationId));
     } catch (e) {
       if (!context.mounted) return;
-      var message = e.toString();
-      if (message.startsWith('Exception: ')) {
-        message = message.substring('Exception: '.length);
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+      final error = _RefundErrorMessage.from(e);
+      await showRefundErrorDialog(
+        context,
+        title: error.title,
+        message: error.message,
       );
     }
+  }
+}
+
+Future<void> showRefundErrorDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    builder: (_) => _RefundErrorDialog(title: title, message: message),
+  );
+}
+
+class _RefundErrorMessage {
+  final String title;
+  final String message;
+
+  const _RefundErrorMessage({required this.title, required this.message});
+
+  factory _RefundErrorMessage.from(Object error) {
+    final apiError = _extractApiException(error);
+    if (apiError != null) {
+      final backendMessage = _cleanBackendMessage(apiError.message);
+      if (apiError.statusCode == 409 || apiError.statusCode == 400) {
+        return _RefundErrorMessage(
+          title: 'Annulation impossible',
+          message: backendMessage ??
+              'Cette commande ne peut pas être annulée dans son état actuel. Vérifie son statut puis réessaie.',
+        );
+      }
+      if (apiError.statusCode == 401 || apiError.statusCode == 403) {
+        return const _RefundErrorMessage(
+          title: 'Action non autorisée',
+          message:
+              'Ta session ne permet pas d’annuler cette commande. Reconnecte-toi puis réessaie.',
+        );
+      }
+      if (apiError.statusCode == 404) {
+        return const _RefundErrorMessage(
+          title: 'Commande introuvable',
+          message:
+              'Cette commande n’est plus disponible. Actualise la page pour voir son état actuel.',
+        );
+      }
+      if (apiError.isServerError) {
+        return const _RefundErrorMessage(
+          title: 'Service indisponible',
+          message:
+              'L’annulation n’a pas pu être finalisée pour le moment. Réessaie dans quelques instants.',
+        );
+      }
+      return _RefundErrorMessage(
+        title: 'Annulation non finalisée',
+        message: backendMessage ??
+            'Nous n’avons pas pu finaliser l’annulation. Réessaie dans quelques instants.',
+      );
+    }
+
+    if (error is DioException) {
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          return const _RefundErrorMessage(
+            title: 'Connexion trop lente',
+            message:
+                'La demande d’annulation a pris trop de temps. Vérifie ta connexion puis réessaie.',
+          );
+        case DioExceptionType.connectionError:
+        case DioExceptionType.unknown:
+          return const _RefundErrorMessage(
+            title: 'Connexion indisponible',
+            message:
+                'Impossible de joindre O’Passage pour le moment. Vérifie ta connexion internet puis réessaie.',
+          );
+        default:
+          break;
+      }
+    }
+
+    return const _RefundErrorMessage(
+      title: 'Annulation non finalisée',
+      message:
+          'Une erreur inattendue est survenue pendant l’annulation. Réessaie dans quelques instants.',
+    );
+  }
+}
+
+ApiException? _extractApiException(Object error) {
+  if (error is ApiException) return error;
+  if (error is DioException && error.error is ApiException) {
+    return error.error! as ApiException;
+  }
+  return null;
+}
+
+String? _cleanBackendMessage(String? message) {
+  final trimmed = message?.trim();
+  if (trimmed == null || trimmed.isEmpty || trimmed.toLowerCase() == 'null') {
+    return null;
+  }
+  if (trimmed.startsWith('ApiException(') ||
+      trimmed.startsWith('DioException')) {
+    return null;
+  }
+  return trimmed;
+}
+
+class _RefundErrorDialog extends StatelessWidget {
+  final String title;
+  final String message;
+
+  const _RefundErrorDialog({required this.title, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 32, 28, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE90B2F),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.white,
+                size: 38,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 26),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'Compris',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

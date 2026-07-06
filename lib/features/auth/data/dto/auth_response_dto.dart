@@ -13,6 +13,8 @@ class AuthResponseDto with _$AuthResponseDto {
     required String phoneNumber,
     String? profilePhotoUrl,
     @Default(false) bool isVerified,
+    @Default(false) bool emailVerified,
+    @Default(false) bool phoneVerified,
     @Default([]) List<String> roles,
     String? accessToken,
     String? refreshToken,

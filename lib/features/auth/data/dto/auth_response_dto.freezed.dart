@@ -27,6 +27,8 @@ mixin _$AuthResponseDto {
   String get phoneNumber => throw _privateConstructorUsedError;
   String? get profilePhotoUrl => throw _privateConstructorUsedError;
   bool get isVerified => throw _privateConstructorUsedError;
+  bool get emailVerified => throw _privateConstructorUsedError;
+  bool get phoneVerified => throw _privateConstructorUsedError;
   List<String> get roles => throw _privateConstructorUsedError;
   String? get accessToken => throw _privateConstructorUsedError;
   String? get refreshToken => throw _privateConstructorUsedError;
@@ -55,6 +57,8 @@ abstract class $AuthResponseDtoCopyWith<$Res> {
       String phoneNumber,
       String? profilePhotoUrl,
       bool isVerified,
+      bool emailVerified,
+      bool phoneVerified,
       List<String> roles,
       String? accessToken,
       String? refreshToken});
@@ -82,6 +86,8 @@ class _$AuthResponseDtoCopyWithImpl<$Res, $Val extends AuthResponseDto>
     Object? phoneNumber = null,
     Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
+    Object? emailVerified = null,
+    Object? phoneVerified = null,
     Object? roles = null,
     Object? accessToken = freezed,
     Object? refreshToken = freezed,
@@ -115,6 +121,14 @@ class _$AuthResponseDtoCopyWithImpl<$Res, $Val extends AuthResponseDto>
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
               as bool,
+      emailVerified: null == emailVerified
+          ? _value.emailVerified
+          : emailVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
+      phoneVerified: null == phoneVerified
+          ? _value.phoneVerified
+          : phoneVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
       roles: null == roles
           ? _value.roles
           : roles // ignore: cast_nullable_to_non_nullable
@@ -147,6 +161,8 @@ abstract class _$$AuthResponseDtoImplCopyWith<$Res>
       String phoneNumber,
       String? profilePhotoUrl,
       bool isVerified,
+      bool emailVerified,
+      bool phoneVerified,
       List<String> roles,
       String? accessToken,
       String? refreshToken});
@@ -172,6 +188,8 @@ class __$$AuthResponseDtoImplCopyWithImpl<$Res>
     Object? phoneNumber = null,
     Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
+    Object? emailVerified = null,
+    Object? phoneVerified = null,
     Object? roles = null,
     Object? accessToken = freezed,
     Object? refreshToken = freezed,
@@ -205,6 +223,14 @@ class __$$AuthResponseDtoImplCopyWithImpl<$Res>
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
               as bool,
+      emailVerified: null == emailVerified
+          ? _value.emailVerified
+          : emailVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
+      phoneVerified: null == phoneVerified
+          ? _value.phoneVerified
+          : phoneVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
       roles: null == roles
           ? _value._roles
           : roles // ignore: cast_nullable_to_non_nullable
@@ -232,6 +258,8 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
       required this.phoneNumber,
       this.profilePhotoUrl,
       this.isVerified = false,
+      this.emailVerified = false,
+      this.phoneVerified = false,
       final List<String> roles = const [],
       this.accessToken,
       this.refreshToken})
@@ -255,6 +283,12 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
   @override
   @JsonKey()
   final bool isVerified;
+  @override
+  @JsonKey()
+  final bool emailVerified;
+  @override
+  @JsonKey()
+  final bool phoneVerified;
   final List<String> _roles;
   @override
   @JsonKey()
@@ -271,7 +305,7 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
 
   @override
   String toString() {
-    return 'AuthResponseDto(userId: $userId, firstName: $firstName, lastName: $lastName, email: $email, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified, roles: $roles, accessToken: $accessToken, refreshToken: $refreshToken)';
+    return 'AuthResponseDto(userId: $userId, firstName: $firstName, lastName: $lastName, email: $email, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified, emailVerified: $emailVerified, phoneVerified: $phoneVerified, roles: $roles, accessToken: $accessToken, refreshToken: $refreshToken)';
   }
 
   @override
@@ -291,6 +325,10 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
                 other.profilePhotoUrl == profilePhotoUrl) &&
             (identical(other.isVerified, isVerified) ||
                 other.isVerified == isVerified) &&
+            (identical(other.emailVerified, emailVerified) ||
+                other.emailVerified == emailVerified) &&
+            (identical(other.phoneVerified, phoneVerified) ||
+                other.phoneVerified == phoneVerified) &&
             const DeepCollectionEquality().equals(other._roles, _roles) &&
             (identical(other.accessToken, accessToken) ||
                 other.accessToken == accessToken) &&
@@ -309,6 +347,8 @@ class _$AuthResponseDtoImpl implements _AuthResponseDto {
       phoneNumber,
       profilePhotoUrl,
       isVerified,
+      emailVerified,
+      phoneVerified,
       const DeepCollectionEquality().hash(_roles),
       accessToken,
       refreshToken);
@@ -339,6 +379,8 @@ abstract class _AuthResponseDto implements AuthResponseDto {
       required final String phoneNumber,
       final String? profilePhotoUrl,
       final bool isVerified,
+      final bool emailVerified,
+      final bool phoneVerified,
       final List<String> roles,
       final String? accessToken,
       final String? refreshToken}) = _$AuthResponseDtoImpl;
@@ -360,6 +402,10 @@ abstract class _AuthResponseDto implements AuthResponseDto {
   String? get profilePhotoUrl;
   @override
   bool get isVerified;
+  @override
+  bool get emailVerified;
+  @override
+  bool get phoneVerified;
   @override
   List<String> get roles;
   @override

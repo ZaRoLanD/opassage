@@ -24,60 +24,63 @@ class _PromoSectionState extends State<PromoSection> {
   Widget build(BuildContext context) {
     final itemCount = widget.promotions.isEmpty ? 3 : widget.promotions.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Nouveautes et offres importantes',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Carousel
-        SizedBox(
-          height: 160,
-          child: PageView.builder(
-            padEnds: false,
-            controller: PageController(viewportFraction: 0.9),
-            itemCount: itemCount,
-            onPageChanged: (index) => setState(() => _currentPage = index),
-            itemBuilder: (_, index) => Padding(
-              padding: const EdgeInsets.only(left: 16, right: 8),
-              child: widget.promotions.isEmpty
-                  ? const _PromotionPlaceholderCard()
-                  : _PromotionCard(promotion: widget.promotions[index]),
-            ),
-          ),
-        ),
-
-        // Points indicateurs
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(
-            itemCount,
-            (index) => AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              width: _currentPage == index ? 20 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: _currentPage == index
-                    ? AppColors.primary
-                    : AppColors.greyLight,
-                borderRadius: BorderRadius.circular(4),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Nouveautés et offres importantes',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+
+          // Carousel
+          SizedBox(
+            height: 160,
+            child: PageView.builder(
+              padEnds: false,
+              controller: PageController(viewportFraction: 0.9),
+              itemCount: itemCount,
+              onPageChanged: (index) => setState(() => _currentPage = index),
+              itemBuilder: (_, index) => Padding(
+                padding: const EdgeInsets.only(left: 16, right: 8),
+                child: widget.promotions.isEmpty
+                    ? const _PromotionPlaceholderCard()
+                    : _PromotionCard(promotion: widget.promotions[index]),
+              ),
+            ),
+          ),
+
+          // Points indicateurs
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              itemCount,
+              (index) => AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: _currentPage == index ? 20 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _currentPage == index
+                      ? AppColors.primary
+                      : AppColors.greyLight,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

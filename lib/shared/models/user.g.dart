@@ -17,6 +17,8 @@ _$UserImpl _$$UserImplFromJson(Map<String, dynamic> json) => _$UserImpl(
       phoneNumber: json['phoneNumber'] as String?,
       profilePhotoUrl: json['profilePhotoUrl'] as String?,
       isVerified: json['isVerified'] as bool? ?? false,
+      emailVerified: json['emailVerified'] as bool? ?? false,
+      phoneVerified: json['phoneVerified'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$$UserImplToJson(_$UserImpl instance) =>
@@ -29,6 +31,8 @@ Map<String, dynamic> _$$UserImplToJson(_$UserImpl instance) =>
       'phoneNumber': instance.phoneNumber,
       'profilePhotoUrl': instance.profilePhotoUrl,
       'isVerified': instance.isVerified,
+      'emailVerified': instance.emailVerified,
+      'phoneVerified': instance.phoneVerified,
     };
 
 const _$UserRoleEnumMap = {

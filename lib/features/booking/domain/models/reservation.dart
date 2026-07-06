@@ -19,6 +19,7 @@ class Reservation {
   final double paidAmount;
   final double remainingAmount;
   final String status;
+  final String? hostComment;
   final String? paymentProvider;
   final String? paymentType;
   final String? paymentStatus;
@@ -52,6 +53,7 @@ class Reservation {
     this.paidAmount = 0,
     required this.remainingAmount,
     required this.status,
+    this.hostComment,
     this.paymentProvider,
     this.paymentType,
     this.paymentStatus,
@@ -135,6 +137,16 @@ class Reservation {
       default:
         return paymentStatus;
     }
+  }
+
+  /// Message d'explication pour une réservation refusée — priorise
+  /// le motif saisi par l'hôte, sinon un message générique orientant
+  /// vers une nouvelle recherche (cas fréquent : chambre indisponible).
+  String get rejectionMessage {
+    final comment = hostComment?.trim();
+    if (comment != null && comment.isNotEmpty) return comment;
+    return 'Cette chambre n\'est plus disponible pour ces dates. '
+        'Cherche un autre établissement.';
   }
 
   double get onSiteRemainingAmount {

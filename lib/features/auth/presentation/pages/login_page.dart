@@ -82,9 +82,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       next.whenOrNull(
-        authenticated: (_) {
-          ToastService.success(context, 'Connexion réussie 🎉');
-          context.go(AppRoutes.home);
+        authenticated: (user) {
+          ToastService.success(context, 'Connexion réussie');
+          context.go(
+              user.isVerified ? AppRoutes.home : AppRoutes.accountVerification);
         },
       );
     });
@@ -368,7 +369,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () {},
+                          onTap: () => context.push(AppRoutes.registerRole),
                           child: const Text(
                             "S'inscrire",
                             style: TextStyle(

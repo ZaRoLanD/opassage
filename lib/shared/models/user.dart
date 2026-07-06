@@ -15,6 +15,8 @@ class User with _$User {
     String? phoneNumber,
     String? profilePhotoUrl,
     @Default(false) bool isVerified,
+    @Default(false) bool emailVerified,
+    @Default(false) bool phoneVerified,
   }) = _User;
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);

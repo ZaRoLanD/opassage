@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:opassage/features/auth/data/dto/auth_response_dto.dart';
+import 'package:opassage/features/auth/domain/models/verification_status.dart';
 import 'package:opassage/shared/models/api_response.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -29,6 +30,34 @@ class AuthRemoteDatasource {
 
   /// GET /auth/me — retourne AuthResponseDto (même structure que login)
   /// On en extrait uniquement le User
+
+  Future<ApiResponse<AuthResponseDto>> register({
+    required String firstName,
+    required String lastName,
+    String? email,
+    String? phoneNumber,
+    required String password,
+    required String role,
+  }) async {
+    final response = await _dio.post(
+      '/auth/register',
+      data: {
+        'firstName': firstName,
+        'lastName': lastName,
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
+          'phoneNumber': phoneNumber.trim(),
+        'password': password,
+        'role': role,
+      },
+    );
+
+    return ApiResponse.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => AuthResponseDto.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
   Future<User> getCurrentUser() async {
     final response = await _dio.get('/auth/me');
 
@@ -51,8 +80,66 @@ class AuthRemoteDatasource {
       phoneNumber: dto.phoneNumber,
       profilePhotoUrl: dto.profilePhotoUrl,
       isVerified: dto.isVerified,
+      emailVerified: dto.emailVerified,
+      phoneVerified: dto.phoneVerified,
       roles: RoleMapper.fromList(dto.roles),
     );
+  }
+
+  Future<VerificationStatus> getVerificationStatus() async {
+    final response = await _dio.get('/auth/verification/status');
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(
+          apiResponse.message ?? 'Statut de vérification indisponible');
+    }
+    return apiResponse.data!;
+  }
+
+  Future<VerificationStatus> sendWhatsappOtp() async {
+    final response = await _dio.post('/auth/verification/whatsapp/send');
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(
+          apiResponse.message ?? 'Envoi du code WhatsApp impossible');
+    }
+    return apiResponse.data!;
+  }
+
+  Future<VerificationStatus> verifyWhatsappOtp(String code) async {
+    final response = await _dio.post(
+      '/auth/verification/whatsapp/verify',
+      data: {'code': code},
+    );
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Code WhatsApp invalide');
+    }
+    return apiResponse.data!;
+  }
+
+  Future<VerificationStatus> confirmFirebaseEmail() async {
+    final response = await _dio.post(
+      '/auth/verification/email/firebase',
+      data: {'firebaseEmailVerified': true},
+    );
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Vérification email impossible');
+    }
+    return apiResponse.data!;
   }
 
   Future<String> uploadProfilePhoto(String filePath) async {

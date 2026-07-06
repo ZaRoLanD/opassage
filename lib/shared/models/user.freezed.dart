@@ -28,6 +28,8 @@ mixin _$User {
   String? get phoneNumber => throw _privateConstructorUsedError;
   String? get profilePhotoUrl => throw _privateConstructorUsedError;
   bool get isVerified => throw _privateConstructorUsedError;
+  bool get emailVerified => throw _privateConstructorUsedError;
+  bool get phoneVerified => throw _privateConstructorUsedError;
 
   /// Serializes this User to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -51,7 +53,9 @@ abstract class $UserCopyWith<$Res> {
       String? lastName,
       String? phoneNumber,
       String? profilePhotoUrl,
-      bool isVerified});
+      bool isVerified,
+      bool emailVerified,
+      bool phoneVerified});
 }
 
 /// @nodoc
@@ -77,6 +81,8 @@ class _$UserCopyWithImpl<$Res, $Val extends User>
     Object? phoneNumber = freezed,
     Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
+    Object? emailVerified = null,
+    Object? phoneVerified = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -111,6 +117,14 @@ class _$UserCopyWithImpl<$Res, $Val extends User>
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
               as bool,
+      emailVerified: null == emailVerified
+          ? _value.emailVerified
+          : emailVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
+      phoneVerified: null == phoneVerified
+          ? _value.phoneVerified
+          : phoneVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 }
@@ -130,7 +144,9 @@ abstract class _$$UserImplCopyWith<$Res> implements $UserCopyWith<$Res> {
       String? lastName,
       String? phoneNumber,
       String? profilePhotoUrl,
-      bool isVerified});
+      bool isVerified,
+      bool emailVerified,
+      bool phoneVerified});
 }
 
 /// @nodoc
@@ -153,6 +169,8 @@ class __$$UserImplCopyWithImpl<$Res>
     Object? phoneNumber = freezed,
     Object? profilePhotoUrl = freezed,
     Object? isVerified = null,
+    Object? emailVerified = null,
+    Object? phoneVerified = null,
   }) {
     return _then(_$UserImpl(
       id: null == id
@@ -187,6 +205,14 @@ class __$$UserImplCopyWithImpl<$Res>
           ? _value.isVerified
           : isVerified // ignore: cast_nullable_to_non_nullable
               as bool,
+      emailVerified: null == emailVerified
+          ? _value.emailVerified
+          : emailVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
+      phoneVerified: null == phoneVerified
+          ? _value.phoneVerified
+          : phoneVerified // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -202,7 +228,9 @@ class _$UserImpl implements _User {
       this.lastName,
       this.phoneNumber,
       this.profilePhotoUrl,
-      this.isVerified = false})
+      this.isVerified = false,
+      this.emailVerified = false,
+      this.phoneVerified = false})
       : _roles = roles;
 
   factory _$UserImpl.fromJson(Map<String, dynamic> json) =>
@@ -231,10 +259,16 @@ class _$UserImpl implements _User {
   @override
   @JsonKey()
   final bool isVerified;
+  @override
+  @JsonKey()
+  final bool emailVerified;
+  @override
+  @JsonKey()
+  final bool phoneVerified;
 
   @override
   String toString() {
-    return 'User(id: $id, email: $email, roles: $roles, firstName: $firstName, lastName: $lastName, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified)';
+    return 'User(id: $id, email: $email, roles: $roles, firstName: $firstName, lastName: $lastName, phoneNumber: $phoneNumber, profilePhotoUrl: $profilePhotoUrl, isVerified: $isVerified, emailVerified: $emailVerified, phoneVerified: $phoneVerified)';
   }
 
   @override
@@ -254,7 +288,11 @@ class _$UserImpl implements _User {
             (identical(other.profilePhotoUrl, profilePhotoUrl) ||
                 other.profilePhotoUrl == profilePhotoUrl) &&
             (identical(other.isVerified, isVerified) ||
-                other.isVerified == isVerified));
+                other.isVerified == isVerified) &&
+            (identical(other.emailVerified, emailVerified) ||
+                other.emailVerified == emailVerified) &&
+            (identical(other.phoneVerified, phoneVerified) ||
+                other.phoneVerified == phoneVerified));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -268,7 +306,9 @@ class _$UserImpl implements _User {
       lastName,
       phoneNumber,
       profilePhotoUrl,
-      isVerified);
+      isVerified,
+      emailVerified,
+      phoneVerified);
 
   /// Create a copy of User
   /// with the given fields replaced by the non-null parameter values.
@@ -295,7 +335,9 @@ abstract class _User implements User {
       final String? lastName,
       final String? phoneNumber,
       final String? profilePhotoUrl,
-      final bool isVerified}) = _$UserImpl;
+      final bool isVerified,
+      final bool emailVerified,
+      final bool phoneVerified}) = _$UserImpl;
 
   factory _User.fromJson(Map<String, dynamic> json) = _$UserImpl.fromJson;
 
@@ -315,6 +357,10 @@ abstract class _User implements User {
   String? get profilePhotoUrl;
   @override
   bool get isVerified;
+  @override
+  bool get emailVerified;
+  @override
+  bool get phoneVerified;
 
   /// Create a copy of User
   /// with the given fields replaced by the non-null parameter values.

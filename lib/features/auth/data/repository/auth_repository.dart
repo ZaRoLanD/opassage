@@ -3,6 +3,7 @@ import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/auth/auth_session.dart';
 import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/features/auth/data/datasource/auth_remote_datasource.dart';
+import 'package:opassage/features/auth/domain/models/verification_status.dart';
 import 'package:opassage/shared/failures/failures.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -59,6 +60,8 @@ class AuthRepository {
         phoneNumber: dto.phoneNumber,
         profilePhotoUrl: dto.profilePhotoUrl,
         isVerified: dto.isVerified,
+        emailVerified: dto.emailVerified,
+        phoneVerified: dto.phoneVerified,
         roles: roles,
       );
 
@@ -82,6 +85,76 @@ class AuthRepository {
     }
   }
 
+  Future<(AuthSession?, Failure?)> register({
+    required String firstName,
+    required String lastName,
+    String? email,
+    String? phoneNumber,
+    required String password,
+    required String role,
+  }) async {
+    try {
+      final response = await _datasource.register(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        phoneNumber: phoneNumber,
+        password: password,
+        role: role,
+      );
+
+      if (!response.success || response.data == null) {
+        return (
+          null,
+          ApiFailure(
+            response.message ?? 'Inscription impossible',
+            errorCode: response.error,
+          )
+        );
+      }
+
+      final dto = response.data!;
+      if (dto.accessToken == null || dto.refreshToken == null) {
+        return (null, const ApiFailure('Tokens manquants dans la réponse'));
+      }
+
+      final roles = RoleMapper.fromList(dto.roles);
+      if (roles.isEmpty) {
+        return (null, const ApiFailure('Aucun rôle valide reçu du serveur'));
+      }
+
+      final user = User(
+        id: dto.userId,
+        email: dto.email,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        phoneNumber: dto.phoneNumber,
+        profilePhotoUrl: dto.profilePhotoUrl,
+        isVerified: dto.isVerified,
+        emailVerified: dto.emailVerified,
+        phoneVerified: dto.phoneVerified,
+        roles: roles,
+      );
+
+      final session = AuthSession(
+        user: user,
+        accessToken: dto.accessToken!,
+        refreshToken: dto.refreshToken!,
+      );
+
+      await _sessionManager.openSession(
+        accessToken: dto.accessToken!,
+        refreshToken: dto.refreshToken!,
+        user: user,
+      );
+
+      return (session, null);
+    } on DioException catch (e) {
+      return (null, _mapDioError(e));
+    } catch (_) {
+      return (null, const UnknownFailure());
+    }
+  }
   // ── GET /auth/me ─────────────────────────────────
 
   Future<User> getCurrentUser() async {
@@ -91,6 +164,39 @@ class AuthRepository {
     return user;
   }
 
+  Future<User> confirmFirebaseEmail() async {
+    final status = await _datasource.confirmFirebaseEmail();
+    return _applyVerificationStatus(status);
+  }
+
+  Future<User> sendWhatsappOtp() async {
+    final status = await _datasource.sendWhatsappOtp();
+    return _applyVerificationStatus(status);
+  }
+
+  Future<User> verifyWhatsappOtp(String code) async {
+    final status = await _datasource.verifyWhatsappOtp(code);
+    return _applyVerificationStatus(status);
+  }
+
+  Future<User> refreshVerificationStatus() async {
+    final status = await _datasource.getVerificationStatus();
+    return _applyVerificationStatus(status);
+  }
+
+  User _applyVerificationStatus(VerificationStatus status) {
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser == null) {
+      throw const AuthFailure();
+    }
+    final updatedUser = currentUser.copyWith(
+      isVerified: status.isVerified,
+      emailVerified: status.emailVerified,
+      phoneVerified: status.phoneVerified,
+    );
+    _sessionManager.setCurrentUser(updatedUser);
+    return updatedUser;
+  }
   // ── Logout ───────────────────────────────────────
 
   Future<User> uploadProfilePhoto(String filePath) async {

@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/auth/presentation/pages/account_verification_page.dart';
 import 'package:opassage/features/auth/presentation/pages/login_page.dart';
+import 'package:opassage/features/auth/presentation/pages/register_info_page.dart';
+import 'package:opassage/features/auth/presentation/pages/register_role_page.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
@@ -29,6 +32,7 @@ import 'package:opassage/features/room/presentation/pages/room_detail_page.dart'
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
+import 'package:opassage/shared/models/user_role.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
 /// normal quand la page a été ouverte via push), sinon retombe sur
@@ -66,6 +70,9 @@ abstract class AppRoutes {
   static const rateApp = '/account-settings/rate';
   static const contactUs = '/account-settings/contact';
   static const login = '/login';
+  static const registerRole = '/register/role';
+  static const register = '/register';
+  static const accountVerification = '/account-verification';
   static const home = '/';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
@@ -343,6 +350,35 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const LoginPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.registerRole,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const RegisterRolePage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        pageBuilder: (context, state) {
+          final role = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: role is UserRole
+                ? RegisterInfoPage(role: role)
+                : const RegisterRolePage(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.accountVerification,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const AccountVerificationPage(),
         ),
       ),
       GoRoute(

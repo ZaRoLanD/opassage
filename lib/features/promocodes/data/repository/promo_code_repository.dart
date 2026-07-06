@@ -1,6 +1,7 @@
 import 'package:opassage/features/promocodes/data/datasource/promo_code_remote_datasource.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code_usage.dart';
+import 'package:opassage/features/promocodes/domain/models/promo_code_validation.dart';
 
 class PromoCodeRepository {
   final PromoCodeRemoteDatasource _datasource;
@@ -15,6 +16,22 @@ class PromoCodeRepository {
   Future<PromoCode> previewCode(String code) async {
     final json = await _datasource.previewCode(code);
     return _fromJson(json);
+  }
+
+  Future<PromoCodeValidation> validateCode({
+    required String code,
+    required double amountToPay,
+  }) async {
+    final j = await _datasource.validateCode(
+      code: code,
+      amountToPay: amountToPay,
+    );
+    return PromoCodeValidation(
+      valid: j['valid'] as bool? ?? false,
+      code: j['code']?.toString() ?? code,
+      applicableAmount: _toDouble(j['applicableAmount']) ?? 0,
+      message: j['message']?.toString() ?? '',
+    );
   }
 
   Future<List<PromoCodeUsage>> getMyHistory() async {
