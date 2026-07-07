@@ -33,9 +33,8 @@ class ContactUsPage extends ConsumerWidget {
     final phone = contact?.phoneNumber?.isNotEmpty == true
         ? contact!.phoneNumber!
         : _fallbackPhone;
-    final email = contact?.email?.isNotEmpty == true
-        ? contact!.email!
-        : _fallbackEmail;
+    final email =
+        contact?.email?.isNotEmpty == true ? contact!.email! : _fallbackEmail;
     final whatsapp = contact?.whatsappNumber?.isNotEmpty == true
         ? contact!.whatsappNumber!
         : _fallbackWhatsapp;

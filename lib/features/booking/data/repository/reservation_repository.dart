@@ -1,4 +1,5 @@
 import 'package:opassage/features/booking/data/datasource/reservation_remote_datasource.dart';
+import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_history_entry.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
@@ -47,23 +48,49 @@ class ReservationRepository {
     return data.map(_paymentFromJson).toList(growable: false);
   }
 
-  /// Retourne l'URL de paiement passerelle à ouvrir, ou null si le
-  /// paiement a été confirmé immédiatement (simulation / promo seul).
-  Future<String?> processDeposit({
+  /// Retourne l'initiation passerelle (Wave : URL à ouvrir puis
+  /// webhook ; Djamo manuel : lien + montant attendu + déclaration),
+  /// ou null si le paiement a été confirmé immédiatement
+  /// (simulation / promo seul).
+  Future<DepositInitiation?> processDeposit({
     required String reservationId,
     required double amount,
     String? provider,
     String? promoCode,
     double? promoAmount,
     String? discountCode,
-  }) {
-    return _datasource.processDeposit(
+  }) async {
+    final payment = await _datasource.processDeposit(
       reservationId: reservationId,
       amount: amount,
       provider: provider,
       promoCode: promoCode,
       promoAmount: promoAmount,
       discountCode: discountCode,
+    );
+    if (payment == null) return null;
+
+    return DepositInitiation(
+      paymentId: payment['id']?.toString() ?? '',
+      provider: payment['provider']?.toString() ?? '',
+      paymentUrl: payment['paymentUrl']?.toString(),
+      expectedAmount: payment['expectedAmount'] == null
+          ? null
+          : _toDouble(payment['expectedAmount']),
+      declared: payment['declared'] == true,
+    );
+  }
+
+  /// Déclaration d'un paiement Djamo effectué via le lien manuel.
+  Future<void> declareDjamoPayment({
+    required String paymentId,
+    required String payerPhoneNumber,
+    required String djamoTransactionReference,
+  }) {
+    return _datasource.declareDjamoPayment(
+      paymentId: paymentId,
+      payerPhoneNumber: payerPhoneNumber,
+      djamoTransactionReference: djamoTransactionReference,
     );
   }
 

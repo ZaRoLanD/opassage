@@ -19,3 +19,5 @@ ios/.symlinks/
 
 # Environment — ne jamais versionner
 .env
+# Stray nested Flutter scaffold
+app/

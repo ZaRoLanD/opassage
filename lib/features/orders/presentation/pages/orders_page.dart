@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -37,6 +38,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   late Future<List<Reservation>> _ordersFuture;
   late String? _selectedStatus;
+  final Set<String> _hiddenOrderIds = {};
 
   @override
   void initState() {
@@ -161,12 +163,27 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                             itemCount: orders.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 14),
-                            itemBuilder: (_, index) => _OrderCard(
-                              reservation: orders[index],
-                              onTap: () => context.push(
-                                AppRoutes.orderDetailPath(orders[index].id),
-                              ),
-                            ),
+                            itemBuilder: (_, index) {
+                              final order = orders[index];
+                              return Dismissible(
+                                key: ValueKey(order.id),
+                                direction: DismissDirection.endToStart,
+                                background: const _DeleteSwipeBackground(),
+                                confirmDismiss: (_) => showConfirmDialog(
+                                  context,
+                                  icon: Icons.delete_outline,
+                                  title:
+                                      'Supprimer cette commande\nde la liste ?',
+                                ),
+                                onDismissed: (_) => _hideOrder(order),
+                                child: _OrderCard(
+                                  reservation: order,
+                                  onTap: () => context.push(
+                                    AppRoutes.orderDetailPath(order.id),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         );
                       },
@@ -202,10 +219,32 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
 
   List<Reservation> _filter(List<Reservation> reservations) {
     final filtered = _selectedStatus == null
-        ? [...reservations]
-        : reservations.where((r) => r.status == _selectedStatus).toList();
+        ? reservations
+            .where((reservation) => !_hiddenOrderIds.contains(reservation.id))
+            .toList()
+        : reservations
+            .where((reservation) =>
+                reservation.status == _selectedStatus &&
+                !_hiddenOrderIds.contains(reservation.id))
+            .toList();
     filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return filtered;
+  }
+
+  void _hideOrder(Reservation reservation) {
+    setState(() => _hiddenOrderIds.add(reservation.id));
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Commande retirée de la liste'),
+        action: SnackBarAction(
+          label: 'Annuler',
+          onPressed: () => setState(
+            () => _hiddenOrderIds.remove(reservation.id),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -527,6 +566,36 @@ class _OrderCardState extends State<_OrderCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DeleteSwipeBackground extends StatelessWidget {
+  const _DeleteSwipeBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE90B2F),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.delete_outline, color: AppColors.white, size: 30),
+          SizedBox(height: 4),
+          Text(
+            'Supprimer',
+            style: TextStyle(
+              color: AppColors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
+import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
@@ -18,8 +19,7 @@ class DepositPaymentPage extends ConsumerStatefulWidget {
   const DepositPaymentPage({super.key, required this.reservation});
 
   @override
-  ConsumerState<DepositPaymentPage> createState() =>
-      _DepositPaymentPageState();
+  ConsumerState<DepositPaymentPage> createState() => _DepositPaymentPageState();
 }
 
 class _PaymentMethod {
@@ -76,6 +76,13 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   bool _awaitingGateway = false;
   int _pollGeneration = 0;
 
+  // Flux Djamo manuel : lien statique + montant attendu unique +
+  // déclaration (numéro, référence) vérifiée par un admin.
+  DepositInitiation? _djamoInit;
+  final _djamoPhoneController = TextEditingController();
+  final _djamoRefController = TextEditingController();
+  bool _isDeclaring = false;
+
   // Codes appliqués au paiement : un coupon PERCENTAGE (réduction du
   // total, un seul autorisé par réservation côté backend) et/ou un
   // crédit FIXED (ligne de paiement PROMO_CREDIT).
@@ -126,6 +133,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   void dispose() {
     _pollGeneration++; // stoppe la boucle de polling éventuelle
     _promoController.dispose();
+    _djamoPhoneController.dispose();
+    _djamoRefController.dispose();
     super.dispose();
   }
 
@@ -216,7 +225,11 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   }
 
   void _goBack() {
-    if (_awaitingGateway) {
+    if (_djamoInit != null) {
+      // Le paiement Djamo PENDING reste côté serveur : revenir ici
+      // avec le même moyen de paiement le reprendra tel quel.
+      setState(() => _djamoInit = null);
+    } else if (_awaitingGateway) {
       // Quitter l'attente n'annule pas le paiement Wave en cours :
       // s'il aboutit, le webhook confirmera la réservation quand même.
       _pollGeneration++;
@@ -233,8 +246,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Numéro de paiement'),
         content: TextField(
           controller: controller,
@@ -247,8 +259,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
             child: const Text('Annuler'),
           ),
           TextButton(
-            onPressed: () =>
-                Navigator.of(context).pop(controller.text.trim()),
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
             child: const Text('OK'),
           ),
         ],
@@ -263,7 +274,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
     if (_isPaying) return;
     setState(() => _isPaying = true);
     try {
-      final paymentUrl =
+      final initiation =
           await ref.read(reservationRepositoryProvider).processDeposit(
                 reservationId: widget.reservation.id,
                 amount: _effectiveDeposit,
@@ -274,10 +285,17 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
               );
       if (!mounted) return;
 
-      if (paymentUrl != null) {
+      if (initiation != null && initiation.isDjamo) {
+        // Lien Djamo manuel : montant attendu + déclaration.
+        _djamoPhoneController.text = _phoneNumber;
+        setState(() => _djamoInit = initiation);
+        return;
+      }
+
+      if (initiation?.paymentUrl != null) {
         // Passerelle réelle : ouvrir Wave puis attendre le webhook.
         final launched = await launchUrl(
-          Uri.parse(paymentUrl),
+          Uri.parse(initiation!.paymentUrl!),
           mode: LaunchMode.externalApplication,
         );
         if (!mounted) return;
@@ -329,7 +347,9 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
         backgroundColor: _background,
         body: _awaitingGateway
             ? _buildWaitingStep()
-            : (_step == 0 ? _buildMethodStep() : _buildSummaryStep()),
+            : _djamoInit != null
+                ? _buildDjamoStep()
+                : (_step == 0 ? _buildMethodStep() : _buildSummaryStep()),
       ),
     );
   }
@@ -443,6 +463,315 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
     );
   }
 
+  // ── Étape Djamo : lien manuel + déclaration ──────
+
+  Future<void> _openDjamoLink() async {
+    final url = _djamoInit?.paymentUrl;
+    if (url == null) return;
+    final launched = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!mounted) return;
+    if (!launched) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d\'ouvrir la page de paiement Djamo'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _submitDjamoDeclaration() async {
+    final initiation = _djamoInit;
+    if (initiation == null || _isDeclaring) return;
+
+    final phone = _djamoPhoneController.text.trim();
+    final reference = _djamoRefController.text.trim();
+    if (phone.isEmpty || reference.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Renseigne le numéro utilisé et la référence de la '
+            'transaction Djamo (visible sur ton reçu).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isDeclaring = true);
+    try {
+      await ref.read(reservationRepositoryProvider).declareDjamoPayment(
+            paymentId: initiation.paymentId,
+            payerPhoneNumber: phone,
+            djamoTransactionReference: reference,
+          );
+      if (!mounted) return;
+      await showSuccessDialog(
+        context,
+        title: 'Déclaration envoyée',
+        message: 'Ton paiement va être vérifié par notre équipe.\n'
+            'Ta réservation sera confirmée dès validation — tu '
+            'recevras une notification.',
+      );
+      if (!mounted) return;
+      context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      var message = e.toString();
+      if (message.startsWith('Exception: ')) {
+        message = message.substring('Exception: '.length);
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } finally {
+      if (mounted) setState(() => _isDeclaring = false);
+    }
+  }
+
+  Widget _buildDjamoStep() {
+    final initiation = _djamoInit!;
+    final expected =
+        initiation.expectedAmount ?? _remaining;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: _goBack,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      side: const BorderSide(
+                          color: AppColors.primary, width: 2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.arrow_back_ios_new,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                const Expanded(
+                  child: Text(
+                    'Paiement Djamo',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            if (initiation.declared) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3FBEF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF2E9E4A)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.hourglass_top,
+                        color: Color(0xFF1D6B33), size: 20),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Une déclaration a déjà été envoyée pour ce '
+                        'paiement — elle est en cours de vérification. '
+                        'Tu peux la corriger ci-dessous si besoin.',
+                        style: TextStyle(
+                          color: Color(0xFF1D6B33),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // ── Montant exact à envoyer ─────────────
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Montant exact à envoyer',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.reservation.formatPrice(expected),
+                    style: const TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Envoie exactement cette somme : les quelques '
+                    'francs ajoutés à ton acompte permettent '
+                    'd\'identifier ton paiement et d\'accélérer la '
+                    'vérification.',
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Étape 1 : payer via le lien ─────────
+            const Text(
+              '1. Paie via le lien Djamo',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: _openDjamoLink,
+                icon: const Icon(Icons.open_in_new, size: 20),
+                label: const Text(
+                  'Ouvrir la page de paiement Djamo',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // ── Étape 2 : déclarer le paiement ──────
+            const Text(
+              '2. Déclare ton paiement',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Une fois le paiement effectué, indique le numéro '
+              'utilisé et la référence de la transaction (visible '
+              'sur ton reçu Djamo).',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _DjamoField(
+              controller: _djamoPhoneController,
+              hint: 'Numéro utilisé pour payer',
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 12),
+            _DjamoField(
+              controller: _djamoRefController,
+              hint: 'Référence de la transaction Djamo',
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _isDeclaring ? null : _submitDjamoDeclaration,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.accent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: _isDeclaring
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.accent,
+                        ),
+                      )
+                    : const Text(
+                        'J\'ai payé — envoyer ma déclaration',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Ta réservation sera confirmée après vérification du '
+              'paiement par notre équipe. Tu recevras une notification.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ── Étape 1 : choix du moyen de paiement ─────────
 
   Widget _buildMethodStep() {
@@ -471,8 +800,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                       onPressed: _goBack,
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        side: const BorderSide(
-                            color: AppColors.accent, width: 2),
+                        side:
+                            const BorderSide(color: AppColors.accent, width: 2),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -530,18 +859,15 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                       Expanded(
                         child: Container(
                           height: 48,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: AppColors.white,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                                color: const Color(0xFFE2DEEB)),
+                            border: Border.all(color: const Color(0xFFE2DEEB)),
                           ),
                           child: TextField(
                             controller: _promoController,
-                            textCapitalization:
-                                TextCapitalization.characters,
+                            textCapitalization: TextCapitalization.characters,
                             decoration: const InputDecoration(
                               hintText: 'Code promo ou coupon (optionnel)',
                               border: InputBorder.none,
@@ -558,8 +884,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: AppColors.accent,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18),
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -576,8 +901,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                                 )
                               : const Text(
                                   'Appliquer',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700),
+                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                         ),
                       ),
@@ -639,8 +963,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                     _MethodCard(
                       method: method,
                       selected: _selectedProvider == method.provider,
-                      onTap: () => setState(
-                          () => _selectedProvider = method.provider),
+                      onTap: () =>
+                          setState(() => _selectedProvider = method.provider),
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -704,8 +1028,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                     onPressed: _goBack,
                     style: OutlinedButton.styleFrom(
                       padding: EdgeInsets.zero,
-                      side: const BorderSide(
-                          color: AppColors.primary, width: 2),
+                      side:
+                          const BorderSide(color: AppColors.primary, width: 2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -811,8 +1135,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                         Text(
                           [
                             if (_creditCode != null) 'Code $_creditCode',
-                            if (_discountCode != null)
-                              'Coupon $_discountCode',
+                            if (_discountCode != null) 'Coupon $_discountCode',
                           ].join(' • '),
                           style: const TextStyle(
                             color: AppColors.textSecondary,
@@ -832,8 +1155,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: AppColors.primary, width: 1.4),
               ),
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Column(
                 children: [
                   _SummaryRow(
@@ -861,8 +1183,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                       const Divider(color: AppColors.primary, height: 1),
                       _SummaryRow(
                         label: 'Code promo ($_creditCode)',
-                        value:
-                            '-${reservation.formatPrice(_creditApplied)}',
+                        value: '-${reservation.formatPrice(_creditApplied)}',
                         valueColor: const Color(0xFF2E9E4A),
                       ),
                     ],
@@ -939,6 +1260,42 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
 
 // ── Widgets ────────────────────────────────────────
 
+class _DjamoField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final TextInputType? keyboardType;
+
+  const _DjamoField({
+    required this.controller,
+    required this.hint,
+    this.keyboardType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2DEEB)),
+      ),
+      child: Center(
+        child: TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(
+            hintText: hint,
+            border: InputBorder.none,
+            isDense: true,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AppliedCodeChip extends StatelessWidget {
   final String label;
   final VoidCallback onRemove;
@@ -956,8 +1313,7 @@ class _AppliedCodeChip extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle,
-              color: Color(0xFF2E9E4A), size: 20),
+          const Icon(Icons.check_circle, color: Color(0xFF2E9E4A), size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -971,8 +1327,7 @@ class _AppliedCodeChip extends StatelessWidget {
           ),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(Icons.close,
-                color: Color(0xFF1D6B33), size: 20),
+            child: const Icon(Icons.close, color: Color(0xFF1D6B33), size: 20),
           ),
         ],
       ),

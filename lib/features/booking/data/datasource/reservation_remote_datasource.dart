@@ -55,10 +55,11 @@ class ReservationRemoteDatasource {
   /// paiement : crédit promo (si fourni) puis Mobile Money / carte
   /// pour le restant. La somme doit égaler exactement l'acompte —
   /// vérifié côté backend. Confirme la réservation et génère le QR.
-  /// Retourne l'URL de paiement passerelle (Wave) à ouvrir si le
-  /// backend fonctionne en mode passerelle réelle, null si le
-  /// paiement a été confirmé immédiatement (simulation / promo seul).
-  Future<String?> processDeposit({
+  /// Retourne le paiement passerelle PENDING (Wave ou Djamo manuel,
+  /// avec son paymentUrl) si le backend fonctionne en mode passerelle
+  /// réelle, null si le paiement a été confirmé immédiatement
+  /// (simulation / promo seul).
+  Future<Map<String, dynamic>?> processDeposit({
     required String reservationId,
     required double amount,
     String? provider,
@@ -105,11 +106,35 @@ class ReservationRemoteDatasource {
     if (payments is List) {
       for (final p in payments) {
         if (p is Map<String, dynamic> && p['paymentUrl'] != null) {
-          return p['paymentUrl'].toString();
+          return p;
         }
       }
     }
     return null;
+  }
+
+  /// Déclare un paiement effectué via le lien Djamo manuel : numéro
+  /// utilisé + référence de transaction Djamo, pour vérification
+  /// admin. Rejouable tant que le paiement n'a pas été vérifié.
+  Future<void> declareDjamoPayment({
+    required String paymentId,
+    required String payerPhoneNumber,
+    required String djamoTransactionReference,
+  }) async {
+    final response = await _dio.post(
+      '/payments/$paymentId/djamo/declare',
+      data: {
+        'payerPhoneNumber': payerPhoneNumber,
+        'djamoTransactionReference': djamoTransactionReference,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(
+        data['message']?.toString() ?? 'Déclaration impossible',
+      );
+    }
   }
 
   /// Annule une réservation CONFIRMED avec choix du mode de

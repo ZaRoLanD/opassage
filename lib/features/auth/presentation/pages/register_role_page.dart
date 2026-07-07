@@ -58,7 +58,7 @@ class RegisterRolePage extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               _RoleChoiceCard(
-                icon: Icons.person_outline_rounded,
+                icon: Icons.person_outline,
                 roleLabel: "O’Passeur",
                 title: 'Je recherche un hébergement / espace',
                 subtitle:
@@ -143,7 +143,7 @@ class _RoleChoiceCard extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: AppColors.accent, size: 58),
+                    Icon(icon, color: AppColors.accent, size: 42),
                     const SizedBox(height: 8),
                     Text(
                       roleLabel,

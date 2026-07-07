@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,13 +32,15 @@ import 'package:opassage/features/room/presentation/pages/room_detail_page.dart'
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
+import 'package:opassage/features/establishments/presentation/pages/location_picker_page.dart';
+import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
-/// normal quand la page a été ouverte via push), sinon retombe sur
-/// une route de secours (cas où la page a été ouverte via go(), ex.
-/// bottom nav ou lien direct — sans quoi le bouton retour matériel
-/// quitterait l'application faute de pile à dépiler).
+/// normal quand la page a été ouverte via push), sinon
+/// retombe sur une route de secours (cas où la page a été ouverte
+/// via go(), ex. bottom nav ou lien direct, sans quoi le bouton retour
+/// matériel quitterait l'application faute de pile à dépiler).
 extension AppNavigation on BuildContext {
   void goBack(String fallbackRoute) {
     if (canPop()) {
@@ -54,6 +56,8 @@ abstract class AppRoutes {
   static const biometricUnlock = '/biometric-unlock';
   static const search = '/search';
   static const establishmentRooms = '/search/establishment';
+  static const locationPicker = '/establishments/location-picker';
+  static const legal = '/legal';
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
   static const depositPayment = '/payment/deposit';
@@ -83,7 +87,7 @@ abstract class AppRoutes {
       '/history/$reservationId';
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Transitions Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Transitions
 
 /// Glissement depuis la droite
 CustomTransitionPage<T> slideTransition<T>({
@@ -132,7 +136,7 @@ CustomTransitionPage<T> fadeTransition<T>({
   );
 }
 
-/// Glissement vers le haut (pour Home aprÃƒÂ¨s login)
+/// Glissement vers le haut (pour Home après login)
 CustomTransitionPage<T> slideUpTransition<T>({
   required BuildContext context,
   required GoRouterState state,
@@ -162,7 +166,7 @@ CustomTransitionPage<T> slideUpTransition<T>({
   );
 }
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ Router Provider Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// Router Provider
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -203,6 +207,29 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: extra is MapEstablishment
                 ? EstablishmentRoomsPage(establishment: extra)
                 : const HomePage(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.locationPicker,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: const LocationPickerPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.legal,
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: LegalPage(
+              initialSection: extra is LegalSection
+                  ? extra
+                  : LegalSection.terms,
+            ),
           );
         },
       ),
@@ -393,7 +420,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-// Ã¢â€â‚¬Ã¢â€â‚¬ SplashPage Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// SplashPage
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
@@ -451,8 +478,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final sessionManager = ref.read(sessionManagerProvider);
     final repository = ref.read(authRepositoryProvider);
 
-    // DÃƒÂ©lai minimum pour voir l'animation
-    _setStatus('Verification de la session...');
+    // Délai minimum pour voir l'animation
+    _setStatus('Vérification de la session...');
     final hasSession = await sessionManager.hasSession();
     if (!hasSession) {
       if (!mounted) return;
@@ -463,13 +490,13 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
     // Tente de restaurer l'utilisateur via GET /auth/me
     try {
-      _setStatus('Connexion a votre espace...');
+      _setStatus('Connexion à votre espace...');
       final user = await repository.getCurrentUser();
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
 
-      // VÃƒÂ©rifier si biomÃƒÂ©trie activÃƒÂ©e
-      _setStatus('Preparation de l\'application...');
+      // Vérifier si biométrie activée
+      _setStatus('Préparation de l\'application...');
       final biometricService = ref.read(biometricServiceProvider);
       final biometricEnabled = await biometricService.isEnabled();
 

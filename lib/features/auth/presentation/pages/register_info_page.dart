@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
+import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class RegisterInfoPage extends ConsumerStatefulWidget {
@@ -26,6 +28,16 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _acceptedPolicy = false;
+  bool _policyError = false;
+
+  static const _policyLinkColor = Color(0xFFE90B2F);
+
+  late final _termsRecognizer = TapGestureRecognizer()
+    ..onTap = () => context.push(AppRoutes.legal, extra: LegalSection.terms);
+  late final _privacyRecognizer = TapGestureRecognizer()
+    ..onTap = () =>
+        context.push(AppRoutes.legal, extra: LegalSection.privacy);
 
   @override
   void dispose() {
@@ -35,14 +47,27 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
     super.dispose();
   }
 
   String get _roleValue => widget.role == UserRole.hote ? 'HOTE' : 'OPASSEUR';
   String get _roleLabel => widget.role == UserRole.hote ? 'Hôte' : "O’Passeur";
 
+  String get _tagline => widget.role == UserRole.hote
+      ? "Rejoins l'aventure O’Passage et fais découvrir ton "
+          "hébergement à de nouveaux voyageurs."
+      : "Plonge dans l'univers des belles expériences dans ton "
+          "hébergement avec O’Passage, ton appli.";
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_acceptedPolicy) {
+      setState(() => _policyError = true);
+      return;
+    }
+    setState(() => _policyError = false);
     await ref.read(authNotifierProvider.notifier).register(
           firstName: _firstNameController.text.trim(),
           lastName: _lastNameController.text.trim(),
@@ -66,24 +91,125 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
       );
     });
 
+    final size = MediaQuery.of(context).size;
+    const imageZoneHeight = 0.42;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF9F7FF),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _BackButton(onTap: () => context.pop()),
-                const SizedBox(height: 30),
-                Image.asset(
-                  'assets/images/logo_jaune.png',
-                  width: 220,
-                  fit: BoxFit.contain,
+      // Évite que le Scaffold ne redimensionne tout le Stack (donc les
+      // offsets calculés à partir de MediaQuery.size) à l'ouverture du
+      // clavier — sans ça, la zone image/logo/texte, qui n'a pourtant
+      // pas besoin de bouger, se relayoute inutilement sur chaque
+      // frame de l'animation clavier, d'où la lenteur ressentie au
+      // premier focus d'un champ. Le padding bas du formulaire gère
+      // déjà l'espace du clavier via viewInsets.bottom.
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          // ── Zone image ────────────────────────────
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: size.height * imageZoneHeight,
+            child: Image.asset(
+              'assets/images/register.jpg',
+              fit: BoxFit.cover,
+            ),
+          ),
+
+          // ── Dégradé (lisibilité logo/texte) ───────
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: size.height * imageZoneHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.5, 1.0],
+                  colors: [
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.05),
+                    Colors.black.withValues(alpha: 0.4),
+                  ],
                 ),
-                const SizedBox(height: 40),
+              ),
+            ),
+          ),
+
+          // ── Back ──────────────────────────────────
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            left: 24,
+            child: _BackButton(onTap: () => context.pop()),
+          ),
+
+          // ── Logo, juste sous la flèche de retour ──
+          // left compensé : logo_violet.png a une marge transparente
+          // intégrée à gauche du dessin, un left identique au texte
+          // ferait paraître le logo décalé à droite.
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12 + 56 + 56,
+            left: -8,
+            child: Image.asset(
+              'assets/images/logo_violet.png',
+              width: 270,
+              fit: BoxFit.contain,
+            ),
+          ),
+
+          // ── Texte d'accroche sur l'image ─────────
+          Positioned(
+            top: size.height * imageZoneHeight - 160,
+            left: 24,
+            right: 24,
+            child: Text(
+              _tagline,
+              style: const TextStyle(
+                color: AppColors.accent,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+                shadows: [
+                  Shadow(
+                    color: Colors.black38,
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── Panneau formulaire arrondi ────────────
+          Positioned(
+            top: size.height * imageZoneHeight - 32,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF9F7FF),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(36),
+                  topRight: Radius.circular(36),
+                ),
+              ),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  28,
+                  24,
+                  MediaQuery.of(context).viewInsets.bottom + 28,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 Text(
                   'Création de compte',
                   style: const TextStyle(
@@ -212,10 +338,96 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                           ),
                   ),
                 ),
-              ],
+                const SizedBox(height: 18),
+
+                // ── Politique de confidentialité ──
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Checkbox(
+                        value: _acceptedPolicy,
+                        activeColor: AppColors.primary,
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        onChanged: (value) => setState(() {
+                          _acceptedPolicy = value ?? false;
+                          if (_acceptedPolicy) _policyError = false;
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: RichText(
+                        text: TextSpan(
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                          children: [
+                            const TextSpan(text: "J'accepte les "),
+                            TextSpan(
+                              text: "Conditions générale d'utilisation",
+                              style: const TextStyle(
+                                color: _policyLinkColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              recognizer: _termsRecognizer,
+                            ),
+                            const TextSpan(text: ' et la '),
+                            TextSpan(
+                              text: 'Politique de Confidentialité',
+                              style: const TextStyle(
+                                color: _policyLinkColor,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              recognizer: _privacyRecognizer,
+                            ),
+                            const TextSpan(text: '.'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_policyError)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4, left: 34),
+                    child: Text(
+                      "Tu dois accepter les conditions pour continuer",
+                      style: TextStyle(
+                        color: _policyLinkColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                const Text(
+                  "NB : La création d'un compte suppose que tu as "
+                  "consulté et accepté les Conditions Générales "
+                  "d'Utilisation et la politique de confidentialité.",
+                  style: TextStyle(
+                    color: _policyLinkColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
