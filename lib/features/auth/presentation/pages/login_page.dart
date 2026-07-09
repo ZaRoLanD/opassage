@@ -81,6 +81,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final size = MediaQuery.of(context).size;
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
+      // LoginPage reste montée sous la pile d'inscription (poussée via
+      // context.push) : sans ce garde, son listener réagit aussi quand
+      // c'est register() — pas login() — qui vient d'authentifier
+      // l'utilisateur, affichant "Connexion réussie" avant toute
+      // vérification OTP.
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
       next.whenOrNull(
         authenticated: (user) {
           ToastService.success(context, 'Connexion réussie');
