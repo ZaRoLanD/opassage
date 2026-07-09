@@ -32,7 +32,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   late Future<List<Reservation>> _reservationsFuture;
   final Set<String> _hiddenReservationIds = {};
   String _query = '';
-  DateTime? _emissionDateFilter;
+  DateTimeRange? _dateRangeFilter;
   String? _selectedReservationId;
 
   @override
@@ -55,10 +55,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     await _reservationsFuture;
   }
 
-  Future<void> _pickEmissionDate() async {
-    final picked = await showDatePicker(
+  Future<void> _pickDateRange() async {
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: _emissionDateFilter ?? DateTime.now(),
+      initialDateRange: _dateRangeFilter,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (context, child) => Theme(
@@ -72,7 +72,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       ),
     );
     if (picked != null) {
-      setState(() => _emissionDateFilter = picked);
+      setState(() => _dateRangeFilter = picked);
     }
   }
 
@@ -122,12 +122,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     const SliverToBoxAdapter(child: SizedBox(height: 58)),
                     SliverToBoxAdapter(
                       child: _HistorySearchBar(
-                        selectedDate: _emissionDateFilter,
+                        selectedRange: _dateRangeFilter,
                         onChanged: (value) =>
                             setState(() => _query = value.trim().toLowerCase()),
-                        onFilterTap: _pickEmissionDate,
+                        onFilterTap: _pickDateRange,
                         onClearDate: () =>
-                            setState(() => _emissionDateFilter = null),
+                            setState(() => _dateRangeFilter = null),
                       ),
                     ),
                     const SliverToBoxAdapter(child: SizedBox(height: 28)),
@@ -245,8 +245,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       if (_hiddenReservationIds.contains(reservation.id)) return false;
       if (!_closedStatuses.contains(reservation.status)) return false;
 
-      if (_emissionDateFilter != null &&
-          !_sameDate(reservation.createdAt, _emissionDateFilter!)) {
+      if (_dateRangeFilter != null &&
+          !_withinRange(reservation.createdAt, _dateRangeFilter!)) {
         return false;
       }
 
@@ -264,8 +264,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     }).toList(growable: false);
   }
 
-  bool _sameDate(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  bool _withinRange(DateTime date, DateTimeRange range) {
+    final day = DateTime(date.year, date.month, date.day);
+    final start = DateTime(range.start.year, range.start.month, range.start.day);
+    final end = DateTime(range.end.year, range.end.month, range.end.day);
+    return !day.isBefore(start) && !day.isAfter(end);
+  }
 }
 
 class _HistoryHeader extends StatelessWidget {
@@ -318,13 +322,13 @@ class _HistoryHeader extends StatelessWidget {
 }
 
 class _HistorySearchBar extends StatelessWidget {
-  final DateTime? selectedDate;
+  final DateTimeRange? selectedRange;
   final ValueChanged<String> onChanged;
   final VoidCallback onFilterTap;
   final VoidCallback onClearDate;
 
   const _HistorySearchBar({
-    required this.selectedDate,
+    required this.selectedRange,
     required this.onChanged,
     required this.onFilterTap,
     required this.onClearDate,
@@ -378,7 +382,7 @@ class _HistorySearchBar extends StatelessWidget {
                     width: 74,
                     height: 74,
                     decoration: BoxDecoration(
-                      color: selectedDate == null
+                      color: selectedRange == null
                           ? const Color(0xFFF2F1F6)
                           : AppColors.primary,
                       borderRadius: BorderRadius.circular(10),
@@ -387,7 +391,7 @@ class _HistorySearchBar extends StatelessWidget {
                     child: Icon(
                       Icons.filter_alt_outlined,
                       size: 38,
-                      color: selectedDate == null
+                      color: selectedRange == null
                           ? const Color(0xFF8E8A92)
                           : AppColors.accent,
                     ),
@@ -396,11 +400,14 @@ class _HistorySearchBar extends StatelessWidget {
               ),
             ],
           ),
-          if (selectedDate != null) ...[
+          if (selectedRange != null) ...[
             const SizedBox(height: 12),
             InputChip(
               avatar: const Icon(Icons.event, size: 18),
-              label: Text('Émission : ${_shortDateLabel(selectedDate!)}'),
+              label: Text(
+                '${_shortDateLabel(selectedRange!.start)} → '
+                '${_shortDateLabel(selectedRange!.end)}',
+              ),
               onDeleted: onClearDate,
               backgroundColor: AppColors.primary.withValues(alpha: 0.1),
               labelStyle: const TextStyle(
