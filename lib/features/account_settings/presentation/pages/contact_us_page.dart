@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -147,6 +148,13 @@ class ContactUsPage extends ConsumerWidget {
                     context,
                     Uri.parse('https://wa.me/$whatsapp'),
                   ),
+                ),
+                const SizedBox(height: 14),
+                _ContactButton(
+                  icon: Icons.help_outline,
+                  label: 'FAQ & Poser une question',
+                  filled: false,
+                  onTap: () => context.push(AppRoutes.supportQuestions),
                 ),
                 const SizedBox(height: 14),
                 _ContactButton(

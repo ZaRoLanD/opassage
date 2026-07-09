@@ -34,6 +34,7 @@ import 'package:opassage/features/search/presentation/pages/search_map_page.dart
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
 import 'package:opassage/features/establishments/presentation/pages/location_picker_page.dart';
 import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
+import 'package:opassage/features/support/presentation/pages/support_questions_page.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
@@ -73,6 +74,7 @@ abstract class AppRoutes {
   static const changePassword = '/account-settings/password';
   static const rateApp = '/account-settings/rate';
   static const contactUs = '/account-settings/contact';
+  static const supportQuestions = '/account-settings/contact/questions';
   static const login = '/login';
   static const registerRole = '/register/role';
   static const register = '/register';
@@ -354,6 +356,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.supportQuestions,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const SupportQuestionsPage(),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.historyDetail,
         pageBuilder: (context, state) => slideTransition(
           context: context,
@@ -494,6 +504,15 @@ class _SplashPageState extends ConsumerState<SplashPage>
       final user = await repository.getCurrentUser();
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
+
+      // Un compte pas encore vérifié (OTP) ne doit jamais atterrir sur
+      // le Home au relancement de l'app — sans ce garde, tuer l'app
+      // pendant l'écran de vérification suffisait à la contourner.
+      if (!user.isVerified) {
+        // ignore: use_build_context_synchronously
+        context.go(AppRoutes.accountVerification);
+        return;
+      }
 
       // Vérifier si biométrie activée
       _setStatus('Préparation de l\'application...');
