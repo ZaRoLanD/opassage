@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 
-class HomeHeader extends StatelessWidget {
+class HomeHeader extends ConsumerWidget {
   final String firstName;
   final String? profilePhotoUrl;
   final VoidCallback? onUploadProfilePhoto;
@@ -17,7 +19,10 @@ class HomeHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadCount =
+        ref.watch(unreadNotificationCountProvider).value ?? 0;
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.primary,
@@ -97,7 +102,11 @@ class HomeHeader extends StatelessWidget {
                         onTap: () => context.push(AppRoutes.contactUs),
                       ),
                       const SizedBox(width: 8),
-                      const _HeaderIcon(icon: Icons.notifications_outlined),
+                      _HeaderIcon(
+                        icon: Icons.notifications_outlined,
+                        badgeCount: unreadCount,
+                        onTap: () => context.push(AppRoutes.notifications),
+                      ),
                       const SizedBox(width: 8),
                       _HeaderIcon(
                         icon: Icons.menu,
@@ -160,20 +169,48 @@ class _ProfileAvatar extends StatelessWidget {
 class _HeaderIcon extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
-  const _HeaderIcon({required this.icon, this.onTap});
+  final int badgeCount;
+  const _HeaderIcon({required this.icon, this.onTap, this.badgeCount = 0});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: AppColors.white, size: 20),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: AppColors.white, size: 20),
+          ),
+          if (badgeCount > 0)
+            Positioned(
+              right: -2,
+              top: -2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                constraints: const BoxConstraints(minWidth: 16),
+                decoration: const BoxDecoration(
+                  color: AppColors.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  badgeCount > 9 ? '9+' : '$badgeCount',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

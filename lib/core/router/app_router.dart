@@ -35,6 +35,7 @@ import 'package:opassage/features/search/presentation/pages/establishment_rooms_
 import 'package:opassage/features/establishments/presentation/pages/location_picker_page.dart';
 import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
 import 'package:opassage/features/support/presentation/pages/support_questions_page.dart';
+import 'package:opassage/features/notifications/presentation/pages/notifications_page.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
@@ -75,6 +76,7 @@ abstract class AppRoutes {
   static const rateApp = '/account-settings/rate';
   static const contactUs = '/account-settings/contact';
   static const supportQuestions = '/account-settings/contact/questions';
+  static const notifications = '/notifications';
   static const login = '/login';
   static const registerRole = '/register/role';
   static const register = '/register';
@@ -361,6 +363,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const SupportQuestionsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const NotificationsPage(),
         ),
       ),
       GoRoute(

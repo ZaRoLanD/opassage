@@ -1,0 +1,19 @@
+import 'package:opassage/features/notifications/data/datasource/notification_remote_datasource.dart';
+import 'package:opassage/features/notifications/domain/models/app_notification.dart';
+
+class NotificationRepository {
+  final NotificationRemoteDatasource _datasource;
+
+  NotificationRepository(this._datasource);
+
+  Future<List<AppNotification>> getMy() async {
+    final items = await _datasource.getMy();
+    return items.map(AppNotification.fromJson).toList(growable: false);
+  }
+
+  Future<int> getUnreadCount() => _datasource.getUnreadCount();
+
+  Future<void> markAsRead(String id) => _datasource.markAsRead(id);
+
+  Future<void> markAllAsRead() => _datasource.markAllAsRead();
+}
