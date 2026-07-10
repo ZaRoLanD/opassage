@@ -1,0 +1,92 @@
+import 'package:dio/dio.dart';
+import 'package:opassage/shared/models/api_response.dart';
+
+/// Accès aux endpoints hôte du backend. Toutes les réponses sont
+/// enveloppées dans ApiResponse ; les listes paginées Spring exposent
+/// leur contenu sous data.content.
+class HoteRemoteDatasource {
+  final Dio _dio;
+
+  HoteRemoteDatasource(this._dio);
+
+  Map<String, dynamic> _unwrap(Response<dynamic> response, String fallback) {
+    final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as Map<String, dynamic>,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? fallback);
+    }
+    return apiResponse.data!;
+  }
+
+  List<Map<String, dynamic>> _content(Map<String, dynamic> page) {
+    final content = page['content'];
+    if (content is! List) return const [];
+    return content.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> getWalletBalance() async {
+    final response = await _dio.get('/wallet/me/balance');
+    return _unwrap(response, 'Solde indisponible');
+  }
+
+  Future<Map<String, dynamic>> getStats() async {
+    final response = await _dio.get('/reservations/host/stats');
+    return _unwrap(response, 'Statistiques indisponibles');
+  }
+
+  Future<List<Map<String, dynamic>>> getMyEstablishments({
+    int size = 10,
+  }) async {
+    final response = await _dio.get(
+      '/establishments/my',
+      queryParameters: {'page': 0, 'size': size},
+    );
+    return _content(_unwrap(response, 'Établissements indisponibles'));
+  }
+
+  Future<List<Map<String, dynamic>>> getReservations({
+    int page = 0,
+    int size = 50,
+  }) async {
+    final response = await _dio.get(
+      '/reservations/host',
+      queryParameters: {
+        'page': page,
+        'size': size,
+        'sort': 'createdAt,desc',
+      },
+    );
+    return _content(_unwrap(response, 'Réservations indisponibles'));
+  }
+
+  Future<void> approve(String reservationId) async {
+    final response = await _dio.put('/reservations/$reservationId/approve');
+    _unwrap(response, "Échec de l'approbation");
+  }
+
+  Future<void> reject(String reservationId, {String? comment}) async {
+    final response = await _dio.put(
+      '/reservations/$reservationId/reject',
+      data: comment != null && comment.isNotEmpty
+          ? {'comment': comment}
+          : null,
+    );
+    _unwrap(response, 'Échec du rejet');
+  }
+
+  /// Scan du QR à l'arrivée du client — retourne le numéro de
+  /// réservation confirmée (check-in).
+  Future<String> scanQr(String token) async {
+    final response = await _dio.post('/qr/scan/$token');
+    final apiResponse = ApiResponse<String>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as String,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'QR code invalide');
+    }
+    return apiResponse.data!;
+  }
+}

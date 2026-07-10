@@ -1,0 +1,32 @@
+import 'package:opassage/features/hote/data/datasource/hote_remote_datasource.dart';
+import 'package:opassage/features/hote/domain/models/host_models.dart';
+
+class HoteRepository {
+  final HoteRemoteDatasource _datasource;
+
+  HoteRepository(this._datasource);
+
+  Future<WalletBalance> getWalletBalance() async =>
+      WalletBalance.fromJson(await _datasource.getWalletBalance());
+
+  Future<HostStats> getStats() async =>
+      HostStats.fromJson(await _datasource.getStats());
+
+  Future<List<HostEstablishment>> getMyEstablishments() async =>
+      (await _datasource.getMyEstablishments())
+          .map(HostEstablishment.fromJson)
+          .toList(growable: false);
+
+  Future<List<HostReservation>> getReservations() async =>
+      (await _datasource.getReservations())
+          .map(HostReservation.fromJson)
+          .toList(growable: false);
+
+  Future<void> approve(String reservationId) =>
+      _datasource.approve(reservationId);
+
+  Future<void> reject(String reservationId, {String? comment}) =>
+      _datasource.reject(reservationId, comment: comment);
+
+  Future<String> scanQr(String token) => _datasource.scanQr(token);
+}

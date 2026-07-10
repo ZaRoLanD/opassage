@@ -91,7 +91,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         authenticated: (user) {
           ToastService.success(context, 'Connexion réussie');
           context.go(
-              user.isVerified ? AppRoutes.home : AppRoutes.accountVerification);
+              user.isVerified ? homeRouteFor(user) : AppRoutes.accountVerification);
         },
       );
     });

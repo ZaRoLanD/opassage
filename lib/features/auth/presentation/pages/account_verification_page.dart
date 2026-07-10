@@ -44,7 +44,7 @@ class _AccountVerificationPageState
       next.whenOrNull(
         authenticated: (user) {
           if (user.isVerified) {
-            context.go(AppRoutes.home);
+            context.go(homeRouteFor(user));
           }
         },
       );
@@ -177,7 +177,7 @@ class _AccountVerificationPageState
                 height: 56,
                 child: ElevatedButton(
                   onPressed: user?.isVerified == true
-                      ? () => context.go(AppRoutes.home)
+                      ? () => context.go(homeRouteFor(user))
                       : null,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,

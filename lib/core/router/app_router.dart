@@ -37,7 +37,10 @@ import 'package:opassage/features/establishments/presentation/pages/location_pic
 import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
 import 'package:opassage/features/support/presentation/pages/support_questions_page.dart';
 import 'package:opassage/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/models/user_role.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_shell_page.dart';
+import 'package:opassage/features/hote/presentation/pages/qr_scanner_page.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
 /// normal quand la page a été ouverte via push), sinon
@@ -53,6 +56,15 @@ extension AppNavigation on BuildContext {
     }
   }
 }
+
+/// Route d'accueil selon le rôle : un hôte arrive sur son espace
+/// dédié, tout le monde ailleurs (opasseur, admin) garde la home
+/// classique. Utilisé par le login, le splash, la vérification de
+/// compte et le déverrouillage biométrique.
+String homeRouteFor(User? user) =>
+    (user?.roles.contains(UserRole.hote) ?? false)
+        ? AppRoutes.hoteHome
+        : AppRoutes.home;
 
 abstract class AppRoutes {
   static const splash = '/splash';
@@ -84,6 +96,10 @@ abstract class AppRoutes {
   static const register = '/register';
   static const accountVerification = '/account-verification';
   static const home = '/';
+  static const hoteHome = '/hote';
+  static const hoteScanner = '/hote/scanner';
+  static const hoteReservationsTab = '/hote?tab=1';
+  static const hoteWalletTab = '/hote?tab=3';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
   static String ordersFilteredPath(String status) => '/orders?status=$status';
@@ -446,6 +462,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: const HomePage(),
         ),
       ),
+      GoRoute(
+        path: AppRoutes.hoteHome,
+        pageBuilder: (context, state) {
+          final tab =
+              int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+          return slideUpTransition(
+            context: context,
+            state: state,
+            child: HoteShellPage(initialIndex: tab),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.hoteScanner,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const QrScannerPage(),
+        ),
+      ),
     ],
   );
 });
@@ -546,7 +582,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
         context.go(AppRoutes.biometricUnlock);
       } else {
         // ignore: use_build_context_synchronously
-        context.go(AppRoutes.home);
+        context.go(homeRouteFor(user));
       }
     } catch (e) {
       if (!mounted) return;

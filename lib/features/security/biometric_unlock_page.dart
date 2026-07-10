@@ -5,6 +5,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/api/dio_provider.dart';
 
 /// Page affichée au lancement quand :
 /// - Session JWT valide
@@ -46,7 +47,8 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     if (success) {
       setState(() => _isAuthenticating = false);
       if (!mounted) return;
-      context.go(AppRoutes.home);
+      final user = ref.read(sessionManagerProvider).currentUser;
+      context.go(homeRouteFor(user));
     } else {
       setState(() {
         _isAuthenticating = false;
