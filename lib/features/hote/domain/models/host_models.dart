@@ -60,6 +60,8 @@ class HostReservation {
   final String id;
   final String reservationNumber;
   final String roomName;
+  final String? roomCoverPhotoUrl;
+  final String? pricingType;
   final String establishmentName;
   final String opasseurName;
   final String? opasseurPhone;
@@ -75,6 +77,8 @@ class HostReservation {
     required this.id,
     required this.reservationNumber,
     required this.roomName,
+    this.roomCoverPhotoUrl,
+    this.pricingType,
     required this.establishmentName,
     required this.opasseurName,
     this.opasseurPhone,
@@ -92,6 +96,8 @@ class HostReservation {
         id: json['id'] as String,
         reservationNumber: json['reservationNumber'] as String? ?? '—',
         roomName: json['roomName'] as String? ?? '—',
+        roomCoverPhotoUrl: json['roomCoverPhotoUrl'] as String?,
+        pricingType: json['pricingType'] as String?,
         establishmentName: json['establishmentName'] as String? ?? '—',
         opasseurName: json['opasseurName'] as String? ?? 'Client',
         opasseurPhone: json['opasseurPhone'] as String?,
