@@ -72,9 +72,10 @@ class AuthInterceptor extends Interceptor {
       data: {'refreshToken': refreshToken},
     );
 
-    final data = refreshResponse.data as Map<String, dynamic>;
-    final newAccessToken = data['accessToken'] as String?;
-    final newRefreshToken = data['refreshToken'] as String?;
+    final body = refreshResponse.data as Map<String, dynamic>;
+    final data = body['data'] as Map<String, dynamic>?;
+    final newAccessToken = data?['accessToken'] as String?;
+    final newRefreshToken = data?['refreshToken'] as String?;
 
     if (newAccessToken == null) return null;
 

@@ -143,7 +143,11 @@ class _RoleChoiceCard extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: AppColors.accent, size: 42),
+                    Icon(
+                      icon,
+                      color: AppColors.accent.withValues(alpha: 0.76),
+                      size: 36,
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       roleLabel,

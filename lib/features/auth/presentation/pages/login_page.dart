@@ -97,30 +97,38 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF9F7FF),
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           // ── Image plein écran ─────────────────────
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: size.height * 0.42,
             child: Image.asset(
-              'assets/images/login_image_fond.png',
+              'assets/images/register.jpg',
               fit: BoxFit.cover,
             ),
           ),
 
           // ── Overlay dégradé ───────────────────────
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: size.height * 0.42,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.35, 0.55, 1.0],
+                  stops: const [0.0, 0.5, 1.0],
                   colors: [
-                    Colors.black.withValues(alpha: 0.15),
-                    Colors.transparent,
                     Colors.black.withValues(alpha: 0.05),
-                    Colors.black.withValues(alpha: 0.1),
+                    Colors.black.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.42),
                   ],
                 ),
               ),
@@ -129,30 +137,30 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
           // ── Logo ──────────────────────────────────
           Positioned(
-            top: MediaQuery.of(context).padding.top + 12,
-            left: 0,
+            top: MediaQuery.of(context).padding.top + 64,
+            left: -8,
             child: Image.asset(
               'assets/images/logo_violet.png',
-              height: 80,
+              width: 270,
               fit: BoxFit.contain,
             ),
           ),
 
           // ── Texte accroche ────────────────────────
           Positioned(
-            top: size.height * 0.28,
+            top: size.height * 0.42 - 132,
             left: 24,
             right: 24,
             child: const Text(
               "Profite d'offres et d'avantages\npour toi seul sur ton appli sans\njahin taper poto !",
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
                 color: AppColors.accent,
-                height: 1.4,
+                height: 1.18,
                 shadows: [
                   Shadow(
-                    color: Colors.black45,
+                    color: Colors.black38,
                     blurRadius: 8,
                     offset: Offset(0, 2),
                   ),
@@ -163,25 +171,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
           // ── Panel formulaire ──────────────────────
           Positioned(
-            top: size.height * 0.40,
+            top: size.height * 0.42 - 32,
             left: 0,
             right: 0,
             bottom: 0,
             child: Container(
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: const BorderRadius.only(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF9F7FF),
+                borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(36),
                   topRight: Radius.circular(36),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 24,
-                    spreadRadius: 2,
-                    offset: const Offset(0, -6),
-                  ),
-                ],
               ),
               child: SingleChildScrollView(
                 padding: EdgeInsets.only(
@@ -250,7 +250,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () {},
+                        onPressed: () =>
+                            context.push(AppRoutes.forgotPassword),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 0,

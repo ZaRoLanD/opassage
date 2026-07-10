@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
-import 'package:opassage/core/api/dio_provider.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 
@@ -135,8 +135,12 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
                 // Lien connexion mot de passe
                 TextButton(
                   onPressed: () async {
-                    final sessionManager = ref.read(sessionManagerProvider);
-                    await sessionManager.closeSession();
+                    // Vrai logout (via le repository) et non un simple
+                    // closeSession() : le refresh token est révoqué côté
+                    // serveur, sinon il resterait valide 7 jours.
+                    await ref
+                        .read(authNotifierProvider.notifier)
+                        .logout();
                     if (context.mounted) context.go(AppRoutes.login);
                   },
                   child: const Text(

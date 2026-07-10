@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/pages/account_verification_page.dart';
+import 'package:opassage/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:opassage/features/auth/presentation/pages/login_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_info_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_role_page.dart';
@@ -78,6 +79,7 @@ abstract class AppRoutes {
   static const supportQuestions = '/account-settings/contact/questions';
   static const notifications = '/notifications';
   static const login = '/login';
+  static const forgotPassword = '/forgot-password';
   static const registerRole = '/register/role';
   static const register = '/register';
   static const accountVerification = '/account-verification';
@@ -397,6 +399,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const LoginPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const ForgotPasswordPage(),
         ),
       ),
       GoRoute(

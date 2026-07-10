@@ -1,0 +1,3 @@
+# Normalisation : texte stocke en LF dans Git (checkout selon la
+# plateforme). Evite le bruit CRLF/LF dans les diffs.
+* text=auto

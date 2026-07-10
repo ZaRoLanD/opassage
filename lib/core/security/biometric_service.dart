@@ -35,18 +35,18 @@ class BiometricService {
 
   Future<bool> authenticate() async {
     try {
-      debugPrint('=== BIOMETRIC START ===');
+      if (kDebugMode) debugPrint('=== BIOMETRIC START ===');
 
       final canCheck = await _auth.canCheckBiometrics;
-      debugPrint('canCheckBiometrics = $canCheck');
+      if (kDebugMode) debugPrint('canCheckBiometrics = $canCheck');
 
       final supported = await _auth.isDeviceSupported();
-      debugPrint('isDeviceSupported = $supported');
+      if (kDebugMode) debugPrint('isDeviceSupported = $supported');
 
       final biometrics = await _auth.getAvailableBiometrics();
-      debugPrint('availableBiometrics = $biometrics');
+      if (kDebugMode) debugPrint('availableBiometrics = $biometrics');
 
-      debugPrint('Calling authenticate()...');
+      if (kDebugMode) debugPrint('Calling authenticate()...');
 
       final result = await _auth.authenticate(
         localizedReason: "Déverrouiller O'Passage",
@@ -57,15 +57,17 @@ class BiometricService {
         ),
       );
 
-      debugPrint('authenticate() returned: $result');
+      if (kDebugMode) debugPrint('authenticate() returned: $result');
       return result;
     } on PlatformException catch (e) {
-      debugPrint('========================');
-      debugPrint('PlatformException');
-      debugPrint('code    : ${e.code}');
-      debugPrint('message : ${e.message}');
-      debugPrint('details : ${e.details}');
-      debugPrint('========================');
+      if (kDebugMode) {
+        debugPrint('========================');
+        debugPrint('PlatformException');
+        debugPrint('code    : ${e.code}');
+        debugPrint('message : ${e.message}');
+        debugPrint('details : ${e.details}');
+        debugPrint('========================');
+      }
       return false;
     }
   }

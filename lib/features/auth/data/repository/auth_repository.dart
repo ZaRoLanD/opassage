@@ -239,6 +239,32 @@ class AuthRepository {
     );
   }
 
+  Future<void> requestPasswordReset({
+    required String identifier,
+    required String channel,
+  }) {
+    return _datasource.requestPasswordReset(
+      identifier: identifier,
+      channel: channel,
+    );
+  }
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String channel,
+    required String code,
+    String? firebaseIdToken,
+    required String newPassword,
+  }) {
+    return _datasource.resetPassword(
+      identifier: identifier,
+      channel: channel,
+      code: code,
+      firebaseIdToken: firebaseIdToken,
+      newPassword: newPassword,
+    );
+  }
+
   Future<void> logout() async {
     try {
       final refreshToken = await _sessionManager.getRefreshToken();

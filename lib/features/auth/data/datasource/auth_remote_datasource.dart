@@ -222,4 +222,47 @@ class AuthRemoteDatasource {
       throw Exception(data['message']?.toString() ?? 'Changement impossible');
     }
   }
+
+  Future<void> requestPasswordReset({
+    required String identifier,
+    required String channel,
+  }) async {
+    final response = await _dio.post(
+      '/auth/forgot-password',
+      data: {
+        'identifier': identifier,
+        'channel': channel,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Demande impossible');
+    }
+  }
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String channel,
+    required String code,
+    String? firebaseIdToken,
+    required String newPassword,
+  }) async {
+    final response = await _dio.post(
+      '/auth/reset-password',
+      data: {
+        'identifier': identifier,
+        'channel': channel,
+        'code': code,
+        if (firebaseIdToken != null && firebaseIdToken.isNotEmpty)
+          'firebaseIdToken': firebaseIdToken,
+        'newPassword': newPassword,
+      },
+    );
+
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Réinitialisation impossible');
+    }
+  }
 }
