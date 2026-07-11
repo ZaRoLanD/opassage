@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,12 +11,17 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/security/biometric_dialog.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
 
-/// Home Hôte — fidèle à la maquette : header violet (salutation +
-/// badge Hôte), carte wallet masquable, statistiques avec taux
-/// d'acceptation, actions rapides, carrousel d'établissements.
+const _green = Color(0xFF7BD8B0); // vert clair (commandes reçues)
+const _grey = Color(0xFFB5B5B5); // gris (commandes acceptées)
+
+/// Home Hôte — maquette : header violet (salutation, badge Hôte,
+/// support, cloche, menu), carte wallet avec tendance mensuelle,
+/// statistiques en camembert, actions rapides, carrousel
+/// d'établissements, grille Outils.
 class HoteHomePage extends ConsumerStatefulWidget {
   const HoteHomePage({super.key});
 
@@ -25,11 +32,24 @@ class HoteHomePage extends ConsumerStatefulWidget {
 class _HoteHomePageState extends ConsumerState<HoteHomePage> {
   bool _balanceVisible = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // Même protection que la home opasseur : proposer l'activation
+    // du déverrouillage biométrique à la première visite.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) BiometricSetupDialog.showIfNeeded(context, ref);
+    });
+  }
+
   Future<void> _refresh() async {
     ref.invalidate(hoteWalletBalanceProvider);
     ref.invalidate(hoteStatsProvider);
     ref.invalidate(hoteEstablishmentsProvider);
   }
+
+  void _soon(String feature) =>
+      ToastService.info(context, '$feature — bientôt disponible');
 
   @override
   Widget build(BuildContext context) {
@@ -51,31 +71,39 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                Transform.translate(
-                  offset: const Offset(0, -36),
-                  child: _WalletCard(
-                    balance: balance.valueOrNull,
-                    visible: _balanceVisible,
-                    onToggle: () =>
-                        setState(() => _balanceVisible = !_balanceVisible),
-                  ),
+                _WalletCard(
+                  balance: balance.valueOrNull,
+                  visible: _balanceVisible,
+                  onToggle: () =>
+                      setState(() => _balanceVisible = !_balanceVisible),
                 ),
+                const SizedBox(height: 20),
                 const _SectionTitle('Mes réalisations'),
                 const SizedBox(height: 8),
-                _StatsCard(stats: stats.valueOrNull),
+                _StatsCard(
+                  stats: stats.valueOrNull,
+                  hostName: user?.firstName ?? '',
+                  establishment: establishments.valueOrNull?.isNotEmpty ==
+                          true
+                      ? establishments.valueOrNull!.first
+                      : null,
+                ),
                 const SizedBox(height: 20),
                 const _SectionTitle('Actions rapides'),
                 const SizedBox(height: 8),
-                const _QuickActions(),
+                _QuickActions(onSoon: _soon),
                 const SizedBox(height: 20),
-                const _SectionTitle('Mes espaces'),
-                const SizedBox(height: 8),
                 _EstablishmentsCarousel(
                   establishments: establishments.valueOrNull,
+                  onManage: () => _soon('Gestion des espaces'),
                 ),
+                const SizedBox(height: 20),
+                const _SectionTitle('Outils'),
+                const SizedBox(height: 8),
+                _ToolsGrid(onSoon: _soon),
                 const SizedBox(height: 8),
               ]),
             ),
@@ -86,6 +114,8 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
   }
 }
 
+// ── Header ────────────────────────────────────────
+
 class _Header extends StatelessWidget {
   final String firstName;
   final String? photoUrl;
@@ -95,7 +125,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 52),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 24),
       decoration: const BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.only(
@@ -159,12 +189,19 @@ class _Header extends StatelessWidget {
               icon: const Icon(Icons.notifications_none,
                   color: AppColors.accent, size: 26),
             ),
+            IconButton(
+              onPressed: () => context.push(AppRoutes.profile),
+              icon: const Icon(Icons.menu,
+                  color: AppColors.accent, size: 28),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+// ── Carte wallet ──────────────────────────────────
 
 class _WalletCard extends StatelessWidget {
   final WalletBalance? balance;
@@ -180,6 +217,7 @@ class _WalletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = balance?.availableBalance;
+    final trend = balance?.monthlyTrendPct;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -223,14 +261,27 @@ class _WalletCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Solde disponible',
-            style: TextStyle(
-              color: AppColors.white.withValues(alpha: 0.8),
-              fontSize: 13,
+          if (trend != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  trend >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
+                  color: AppColors.white,
+                  size: 15,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${trend >= 0 ? '+' : ''}$trend % vs le mois dernier',
+                  style: const TextStyle(
+                    color: AppColors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -247,15 +298,15 @@ class _WalletCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton.icon(
+                child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.white,
                     side: BorderSide(
                         color: AppColors.white.withValues(alpha: 0.6)),
                   ),
                   onPressed: () => context.go(AppRoutes.hoteWalletTab),
-                  icon: const Icon(Icons.receipt_long, size: 18),
-                  label: const Text('Transactions'),
+                  child: const Text('Voir mes transactions',
+                      style: TextStyle(fontSize: 13)),
                 ),
               ),
             ],
@@ -266,10 +317,18 @@ class _WalletCard extends StatelessWidget {
   }
 }
 
+// ── Statistiques (camembert) ──────────────────────
+
 class _StatsCard extends StatelessWidget {
   final HostStats? stats;
+  final String hostName;
+  final HostEstablishment? establishment;
 
-  const _StatsCard({required this.stats});
+  const _StatsCard({
+    required this.stats,
+    required this.hostName,
+    required this.establishment,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -290,33 +349,72 @@ class _StatsCard extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Text(
+                  'Statistiques $hostName',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16.5,
+                  ),
+                ),
+                if (establishment != null)
+                  Text(
+                    [establishment!.city, establishment!.neighborhood]
+                        .whereType<String>()
+                        .join(', '),
+                    style: const TextStyle(
+                        fontSize: 12.5, color: AppColors.textSecondary),
+                  ),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    _StatChip(
-                      label: 'Reçues',
-                      value: s.total,
-                      color: AppColors.primary,
+                    SizedBox(
+                      width: 110,
+                      height: 110,
+                      child: CustomPaint(
+                        painter: _DonutPainter(segments: [
+                          (s.confirmedPaid.toDouble(), AppColors.primary),
+                          (s.fulfilled.toDouble(), AppColors.accent),
+                          (s.pending.toDouble(), _green),
+                          (s.approved.toDouble(), _grey),
+                        ]),
+                      ),
                     ),
-                    _StatChip(
-                      label: 'En attente',
-                      value: s.pending,
-                      color: AppColors.accentDark,
-                    ),
-                    _StatChip(
-                      label: 'Confirmées',
-                      value: s.confirmed,
-                      color: const Color(0xFF1B9E77),
-                    ),
-                    _StatChip(
-                      label: 'Rejetées',
-                      value: s.rejected,
-                      color: AppColors.grey,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          _LegendItem(
+                            value: s.confirmedPaid,
+                            label: 'Réservations\nconfirmées',
+                            color: AppColors.primary,
+                          ),
+                          _LegendItem(
+                            value: s.fulfilled,
+                            label: 'Réservations\nfournies',
+                            color: AppColors.accent,
+                            darkText: true,
+                          ),
+                          _LegendItem(
+                            value: s.pending,
+                            label: 'Commandes\nreçues',
+                            color: _green,
+                            darkText: true,
+                          ),
+                          _LegendItem(
+                            value: s.approved,
+                            label: 'Commandes\nacceptées',
+                            color: _grey,
+                            darkText: true,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Text.rich(
                   TextSpan(
                     text: "Taux d'acceptation : ",
@@ -343,15 +441,56 @@ class _StatsCard extends StatelessWidget {
   }
 }
 
-class _StatChip extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
+/// Camembert (donut) sans dépendance : un arc par segment.
+class _DonutPainter extends CustomPainter {
+  final List<(double, Color)> segments;
 
-  const _StatChip({
-    required this.label,
+  _DonutPainter({required this.segments});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total =
+        segments.fold<double>(0, (acc, s) => acc + s.$1);
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height)
+        .deflate(size.width * 0.11);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.20
+      ..strokeCap = StrokeCap.butt;
+
+    if (total == 0) {
+      paint.color = AppColors.greyLight;
+      canvas.drawArc(rect, 0, math.pi * 2, false, paint);
+      return;
+    }
+
+    var start = -math.pi / 2;
+    for (final (value, color) in segments) {
+      if (value <= 0) continue;
+      final sweep = (value / total) * math.pi * 2;
+      paint.color = color;
+      // -0.03 rad d'espace entre les parts, comme la maquette
+      canvas.drawArc(rect, start, math.max(sweep - 0.06, 0.02), false, paint);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DonutPainter oldDelegate) =>
+      oldDelegate.segments != segments;
+}
+
+class _LegendItem extends StatelessWidget {
+  final int value;
+  final String label;
+  final Color color;
+  final bool darkText;
+
+  const _LegendItem({
     required this.value,
+    required this.label,
     required this.color,
+    this.darkText = false,
   });
 
   @override
@@ -360,33 +499,38 @@ class _StatChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(20),
+            color: color,
+            borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
             '$value',
             style: TextStyle(
-              color: color,
-              fontSize: 16,
+              color: darkText ? AppColors.textPrimary : AppColors.white,
               fontWeight: FontWeight.w800,
+              fontSize: 14,
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text(
           label,
-          style:
-              const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+              fontSize: 10.5, color: AppColors.textSecondary, height: 1.15),
         ),
       ],
     );
   }
 }
 
+// ── Actions rapides ───────────────────────────────
+
 class _QuickActions extends StatelessWidget {
-  const _QuickActions();
+  final void Function(String) onSoon;
+
+  const _QuickActions({required this.onSoon});
 
   @override
   Widget build(BuildContext context) {
@@ -394,7 +538,7 @@ class _QuickActions extends StatelessWidget {
       children: [
         Expanded(
           child: _ActionTile(
-            icon: Icons.event_note_outlined,
+            icon: Icons.calendar_month,
             label: 'Voir mes réservations',
             onTap: () => context.go(AppRoutes.hoteReservationsTab),
           ),
@@ -410,10 +554,9 @@ class _QuickActions extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: _ActionTile(
-            icon: Icons.add_home_outlined,
-            label: 'Ajouter un espace',
-            onTap: () => ToastService.info(
-                context, 'Gestion des espaces — bientôt disponible'),
+            icon: Icons.card_giftcard,
+            label: 'Incentives & gestion client',
+            onTap: () => onSoon('Incentives & gestion client'),
           ),
         ),
       ],
@@ -438,7 +581,7 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        height: 92,
+        height: 94,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: AppColors.white,
@@ -447,7 +590,10 @@ class _ActionTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: AppColors.primary, size: 26),
+            Icon(icon,
+                color: AppColors.accentDark,
+                size: 28,
+                weight: 700),
             const SizedBox(height: 8),
             Text(
               label,
@@ -456,8 +602,8 @@ class _ActionTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
               ),
             ),
           ],
@@ -467,17 +613,23 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
+// ── Carrousel d'établissements ────────────────────
+
 class _EstablishmentsCarousel extends StatelessWidget {
   final List<HostEstablishment>? establishments;
+  final VoidCallback onManage;
 
-  const _EstablishmentsCarousel({required this.establishments});
+  const _EstablishmentsCarousel({
+    required this.establishments,
+    required this.onManage,
+  });
 
   @override
   Widget build(BuildContext context) {
     final items = establishments;
     if (items == null) {
       return const SizedBox(
-        height: 120,
+        height: 130,
         child: Center(
             child: CircularProgressIndicator(color: AppColors.primary)),
       );
@@ -505,12 +657,13 @@ class _EstablishmentsCarousel extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 128,
+      height: 132,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => _EstablishmentCard(items[i]),
+        itemBuilder: (context, i) =>
+            _EstablishmentCard(items[i], onManage: onManage),
       ),
     );
   }
@@ -518,21 +671,15 @@ class _EstablishmentsCarousel extends StatelessWidget {
 
 class _EstablishmentCard extends StatelessWidget {
   final HostEstablishment establishment;
+  final VoidCallback onManage;
 
-  const _EstablishmentCard(this.establishment);
-
-  (String, Color) get _statusChip => switch (establishment.validationStatus) {
-        'APPROVED' => ('Validé', const Color(0xFF1B9E77)),
-        'REJECTED' => ('Rejeté', Colors.redAccent),
-        _ => ('En validation', AppColors.accentDark),
-      };
+  const _EstablishmentCard(this.establishment, {required this.onManage});
 
   @override
   Widget build(BuildContext context) {
     final photo = ImageUrl.resolve(establishment.coverPhotoUrl);
-    final (statusLabel, statusColor) = _statusChip;
     return Container(
-      width: 290,
+      width: 320,
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
@@ -541,7 +688,7 @@ class _EstablishmentCard extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 100,
+            width: 120,
             height: double.infinity,
             child: photo != null
                 ? Image.network(photo, fit: BoxFit.cover,
@@ -550,7 +697,7 @@ class _EstablishmentCard extends StatelessWidget {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -561,8 +708,8 @@ class _EstablishmentCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -573,23 +720,23 @@ class _EstablishmentCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary),
+                        fontSize: 12.5, color: AppColors.textSecondary),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.accent,
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 8),
                       ),
+                      onPressed: onManage,
+                      child: const Text('Gérer cette résidence',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -610,6 +757,115 @@ class _PhotoFallback extends StatelessWidget {
     return Container(
       color: AppColors.greyLight,
       child: const Icon(Icons.apartment, color: AppColors.grey, size: 32),
+    );
+  }
+}
+
+// ── Outils ────────────────────────────────────────
+
+class _ToolsGrid extends StatelessWidget {
+  final void Function(String) onSoon;
+
+  const _ToolsGrid({required this.onSoon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Colonne gauche
+        Expanded(
+          child: Column(
+            children: [
+              _ToolButton(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'Wallet & banque',
+                onTap: () => context.go(AppRoutes.hoteWalletTab),
+              ),
+              const SizedBox(height: 12),
+              _ToolButton(
+                icon: Icons.holiday_village_outlined,
+                label: 'Liste des espaces',
+                onTap: () => onSoon('Liste des espaces'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        // Aide au centre
+        Expanded(
+          child: _ToolButton(
+            icon: Icons.help_outline,
+            label: 'Aide',
+            onTap: () => context.push(AppRoutes.contactUs),
+          ),
+        ),
+        const SizedBox(width: 12),
+        // Colonne droite
+        Expanded(
+          child: Column(
+            children: [
+              _ToolButton(
+                icon: Icons.group_add_outlined,
+                label: 'Sous-comptes',
+                onTap: () => onSoon('Sous-comptes'),
+              ),
+              const SizedBox(height: 12),
+              _ToolButton(
+                icon: Icons.add_home_outlined,
+                label: 'Ajouter un espace',
+                onTap: () => onSoon('Ajout d\'espace'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ToolButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 74,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: AppColors.accentDark, size: 24),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

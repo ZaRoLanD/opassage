@@ -7,11 +7,16 @@ class WalletBalance {
   final double reservedBalance;
   final double lockedBalance;
 
+  /// Variation en % des revenus du mois vs le mois dernier
+  /// (null si rien à comparer).
+  final int? monthlyTrendPct;
+
   const WalletBalance({
     required this.totalBalance,
     required this.availableBalance,
     required this.reservedBalance,
     required this.lockedBalance,
+    this.monthlyTrendPct,
   });
 
   factory WalletBalance.fromJson(Map<String, dynamic> json) => WalletBalance(
@@ -19,6 +24,7 @@ class WalletBalance {
         availableBalance: (json['availableBalance'] as num?)?.toDouble() ?? 0,
         reservedBalance: (json['reservedBalance'] as num?)?.toDouble() ?? 0,
         lockedBalance: (json['lockedBalance'] as num?)?.toDouble() ?? 0,
+        monthlyTrendPct: (json['monthlyTrendPct'] as num?)?.toInt(),
       );
 }
 
@@ -125,15 +131,25 @@ class HostStats {
   int get total => byStatus['TOTAL'] ?? 0;
   int of(String status) => byStatus[status] ?? 0;
 
-  int get confirmed =>
-      of('CONFIRMED') + of('CHECKED_IN') + of('COMPLETED');
+  /// Réservations confirmées : le client a payé son acompte.
+  int get confirmedPaid => of('CONFIRMED');
+
+  /// Réservations fournies : le QR a été scanné (séjour en cours
+  /// ou terminé).
+  int get fulfilled => of('CHECKED_IN') + of('COMPLETED');
+
+  /// Commandes reçues : demandes en attente de réponse.
   int get pending => of('PENDING');
+
+  /// Commandes acceptées : approuvées, en attente du paiement client.
   int get approved => of('APPROVED');
+
   int get rejected => of('REJECTED');
 
-  /// Taux d'acceptation : approuvées+ / (reçues traitées).
+  /// Taux d'acceptation : (acceptées + payées + fournies) /
+  /// demandes traitées.
   int? get acceptanceRate {
-    final accepted = approved + confirmed;
+    final accepted = approved + confirmedPaid + fulfilled;
     final handled = accepted + rejected;
     if (handled == 0) return null;
     return ((accepted / handled) * 100).round();
