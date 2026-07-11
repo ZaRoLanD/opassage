@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/shared/models/user_role.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
@@ -73,6 +75,14 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
           onToggleFavorite: () => _toggleFavorite(isFavorite),
           onPhotoChanged: (i) => setState(() => _currentPhoto = i),
           onReserve: () => context.push(AppRoutes.booking, extra: room),
+          // Un hôte consulte ses propres chambres : le bouton
+          // Réserver (parcours opasseur) n'a pas de sens pour lui.
+          showReserve: !(ref
+                  .read(sessionManagerProvider)
+                  .currentUser
+                  ?.roles
+                  .contains(UserRole.hote) ??
+              false),
         ),
       ),
     );
@@ -87,6 +97,7 @@ class _RoomContent extends StatelessWidget {
   final VoidCallback onToggleFavorite;
   final ValueChanged<int> onPhotoChanged;
   final VoidCallback onReserve;
+  final bool showReserve;
 
   const _RoomContent({
     required this.room,
@@ -96,6 +107,7 @@ class _RoomContent extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onPhotoChanged,
     required this.onReserve,
+    this.showReserve = true,
   });
 
   @override
@@ -124,21 +136,23 @@ class _RoomContent extends StatelessWidget {
               SliverToBoxAdapter(
                 child: _PricingSection(pricings: room.sortedPricings),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 104)),
+            SliverToBoxAdapter(
+                child: SizedBox(height: showReserve ? 104 : 24)),
           ],
         ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: _ReserveButton(onTap: onReserve),
-        ),
+        if (showReserve)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _ReserveButton(onTap: onReserve),
+          ),
       ],
     );
   }
 }
 
-class _PhotoCarousel extends StatelessWidget {
+class _PhotoCarousel extends ConsumerWidget {
   final RoomDetail room;
   final int currentPhoto;
   final PageController pageController;
@@ -156,7 +170,7 @@ class _PhotoCarousel extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final photos = room.sortedPhotos;
     final topPadding = MediaQuery.of(context).padding.top;
 
@@ -182,7 +196,8 @@ class _PhotoCarousel extends StatelessWidget {
           left: 16,
           child: _CircleButton(
             icon: Icons.arrow_back,
-            onTap: () => context.goBack(AppRoutes.home),
+            onTap: () => context.goBack(homeRouteFor(
+              ref.read(sessionManagerProvider).currentUser)),
           ),
         ),
         Positioned(
@@ -1454,20 +1469,21 @@ class _LoadingView extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
+class _ErrorView extends ConsumerWidget {
   final VoidCallback onRetry;
 
   const _ErrorView({required this.onRetry});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         leading: BackButton(
           color: AppColors.white,
-          onPressed: () => context.goBack(AppRoutes.home),
+          onPressed: () => context.goBack(homeRouteFor(
+              ref.read(sessionManagerProvider).currentUser)),
         ),
       ),
       body: Center(
