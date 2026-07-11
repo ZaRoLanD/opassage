@@ -235,7 +235,7 @@ class _HoteAddEstablishmentPageState
                   Align(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      'Étape ${_step + 1}/4',
+                      'Étape ${_step + 1}/2',
                       style: const TextStyle(
                         color: AppColors.accent,
                         fontSize: 12.5,
