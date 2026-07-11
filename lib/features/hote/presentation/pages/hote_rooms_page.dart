@@ -232,72 +232,6 @@ class _RoomCard extends ConsumerWidget {
 
   const _RoomCard(this.room);
 
-  void _showDetails(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              room.name,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
-            ),
-            Text(
-              room.establishmentName,
-              style: const TextStyle(
-                  fontSize: 13, color: AppColors.textSecondary),
-            ),
-            if (room.description?.isNotEmpty == true) ...[
-              const SizedBox(height: 10),
-              Text(room.description!,
-                  style: const TextStyle(fontSize: 13.5)),
-            ],
-            const SizedBox(height: 12),
-            ...room.pricings.map(
-              (p) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        switch (p.pricingType) {
-                          'REPOS' => 'Repos / Dayuse',
-                          'HALF_DAY' => 'Demi-journée',
-                          'SHORT_STAY' => 'Court séjour',
-                          'LONG_STAY' => 'Long séjour',
-                          _ => p.pricingType,
-                        },
-                        style: const TextStyle(fontSize: 13.5),
-                      ),
-                    ),
-                    Text(
-                      '${_fcfa.format(p.weekdayPrice)} FCFA',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ImageUrl.resolve(room.coverPhotoUrl);
@@ -442,7 +376,8 @@ class _RoomCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton.icon(
-                      onPressed: () => _showDetails(context),
+                      onPressed: () => context
+                          .push(AppRoutes.roomDetailPath(room.id)),
                       icon: const Icon(Icons.help_outline, size: 16),
                       label: const Text('Détails'),
                       style: TextButton.styleFrom(
