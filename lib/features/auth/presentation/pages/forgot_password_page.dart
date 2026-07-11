@@ -404,11 +404,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                       Center(
                         child: TextButton(
                           onPressed: _loading ? null : _requestCode,
-                          child: const Text(
+                          child: Text(
                               _channel == _ResetChannel.phoneOtp
                                   ? 'Renvoyer le code'
                                   : 'Relancer la verification',
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppColors.primary,
                               fontSize: 15,
                               fontWeight: FontWeight.w700,

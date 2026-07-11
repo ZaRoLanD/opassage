@@ -11,7 +11,7 @@ import 'package:opassage/features/hote/presentation/providers/hote_providers.dar
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
 final _date = DateFormat('d MMM', 'fr_FR');
-final _time = DateFormat('HH\\'h\\'mm', 'fr_FR');
+final _time = DateFormat("HH'h'mm", 'fr_FR');
 
 const _statusLabels = <String, String>{
   'PENDING': 'En attente',
