@@ -44,6 +44,9 @@ class _HoteAddEstablishmentPageState
   // ── Étape 2 ──
   final List<XFile> _photos = [];
   bool _submitting = false;
+  // Conservé pour le futur flux d'ajout de chambres a cet etablissement.
+  // ignore: unused_field
+  String? _createdId;
 
   @override
   void dispose() {
@@ -143,30 +146,10 @@ class _HoteAddEstablishmentPageState
       ref.invalidate(hoteEstablishmentsProvider);
       ref.invalidate(hoteRoomsProvider);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.check_circle,
-              color: Color(0xFF1B9E77), size: 48),
-          title: const Text('Espace soumis !'),
-          content: const Text(
-            'Ton établissement a été envoyé à notre équipe pour '
-            'validation. Tu seras notifié dès qu\'il sera approuvé — '
-            'tu pourras alors ajouter ses chambres.',
-            textAlign: TextAlign.center,
-          ),
-          actions: [
-            FilledButton(
-              style:
-                  FilledButton.styleFrom(backgroundColor: AppColors.primary),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Compris'),
-            ),
-          ],
-        ),
-      );
-      if (mounted) context.go(AppRoutes.hoteHome);
+      setState(() {
+        _createdId = id;
+        _step = 2;
+      });
     } catch (e) {
       if (mounted) {
         ToastService.error(
@@ -177,8 +160,33 @@ class _HoteAddEstablishmentPageState
     }
   }
 
+  void _resetForNewEstablishment() {
+    setState(() {
+      _step = 0;
+      _type = 'HOTEL';
+      for (final c in [_name, _city, _neighborhood, _description, _address, _phone]) {
+        c.clear();
+      }
+      _totalRooms = 1;
+      _latitude = null;
+      _longitude = null;
+      _selectedFeatures.clear();
+      _photos.clear();
+      _createdId = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Écran de succès : plein écran, sans le header du wizard.
+    if (_step == 2) {
+      return _SuccessView(
+        onFinish: () => context.go(AppRoutes.hoteHome),
+        onAddRoom: () => ToastService.info(context,
+            'Ajout de chambres — bientôt disponible'),
+        onAddEstablishment: _resetForNewEstablishment,
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -762,6 +770,153 @@ class _FeaturesChecklist extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Écran de succès (maquette « Super ») : badge, message, et les
+/// trois actions — Terminer, ajouter un hébergement (chambre) à cet
+/// établissement, ou repartir sur un autre établissement.
+class _SuccessView extends StatelessWidget {
+  final VoidCallback onFinish;
+  final VoidCallback onAddRoom;
+  final VoidCallback onAddEstablishment;
+
+  const _SuccessView({
+    required this.onFinish,
+    required this.onAddRoom,
+    required this.onAddEstablishment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primary,
+      body: Column(
+        children: [
+          const SizedBox(height: 120),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(40),
+                  topRight: Radius.circular(40),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 70),
+                    Container(
+                      width: 110,
+                      height: 110,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.verified,
+                        color: AppColors.accent,
+                        size: 56,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    const Text(
+                      'Super',
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Ton hébergement est enregistré avec succès',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Il est en attente de validation par notre équipe — '
+                      'tu seras notifié dès qu\'il sera approuvé.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.accent,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: onFinish,
+                        child: const Text('Terminer',
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(
+                              color: AppColors.primary, width: 1.2),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: onAddRoom,
+                        icon: const Icon(Icons.add_circle, size: 22),
+                        label: const Text('Ajouter un autre hébergement',
+                            style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: onAddEstablishment,
+                        icon: const Icon(Icons.add_circle, size: 22),
+                        label: const Text('Ajouter un autre établissement',
+                            style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
