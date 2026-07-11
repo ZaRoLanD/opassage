@@ -163,6 +163,7 @@ class HostRoom {
   final String id;
   final String name;
   final String establishmentName;
+  final String? establishmentType;
   final String? city;
   final String? neighborhood;
   final int capacity;
@@ -176,6 +177,7 @@ class HostRoom {
     required this.id,
     required this.name,
     required this.establishmentName,
+    this.establishmentType,
     this.city,
     this.neighborhood,
     required this.capacity,
@@ -198,6 +200,7 @@ class HostRoom {
       id: json['id'] as String,
       name: json['name'] as String? ?? '—',
       establishmentName: json['establishmentName'] as String? ?? '—',
+      establishmentType: json['establishmentType'] as String?,
       city: json['city'] as String?,
       neighborhood: json['neighborhood'] as String?,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,

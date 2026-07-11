@@ -22,6 +22,7 @@ class HoteRoomsPage extends ConsumerStatefulWidget {
 
 class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
   String _search = '';
+  String? _typeFilter; // null = tous, HOTEL, RESIDENCE_MEUBLEE
 
   @override
   Widget build(BuildContext context) {
@@ -65,23 +66,57 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
               ),
             ),
           ),
-          // Recherche
+          // Filtre par type + recherche
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: TextField(
-              onChanged: (v) => setState(() => _search = v),
-              decoration: InputDecoration(
-                hintText: 'Recherche',
-                prefixIcon:
-                    const Icon(Icons.search, color: AppColors.grey),
-                filled: true,
-                fillColor: AppColors.white,
-                contentPadding: EdgeInsets.zero,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+            child: Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: _typeFilter == null
+                        ? AppColors.white
+                        : AppColors.primary,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: PopupMenuButton<String>(
+                    tooltip: 'Filtrer par type',
+                    icon: Icon(
+                      Icons.filter_alt_outlined,
+                      color: _typeFilter == null
+                          ? AppColors.grey
+                          : AppColors.accent,
+                    ),
+                    onSelected: (v) => setState(
+                        () => _typeFilter = v == 'ALL' ? null : v),
+                    itemBuilder: (ctx) => [
+                      _typeItem('ALL', 'Tous les types',
+                          selected: _typeFilter == null),
+                      _typeItem('HOTEL', 'Hôtel',
+                          selected: _typeFilter == 'HOTEL'),
+                      _typeItem('RESIDENCE_MEUBLEE', 'Résidence meublée',
+                          selected: _typeFilter == 'RESIDENCE_MEUBLEE'),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    onChanged: (v) => setState(() => _search = v),
+                    decoration: InputDecoration(
+                      hintText: 'Recherche',
+                      prefixIcon:
+                          const Icon(Icons.search, color: AppColors.grey),
+                      filled: true,
+                      fillColor: AppColors.white,
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -115,19 +150,24 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
               ),
               data: (all) {
                 final q = _search.trim().toLowerCase();
-                final items = q.isEmpty
+                var items = _typeFilter == null
                     ? all
                     : all
-                        .where((r) =>
-                            r.name.toLowerCase().contains(q) ||
-                            r.establishmentName
-                                .toLowerCase()
-                                .contains(q) ||
-                            (r.city ?? '').toLowerCase().contains(q) ||
-                            (r.neighborhood ?? '')
-                                .toLowerCase()
-                                .contains(q))
+                        .where((r) => r.establishmentType == _typeFilter)
                         .toList();
+                if (q.isNotEmpty) {
+                  items = items
+                      .where((r) =>
+                          r.name.toLowerCase().contains(q) ||
+                          r.establishmentName
+                              .toLowerCase()
+                              .contains(q) ||
+                          (r.city ?? '').toLowerCase().contains(q) ||
+                          (r.neighborhood ?? '')
+                              .toLowerCase()
+                              .contains(q))
+                      .toList();
+                }
                 if (items.isEmpty) {
                   return Center(
                     child: Column(
@@ -167,6 +207,24 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
       ),
     );
   }
+}
+
+PopupMenuItem<String> _typeItem(String value, String label,
+    {required bool selected}) {
+  return PopupMenuItem<String>(
+    value: value,
+    child: Row(
+      children: [
+        Icon(
+          selected ? Icons.check_circle : Icons.circle_outlined,
+          size: 18,
+          color: selected ? AppColors.primary : AppColors.grey,
+        ),
+        const SizedBox(width: 8),
+        Text(label),
+      ],
+    ),
+  );
 }
 
 class _RoomCard extends ConsumerWidget {
