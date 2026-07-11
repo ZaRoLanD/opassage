@@ -353,8 +353,12 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      splashColor: AppColors.primary.withValues(alpha: 0.1),
       child: Padding(
         padding: const EdgeInsets.only(right: 18),
         child: Column(
@@ -404,6 +408,7 @@ class _Tab extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

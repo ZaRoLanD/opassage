@@ -236,12 +236,20 @@ class _WalletCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: onToggle,
-                child: Icon(
-                  visible ? Icons.visibility : Icons.visibility_off,
-                  color: AppColors.accent,
-                  size: 20,
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onToggle,
+                  customBorder: const CircleBorder(),
+                  splashColor: AppColors.accent.withValues(alpha: 0.25),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      visible ? Icons.visibility : Icons.visibility_off,
+                      color: AppColors.accent,
+                      size: 20,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -577,16 +585,17 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: AppColors.white,
       borderRadius: BorderRadius.circular(14),
-      child: Container(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        splashColor: AppColors.primary.withValues(alpha: 0.12),
+        highlightColor: AppColors.primary.withValues(alpha: 0.06),
+        child: Container(
         height: 94,
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -607,6 +616,7 @@ class _ActionTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -837,16 +847,17 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: AppColors.white,
       borderRadius: BorderRadius.circular(14),
-      child: Container(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        splashColor: AppColors.primary.withValues(alpha: 0.12),
+        highlightColor: AppColors.primary.withValues(alpha: 0.06),
+        child: Container(
         height: 74,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -864,6 +875,7 @@ class _ToolButton extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
