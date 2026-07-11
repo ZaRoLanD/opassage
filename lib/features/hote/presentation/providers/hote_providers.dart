@@ -30,3 +30,8 @@ final hoteReservationsProvider =
     FutureProvider.autoDispose<List<HostReservation>>((ref) {
   return ref.watch(hoteRepositoryProvider).getReservations();
 });
+
+final hoteRoomsProvider =
+    FutureProvider.autoDispose<List<HostRoom>>((ref) {
+  return ref.watch(hoteRepositoryProvider).getMyRooms();
+});

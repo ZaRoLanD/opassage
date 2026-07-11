@@ -26,6 +26,21 @@ class HoteRemoteDatasource {
     return content.whereType<Map<String, dynamic>>().toList(growable: false);
   }
 
+  /// Chambres de l'hôte — liste simple (non paginée).
+  Future<List<Map<String, dynamic>>> getMyRooms() async {
+    final response = await _dio.get('/rooms/my');
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Espaces indisponibles');
+    }
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> getWalletBalance() async {
     final response = await _dio.get('/wallet/me/balance');
     return _unwrap(response, 'Solde indisponible');

@@ -786,7 +786,7 @@ class _ToolsGrid extends StatelessWidget {
               _ToolButton(
                 icon: Icons.holiday_village_outlined,
                 label: 'Liste des espaces',
-                onTap: () => onSoon('Liste des espaces'),
+                onTap: () => context.push(AppRoutes.hoteRooms),
               ),
             ],
           ),

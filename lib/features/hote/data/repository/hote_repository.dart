@@ -6,6 +6,11 @@ class HoteRepository {
 
   HoteRepository(this._datasource);
 
+  Future<List<HostRoom>> getMyRooms() async =>
+      (await _datasource.getMyRooms())
+          .map(HostRoom.fromJson)
+          .toList(growable: false);
+
   Future<WalletBalance> getWalletBalance() async =>
       WalletBalance.fromJson(await _datasource.getWalletBalance());
 

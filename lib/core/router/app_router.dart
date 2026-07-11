@@ -41,6 +41,7 @@ import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/models/user_role.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_shell_page.dart';
 import 'package:opassage/features/hote/presentation/pages/qr_scanner_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_rooms_page.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
 /// normal quand la page a été ouverte via push), sinon
@@ -98,6 +99,7 @@ abstract class AppRoutes {
   static const home = '/';
   static const hoteHome = '/hote';
   static const hoteScanner = '/hote/scanner';
+  static const hoteRooms = '/hote/espaces';
   static const hoteReservationsTab = '/hote?tab=1';
   static const hoteWalletTab = '/hote?tab=3';
 
@@ -473,6 +475,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: HoteShellPage(initialIndex: tab),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.hoteRooms,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteRoomsPage(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.hoteScanner,

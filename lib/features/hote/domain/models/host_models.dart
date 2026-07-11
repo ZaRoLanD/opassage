@@ -155,3 +155,102 @@ class HostStats {
     return ((accepted / handled) * 100).round();
   }
 }
+
+
+/// Chambre de l'hôte (page « Liste des espaces ») — projection du
+/// RoomResponse backend.
+class HostRoom {
+  final String id;
+  final String name;
+  final String establishmentName;
+  final String? city;
+  final String? neighborhood;
+  final int capacity;
+  final bool isAvailable;
+  final String? description;
+  final String? coverPhotoUrl;
+  final List<String> features;
+  final List<HostRoomPricing> pricings;
+
+  const HostRoom({
+    required this.id,
+    required this.name,
+    required this.establishmentName,
+    this.city,
+    this.neighborhood,
+    required this.capacity,
+    required this.isAvailable,
+    this.description,
+    this.coverPhotoUrl,
+    required this.features,
+    required this.pricings,
+  });
+
+  factory HostRoom.fromJson(Map<String, dynamic> json) {
+    final photos = (json['photos'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList() ??
+        const [];
+    photos.sort((a, b) => ((a['displayOrder'] as num?)?.toInt() ?? 0)
+        .compareTo((b['displayOrder'] as num?)?.toInt() ?? 0));
+
+    return HostRoom(
+      id: json['id'] as String,
+      name: json['name'] as String? ?? '—',
+      establishmentName: json['establishmentName'] as String? ?? '—',
+      city: json['city'] as String?,
+      neighborhood: json['neighborhood'] as String?,
+      capacity: (json['capacity'] as num?)?.toInt() ?? 1,
+      isAvailable: json['isAvailable'] as bool? ?? true,
+      description: json['description'] as String?,
+      coverPhotoUrl:
+          photos.isNotEmpty ? photos.first['photoUrl'] as String? : null,
+      features: (json['features'] as List?)
+              ?.whereType<Map<String, dynamic>>()
+              .map((f) => f['featureName'] as String? ?? '')
+              .where((name) => name.isNotEmpty)
+              .toList() ??
+          const [],
+      pricings: (json['pricings'] as List?)
+              ?.whereType<Map<String, dynamic>>()
+              .map(HostRoomPricing.fromJson)
+              .toList() ??
+          const [],
+    );
+  }
+
+  /// Tarif mis en avant : séjour nuit de préférence, sinon le premier.
+  HostRoomPricing? get mainPricing {
+    for (final type in ['SHORT_STAY', 'LONG_STAY', 'REPOS', 'HALF_DAY']) {
+      for (final p in pricings) {
+        if (p.pricingType == type) return p;
+      }
+    }
+    return pricings.isNotEmpty ? pricings.first : null;
+  }
+}
+
+class HostRoomPricing {
+  final String pricingType;
+  final double weekdayPrice;
+  final double weekendPrice;
+
+  const HostRoomPricing({
+    required this.pricingType,
+    required this.weekdayPrice,
+    required this.weekendPrice,
+  });
+
+  factory HostRoomPricing.fromJson(Map<String, dynamic> json) =>
+      HostRoomPricing(
+        pricingType: json['pricingType'] as String? ?? '',
+        weekdayPrice: (json['weekdayPrice'] as num?)?.toDouble() ?? 0,
+        weekendPrice: (json['weekendPrice'] as num?)?.toDouble() ?? 0,
+      );
+
+  String get unitLabel => switch (pricingType) {
+        'REPOS' => '/ repos',
+        'HALF_DAY' => '/ demi-journée',
+        _ => '/ nuit',
+      };
+}
