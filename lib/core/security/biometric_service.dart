@@ -2,13 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/core/security/biometric_keys.dart';
 
 class BiometricService {
   final LocalAuthentication _auth;
   final FlutterSecureStorage _storage;
+  final SessionManager _sessionManager;
 
-  BiometricService()
+  BiometricService(this._sessionManager)
       : _auth = LocalAuthentication(),
         _storage = const FlutterSecureStorage(
           aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -16,6 +18,16 @@ class BiometricService {
             accessibility: KeychainAccessibility.first_unlock,
           ),
         );
+
+  /// Les préférences biométriques sont propres à chaque compte :
+  /// l'empreinte activée pour un hôte ne doit ni déverrouiller ni
+  /// masquer la proposition pour un autre compte du même appareil.
+  /// Sans utilisateur courant (avant restauration de session), on
+  /// retombe sur des clés globales inertes.
+  String _key(String base) {
+    final id = _sessionManager.currentUser?.id;
+    return id == null ? base : '${base}_\$id';
+  }
 
   // ── Disponibilité ────────────────────────────────
 
@@ -75,13 +87,13 @@ class BiometricService {
   // ── État biométrie ───────────────────────────────
 
   Future<bool> isEnabled() async {
-    final value = await _storage.read(key: BiometricKeys.biometricEnabled);
+    final value = await _storage.read(key: _key(BiometricKeys.biometricEnabled));
     return value == 'true';
   }
 
   Future<bool> isSetupCompleted() async {
     final value =
-        await _storage.read(key: BiometricKeys.biometricSetupCompleted);
+        await _storage.read(key: _key(BiometricKeys.biometricSetupCompleted));
     return value == 'true';
   }
 
@@ -89,7 +101,7 @@ class BiometricService {
 
   Future<void> enable() async {
     await _storage.write(
-      key: BiometricKeys.biometricEnabled,
+      key: _key(BiometricKeys.biometricEnabled),
       value: 'true',
     );
     await _markSetupCompleted();
@@ -97,7 +109,7 @@ class BiometricService {
 
   Future<void> disable() async {
     await _storage.write(
-      key: BiometricKeys.biometricEnabled,
+      key: _key(BiometricKeys.biometricEnabled),
       value: 'false',
     );
     await _markSetupCompleted();
@@ -105,7 +117,7 @@ class BiometricService {
 
   Future<void> dismissSetup() async {
     await _storage.write(
-      key: BiometricKeys.biometricEnabled,
+      key: _key(BiometricKeys.biometricEnabled),
       value: 'false',
     );
     await _markSetupCompleted();
@@ -113,7 +125,7 @@ class BiometricService {
 
   Future<void> _markSetupCompleted() async {
     await _storage.write(
-      key: BiometricKeys.biometricSetupCompleted,
+      key: _key(BiometricKeys.biometricSetupCompleted),
       value: 'true',
     );
   }
