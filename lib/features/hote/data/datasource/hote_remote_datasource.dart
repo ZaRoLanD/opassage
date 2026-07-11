@@ -41,6 +41,56 @@ class HoteRemoteDatasource {
         .toList(growable: false);
   }
 
+  /// Équipements applicables aux établissements (ESTABLISHMENT + BOTH).
+  Future<List<Map<String, dynamic>>> getEstablishmentFeatures() async {
+    final response = await _dio.get('/features');
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Équipements indisponibles');
+    }
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .where((f) =>
+            f['applicableTo'] == 'ESTABLISHMENT' ||
+            f['applicableTo'] == 'BOTH')
+        .toList(growable: false);
+  }
+
+  /// Crée l'établissement — retourne son id.
+  Future<String> createEstablishment(Map<String, dynamic> payload) async {
+    final response = await _dio.post('/establishments', data: payload);
+    final body = _unwrap(response, "Échec de la création de l'espace");
+    return body['id'] as String;
+  }
+
+  Future<void> setEstablishmentFeatures(
+      String establishmentId, List<String> featureIds) async {
+    final response = await _dio.put(
+      '/establishments/$establishmentId/features',
+      data: featureIds.map((id) => {'featureId': id}).toList(),
+    );
+    _unwrap(response, 'Échec de l\'enregistrement des équipements');
+  }
+
+  Future<void> uploadEstablishmentPhotos(
+      String establishmentId, List<String> filePaths) async {
+    final form = FormData();
+    for (final path in filePaths) {
+      form.files.add(MapEntry(
+        'photos',
+        await MultipartFile.fromFile(path),
+      ));
+    }
+    final response = await _dio.post(
+      '/establishments/$establishmentId/photos',
+      data: form,
+    );
+    _unwrap(response, "Échec de l'envoi des photos");
+  }
+
   Future<Map<String, dynamic>> getWalletBalance() async {
     final response = await _dio.get('/wallet/me/balance');
     return _unwrap(response, 'Solde indisponible');

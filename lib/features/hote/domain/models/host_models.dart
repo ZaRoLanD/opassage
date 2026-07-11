@@ -257,3 +257,24 @@ class HostRoomPricing {
         _ => '/ nuit',
       };
 }
+
+
+/// Équipement sélectionnable pour un établissement (module features).
+class EstablishmentFeatureOption {
+  final String id;
+  final String name;
+  final String? categoryName;
+
+  const EstablishmentFeatureOption({
+    required this.id,
+    required this.name,
+    this.categoryName,
+  });
+
+  factory EstablishmentFeatureOption.fromJson(Map<String, dynamic> json) =>
+      EstablishmentFeatureOption(
+        id: json['id'] as String,
+        name: json['name'] as String? ?? '—',
+        categoryName: json['categoryName'] as String?,
+      );
+}

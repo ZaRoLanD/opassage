@@ -6,6 +6,22 @@ class HoteRepository {
 
   HoteRepository(this._datasource);
 
+  Future<List<EstablishmentFeatureOption>> getEstablishmentFeatures() async =>
+      (await _datasource.getEstablishmentFeatures())
+          .map(EstablishmentFeatureOption.fromJson)
+          .toList(growable: false);
+
+  Future<String> createEstablishment(Map<String, dynamic> payload) =>
+      _datasource.createEstablishment(payload);
+
+  Future<void> setEstablishmentFeatures(
+          String establishmentId, List<String> featureIds) =>
+      _datasource.setEstablishmentFeatures(establishmentId, featureIds);
+
+  Future<void> uploadEstablishmentPhotos(
+          String establishmentId, List<String> filePaths) =>
+      _datasource.uploadEstablishmentPhotos(establishmentId, filePaths);
+
   Future<List<HostRoom>> getMyRooms() async =>
       (await _datasource.getMyRooms())
           .map(HostRoom.fromJson)

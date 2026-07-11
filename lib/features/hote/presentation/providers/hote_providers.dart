@@ -35,3 +35,8 @@ final hoteRoomsProvider =
     FutureProvider.autoDispose<List<HostRoom>>((ref) {
   return ref.watch(hoteRepositoryProvider).getMyRooms();
 });
+
+final establishmentFeaturesProvider =
+    FutureProvider.autoDispose<List<EstablishmentFeatureOption>>((ref) {
+  return ref.watch(hoteRepositoryProvider).getEstablishmentFeatures();
+});

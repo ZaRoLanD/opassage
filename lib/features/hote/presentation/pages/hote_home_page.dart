@@ -824,7 +824,8 @@ class _ToolsGrid extends StatelessWidget {
               _ToolButton(
                 icon: Icons.add_home_outlined,
                 label: 'Ajouter un espace',
-                onTap: () => onSoon('Ajout d\'espace'),
+                onTap: () =>
+                    context.push(AppRoutes.hoteAddEstablishment),
               ),
             ],
           ),
