@@ -1,66 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
-
-final _fcfa = NumberFormat('#,##0', 'fr_FR');
-final _date = DateFormat('d MMM', 'fr_FR');
-final _time = DateFormat("HH'h'mm", 'fr_FR');
-
-const _statusLabels = <String, String>{
-  'PENDING': 'En attente',
-  'APPROVED': 'Approuvée',
-  'CONFIRMED': 'Confirmée',
-  'CHECKED_IN': 'En cours',
-  'COMPLETED': 'Terminée',
-  'CANCELLED': 'Annulée',
-  'REFUNDED': 'Remboursée',
-  'REJECTED': 'Rejetée',
-  'EXPIRED': 'Expirée',
-};
-
-const _pricingLabels = <String, String>{
-  'REPOS': 'Repos / Dayuse',
-  'HALF_DAY': 'Demi-journée',
-  'SHORT_STAY': 'Court séjour',
-  'LONG_STAY': 'Long séjour',
-};
-
-Color _statusColor(String status) => switch (status) {
-      'PENDING' => AppColors.accentDark,
-      'APPROVED' || 'CONFIRMED' => const Color(0xFF1B9E77),
-      'CHECKED_IN' => AppColors.primary,
-      'COMPLETED' => AppColors.grey,
-      _ => Colors.redAccent,
-    };
-
-/// « Émis il y a X » de la maquette.
-String _emittedAgo(DateTime? createdAt) {
-  if (createdAt == null) return '';
-  final diff = DateTime.now().difference(createdAt);
-  if (diff.inMinutes < 1) return "Émis à l'instant";
-  if (diff.inMinutes < 60) return 'Émis il y a ${diff.inMinutes} min';
-  if (diff.inHours < 24) return 'Émis il y a ${diff.inHours} h';
-  if (diff.inDays == 1) return 'Émis hier';
-  return 'Émis il y a ${diff.inDays} jours';
-}
-
-/// Durée lisible : nuits pour un séjour, heures pour un repos.
-String _duration(HostReservation r) {
-  final start = r.checkInAt;
-  final end = r.checkOutAt;
-  if (start == null || end == null) return '';
-  final diff = end.difference(start);
-  if (diff.inHours < 24) return '(${diff.inHours} h)';
-  final days = diff.inDays;
-  return '($days jour${days > 1 ? 's' : ''})';
-}
+import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
 
 class HoteReservationsPage extends ConsumerStatefulWidget {
   const HoteReservationsPage({super.key});
@@ -431,8 +378,8 @@ class _ReservationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = reservation;
     final photo = ImageUrl.resolve(r.roomCoverPhotoUrl);
-    final pricing = _pricingLabels[r.pricingType];
-    final color = _statusColor(r.status);
+    final pricing = pricingLabels[r.pricingType];
+    final color = statusColor(r.status);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -501,8 +448,8 @@ class _ReservationCard extends StatelessWidget {
                     _Bullet(r.roomName),
                     if (r.checkInAt != null && r.checkOutAt != null)
                       _Bullet(
-                        '${_date.format(r.checkInAt!)} ${_time.format(r.checkInAt!)}'
-                        ' → ${_date.format(r.checkOutAt!)} ${_time.format(r.checkOutAt!)} ${_duration(r)}',
+                        '${shortDateFormat.format(r.checkInAt!)} ${timeFormat.format(r.checkInAt!)}'
+                        ' → ${shortDateFormat.format(r.checkOutAt!)} ${timeFormat.format(r.checkOutAt!)} ${durationLabel(r)}',
                       ),
                     _Bullet(r.opasseurName +
                         (r.opasseurPhone != null
@@ -521,7 +468,7 @@ class _ReservationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${_fcfa.format(r.totalAmount)} FCFA',
+                      '${fcfaFormat.format(r.totalAmount)} FCFA',
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w900,
@@ -534,7 +481,7 @@ class _ReservationCard extends StatelessWidget {
                             size: 12, color: AppColors.textSecondary),
                         const SizedBox(width: 3),
                         Text(
-                          _emittedAgo(r.createdAt),
+                          emittedAgo(r.createdAt),
                           style: const TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textSecondary),
@@ -592,7 +539,7 @@ class _ReservationCard extends StatelessWidget {
                   child: Text(
                     r.status == 'APPROVED'
                         ? 'En attente de paiement / confirmation'
-                        : _statusLabels[r.status] ?? r.status,
+                        : statusLabels[r.status] ?? r.status,
                     style: TextStyle(
                       color: color,
                       fontSize: 12,
