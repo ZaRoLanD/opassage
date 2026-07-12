@@ -69,13 +69,18 @@ class HostReservation {
   final String? roomCoverPhotoUrl;
   final String? pricingType;
   final String establishmentName;
+  final String? establishmentType;
+  final String? city;
+  final String? neighborhood;
   final String opasseurName;
   final String? opasseurPhone;
   final String status;
   final DateTime? checkInAt;
   final DateTime? checkOutAt;
   final double totalAmount;
+  final double? unitPrice;
   final double paidAmount;
+  final double? depositAmount;
   final String? paymentStatus;
   final DateTime? createdAt;
 
@@ -86,13 +91,18 @@ class HostReservation {
     this.roomCoverPhotoUrl,
     this.pricingType,
     required this.establishmentName,
+    this.establishmentType,
+    this.city,
+    this.neighborhood,
     required this.opasseurName,
     this.opasseurPhone,
     required this.status,
     this.checkInAt,
     this.checkOutAt,
     required this.totalAmount,
+    this.unitPrice,
     required this.paidAmount,
+    this.depositAmount,
     this.paymentStatus,
     this.createdAt,
   });
@@ -105,13 +115,18 @@ class HostReservation {
         roomCoverPhotoUrl: json['roomCoverPhotoUrl'] as String?,
         pricingType: json['pricingType'] as String?,
         establishmentName: json['establishmentName'] as String? ?? '—',
+        establishmentType: json['establishmentType'] as String?,
+        city: json['city'] as String?,
+        neighborhood: json['neighborhood'] as String?,
         opasseurName: json['opasseurName'] as String? ?? 'Client',
         opasseurPhone: json['opasseurPhone'] as String?,
         status: json['status'] as String? ?? 'PENDING',
         checkInAt: DateTime.tryParse(json['checkInAt'] as String? ?? ''),
         checkOutAt: DateTime.tryParse(json['checkOutAt'] as String? ?? ''),
         totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0,
+        unitPrice: (json['unitPrice'] as num?)?.toDouble(),
         paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
+        depositAmount: (json['depositAmount'] as num?)?.toDouble(),
         paymentStatus: json['paymentStatus'] as String?,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       );
