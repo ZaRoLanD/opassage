@@ -12,9 +12,9 @@ import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 
 /// « Ajouter un espace » — assistant de création d'établissement.
-/// Étape 1 (maquette) : infos générales, localisation GPS,
-/// équipements. Étape 2 : photos + soumission. Les étapes suivantes
-/// (chambres, tarifs) arriveront avec leurs maquettes.
+/// Deux étapes : 1) infos générales, localisation GPS, équipements
+/// (maquette) ; 2) photos + soumission. L'ajout des chambres se fait
+/// ensuite, depuis l'écran de succès ou la gestion de l'espace.
 class HoteAddEstablishmentPage extends ConsumerStatefulWidget {
   const HoteAddEstablishmentPage({super.key});
 
