@@ -348,13 +348,18 @@ class _ReservationCard extends StatelessWidget {
     final pricing = pricingLabels[r.pricingType];
     final color = statusColor(r.status);
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
+    return GestureDetector(
+      onTap: () => context.push(
+        AppRoutes.hoteReservationDetail,
+        extra: r,
       ),
-      child: Column(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -517,6 +522,7 @@ class _ReservationCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

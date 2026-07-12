@@ -43,6 +43,8 @@ import 'package:opassage/features/hote/presentation/pages/hote_shell_page.dart';
 import 'package:opassage/features/hote/presentation/pages/qr_scanner_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_rooms_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_establishment_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_reservation_detail_page.dart';
+import 'package:opassage/features/hote/domain/models/host_models.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
 /// normal quand la page a été ouverte via push), sinon
@@ -103,6 +105,7 @@ abstract class AppRoutes {
   static const hoteRooms = '/hote/espaces';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
   static const hoteReservationsTab = '/hote?tab=1';
+  static const hoteReservationDetail = '/hote/reservations/detail';
   static const hoteWalletTab = '/hote?tab=3';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
@@ -492,6 +495,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const HoteRoomsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteReservationDetail,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: HoteReservationDetailPage(
+            reservation: state.extra as HostReservation?,
+          ),
         ),
       ),
       GoRoute(
