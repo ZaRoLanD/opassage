@@ -8,6 +8,7 @@ import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
+import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 
 class HoteReservationsPage extends ConsumerStatefulWidget {
   const HoteReservationsPage({super.key});
@@ -55,45 +56,11 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
   }
 
   Future<void> _reject(HostReservation r) async {
-    final controller = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Espace indisponible ?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('${r.roomName} — ${r.reservationNumber}'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Motif (visible par le client)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Indisponible'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final comment = await showRejectReasonSheet(context);
+    if (comment == null) return;
     await _run(
         r.id,
-        () => ref
-            .read(hoteRepositoryProvider)
-            .reject(r.id, comment: controller.text.trim()),
+        () => ref.read(hoteRepositoryProvider).reject(r.id, comment: comment),
         'Réservation rejetée.');
   }
 
