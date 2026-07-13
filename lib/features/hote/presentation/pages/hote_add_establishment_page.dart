@@ -10,6 +10,8 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 
 /// « Ajouter un espace » — assistant de création d'établissement.
 /// Deux étapes : 1) infos générales, localisation GPS, équipements
@@ -78,7 +80,7 @@ class _HoteAddEstablishmentPageState
     } catch (e) {
       if (mounted) {
         ToastService.error(
-            context, e.toString().replaceFirst('Exception: ', ''));
+            context, hoteFriendlyError(e, fallback: 'Position GPS indisponible'));
       }
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -153,7 +155,7 @@ class _HoteAddEstablishmentPageState
     } catch (e) {
       if (mounted) {
         ToastService.error(
-            context, e.toString().replaceFirst('Exception: ', ''));
+            context, hoteFriendlyError(e, fallback: 'Creation impossible'));
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -191,8 +193,45 @@ class _HoteAddEstablishmentPageState
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          // Header violet
-          Container(
+          HotePageHeader(
+            title: 'Ajouter un espace',
+            onBack: () {
+              if (_step > 0) {
+                setState(() => _step -= 1);
+              } else {
+                context.goBack(AppRoutes.hoteHome);
+              }
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _step == 0
+                        ? "Informations générales sur l'établissement"
+                        : "Photos de l'établissement",
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Étape ${_step + 1}/2',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Offstage(
+            child: Container(
             padding: const EdgeInsets.fromLTRB(8, 8, 16, 18),
             decoration: const BoxDecoration(
               color: AppColors.primary,
@@ -246,7 +285,7 @@ class _HoteAddEstablishmentPageState
                 ],
               ),
             ),
-          ),
+          )),
           Expanded(
             child: _step == 0 ? _buildStep1() : _buildStep2(),
           ),

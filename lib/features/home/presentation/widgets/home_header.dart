@@ -105,7 +105,10 @@ class HomeHeader extends ConsumerWidget {
                       _HeaderIcon(
                         icon: Icons.notifications_outlined,
                         badgeCount: unreadCount,
-                        onTap: () => context.push(AppRoutes.notifications),
+                        onTap: () async {
+                          await context.push(AppRoutes.notifications);
+                          ref.invalidate(unreadNotificationCountProvider);
+                        },
                       ),
                       const SizedBox(width: 8),
                       _HeaderIcon(
@@ -193,18 +196,19 @@ class _HeaderIcon extends StatelessWidget {
               right: -2,
               top: -2,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                constraints: const BoxConstraints(minWidth: 16),
-                decoration: const BoxDecoration(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                decoration: BoxDecoration(
                   color: AppColors.accent,
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  badgeCount > 9 ? '9+' : '$badgeCount',
+                  badgeCount > 99 ? '99+' : '$badgeCount',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: AppColors.primary,
-                    fontSize: 10,
+                    fontSize: 9.5,
+                    height: 1,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

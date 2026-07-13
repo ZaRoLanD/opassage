@@ -26,6 +26,11 @@ final hoteEstablishmentsProvider =
   return ref.watch(hoteRepositoryProvider).getMyEstablishments();
 });
 
+final hoteEstablishmentDetailProvider =
+    FutureProvider.autoDispose.family<HostEstablishment, String>((ref, id) {
+  return ref.watch(hoteRepositoryProvider).getEstablishment(id);
+});
+
 final hoteReservationsProvider =
     FutureProvider.autoDispose<List<HostReservation>>((ref) {
   return ref.watch(hoteRepositoryProvider).getReservations();
@@ -39,4 +44,9 @@ final hoteRoomsProvider =
 final establishmentFeaturesProvider =
     FutureProvider.autoDispose<List<EstablishmentFeatureOption>>((ref) {
   return ref.watch(hoteRepositoryProvider).getEstablishmentFeatures();
+});
+
+final roomFeaturesProvider =
+    FutureProvider.autoDispose<List<RoomFeatureOption>>((ref) {
+  return ref.watch(hoteRepositoryProvider).getRoomFeatures();
 });

@@ -8,6 +8,8 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
 
@@ -33,38 +35,8 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header violet
-          Container(
-            padding: const EdgeInsets.fromLTRB(8, 8, 16, 22),
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(28),
-                bottomRight: Radius.circular(28),
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => context.goBack(AppRoutes.hoteHome),
-                    icon: const Icon(Icons.arrow_back_ios_new,
-                        color: AppColors.accent, size: 20),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Liste des espaces',
-                      style: TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          const HotePageHeader(
+            title: 'Liste des espaces',
           ),
           // Filtre par type + recherche
           Padding(
@@ -131,7 +103,7 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        e.toString().replaceFirst('Exception: ', ''),
+                        hoteFriendlyError(e, fallback: 'Espaces indisponibles'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                             color: AppColors.textSecondary),

@@ -11,6 +11,11 @@ class HoteRepository {
           .map(EstablishmentFeatureOption.fromJson)
           .toList(growable: false);
 
+  Future<List<RoomFeatureOption>> getRoomFeatures() async =>
+      (await _datasource.getRoomFeatures())
+          .map(RoomFeatureOption.fromJson)
+          .toList(growable: false);
+
   Future<String> createEstablishment(Map<String, dynamic> payload) =>
       _datasource.createEstablishment(payload);
 
@@ -37,6 +42,34 @@ class HoteRepository {
       (await _datasource.getMyEstablishments())
           .map(HostEstablishment.fromJson)
           .toList(growable: false);
+
+  Future<HostEstablishment> getEstablishment(String id) async =>
+      HostEstablishment.fromJson(await _datasource.getEstablishment(id));
+
+  Future<HostEstablishment> updateEstablishment(
+    String id,
+    Map<String, dynamic> payload,
+  ) async =>
+      HostEstablishment.fromJson(
+        await _datasource.updateEstablishment(id, payload),
+      );
+
+  Future<HostRoom> createRoom(
+    String establishmentId,
+    Map<String, dynamic> payload,
+  ) async =>
+      HostRoom.fromJson(
+        await _datasource.createRoom(establishmentId, payload),
+      );
+
+  Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) =>
+      _datasource.uploadRoomPhotos(roomId, filePaths);
+
+  Future<void> updateRoomFeatures(
+    String roomId,
+    List<Map<String, dynamic>> payload,
+  ) =>
+      _datasource.updateRoomFeatures(roomId, payload);
 
   Future<List<HostReservation>> getReservations() async =>
       (await _datasource.getReservations())

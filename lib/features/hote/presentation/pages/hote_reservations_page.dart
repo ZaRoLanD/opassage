@@ -7,11 +7,15 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 
 class HoteReservationsPage extends ConsumerStatefulWidget {
-  const HoteReservationsPage({super.key});
+  final VoidCallback? onBackToHome;
+
+  const HoteReservationsPage({super.key, this.onBackToHome});
 
   @override
   ConsumerState<HoteReservationsPage> createState() =>
@@ -101,7 +105,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
     } catch (e) {
       if (mounted) {
         ToastService.error(
-            context, e.toString().replaceFirst('Exception: ', ''));
+            context, hoteFriendlyError(e, fallback: 'Action impossible'));
       }
     } finally {
       if (mounted) setState(() => _busy.remove(id));
@@ -127,43 +131,9 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header violet (maquette)
-        Container(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
-          decoration: const BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(28),
-              bottomRight: Radius.circular(28),
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: () => context.go(AppRoutes.hoteHome),
-                  icon: const Icon(Icons.arrow_back_ios_new,
-                      color: AppColors.accent, size: 20),
-                ),
-                const Expanded(
-                  child: Text(
-                    'Mes réservations',
-                    style: TextStyle(
-                      color: AppColors.accent,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => context.push(AppRoutes.notifications),
-                  icon: const Icon(Icons.notifications_none,
-                      color: AppColors.accent, size: 26),
-                ),
-              ],
-            ),
-          ),
+        HotePageHeader(
+          title: 'Mes réservations',
+          onBack: widget.onBackToHome,
         ),
         // Recherche
         Padding(
@@ -222,7 +192,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
             loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.primary)),
             error: (e, _) => _ErrorRetry(
-              message: e.toString().replaceFirst('Exception: ', ''),
+              message: hoteFriendlyError(e),
               onRetry: () => ref.invalidate(hoteReservationsProvider),
             ),
             data: (data) {
@@ -231,7 +201,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
               return RefreshIndicator(
                 color: AppColors.primary,
                 onRefresh: () async =>
-                    ref.invalidate(hoteReservationsProvider),
+                    ref.refresh(hoteReservationsProvider.future),
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
                   itemCount: items.length,

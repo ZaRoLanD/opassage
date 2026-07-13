@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/notifications/domain/models/app_notification.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/shared/models/user_role.dart';
 
 class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
@@ -25,7 +27,13 @@ class NotificationsPage extends ConsumerWidget {
     if (notification.referenceType == 'RESERVATION' &&
         notification.referenceId != null &&
         context.mounted) {
-      context.push(AppRoutes.orderDetailPath(notification.referenceId!));
+      final user = ref.read(sessionManagerProvider).currentUser;
+      final isHost = user?.roles.contains(UserRole.hote) ?? false;
+      if (isHost) {
+        context.go(AppRoutes.hoteReservationsTab);
+      } else {
+        context.push(AppRoutes.orderDetailPath(notification.referenceId!));
+      }
     }
   }
 

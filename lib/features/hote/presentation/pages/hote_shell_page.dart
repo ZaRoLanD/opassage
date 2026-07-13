@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -22,6 +23,15 @@ class HoteShellPage extends StatefulWidget {
 
 class _HoteShellPageState extends State<HoteShellPage> {
   late int _index = widget.initialIndex;
+  DateTime? _lastBackPress;
+
+  @override
+  void didUpdateWidget(covariant HoteShellPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialIndex != widget.initialIndex) {
+      _index = widget.initialIndex;
+    }
+  }
 
   void _onTap(int index) {
     if (index == 2) {
@@ -29,27 +39,58 @@ class _HoteShellPageState extends State<HoteShellPage> {
       return;
     }
     if (index == 4) {
-      context.push(AppRoutes.profile);
+      context.push(AppRoutes.hoteMenu);
       return;
     }
     setState(() => _index = index);
   }
 
+  void _goHomeTab() => setState(() => _index = 0);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: IndexedStack(
-        index: _index > 2 ? _index - 1 : _index,
-        children: const [
-          HoteHomePage(),
-          HoteReservationsPage(),
-          HoteWalletPage(),
-        ],
-      ),
-      bottomNavigationBar: HoteBottomNavBar(
-        currentIndex: _index,
-        onTap: _onTap,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+
+        if (_index != 0) {
+          setState(() => _index = 0);
+          return;
+        }
+
+        final now = DateTime.now();
+        final withinInterval = _lastBackPress != null &&
+            now.difference(_lastBackPress!) <= const Duration(seconds: 2);
+
+        if (withinInterval) {
+          SystemNavigator.pop();
+          return;
+        }
+
+        _lastBackPress = now;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Appuie de nouveau sur retour pour quitter'),
+            duration: Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _index > 2 ? _index - 1 : _index,
+          children: [
+            const HoteHomePage(),
+            HoteReservationsPage(onBackToHome: _goHomeTab),
+            HoteWalletPage(onBackToHome: _goHomeTab),
+          ],
+        ),
+        bottomNavigationBar: HoteBottomNavBar(
+          currentIndex: _index,
+          onTap: _onTap,
+        ),
       ),
     );
   }

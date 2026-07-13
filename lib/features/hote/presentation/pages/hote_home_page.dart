@@ -11,6 +11,8 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
@@ -43,9 +45,11 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(hoteWalletBalanceProvider);
-    ref.invalidate(hoteStatsProvider);
-    ref.invalidate(hoteEstablishmentsProvider);
+    await Future.wait([
+      ref.refresh(hoteWalletBalanceProvider.future),
+      ref.refresh(hoteStatsProvider.future),
+      ref.refresh(hoteEstablishmentsProvider.future),
+    ]);
   }
 
   void _soon(String feature) =>
@@ -65,9 +69,9 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
-            child: _Header(
-              firstName: user?.firstName ?? 'Hôte',
-              photoUrl: ImageUrl.resolve(user?.profilePhotoUrl),
+            child: HotePageHeader(
+              title: 'Bonjour ${user?.firstName ?? 'Hôte'}',
+              showBack: false,
             ),
           ),
           SliverPadding(
@@ -76,6 +80,8 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
               delegate: SliverChildListDelegate([
                 _WalletCard(
                   balance: balance.valueOrNull,
+                  error: balance.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteWalletBalanceProvider),
                   visible: _balanceVisible,
                   onToggle: () =>
                       setState(() => _balanceVisible = !_balanceVisible),
@@ -85,9 +91,10 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 const SizedBox(height: 8),
                 _StatsCard(
                   stats: stats.valueOrNull,
+                  error: stats.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteStatsProvider),
                   hostName: user?.firstName ?? '',
-                  establishment: establishments.valueOrNull?.isNotEmpty ==
-                          true
+                  establishment: establishments.valueOrNull?.length == 1
                       ? establishments.valueOrNull!.first
                       : null,
                 ),
@@ -98,7 +105,12 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 const SizedBox(height: 20),
                 _EstablishmentsCarousel(
                   establishments: establishments.valueOrNull,
-                  onManage: () => _soon('Gestion des espaces'),
+                  error: establishments.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteEstablishmentsProvider),
+                  onManage: (establishment) => context.push(
+                    AppRoutes.hoteEstablishmentDetail,
+                    extra: establishment,
+                  ),
                 ),
                 const SizedBox(height: 20),
                 const _SectionTitle('Outils'),
@@ -116,11 +128,11 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
 
 // ── Header ────────────────────────────────────────
 
-class _Header extends StatelessWidget {
+class LegacyHoteHomeHeader extends StatelessWidget {
   final String firstName;
   final String? photoUrl;
 
-  const _Header({required this.firstName, this.photoUrl});
+  const LegacyHoteHomeHeader({super.key, required this.firstName, this.photoUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +202,7 @@ class _Header extends StatelessWidget {
                   color: AppColors.accent, size: 26),
             ),
             IconButton(
-              onPressed: () => context.push(AppRoutes.profile),
+              onPressed: () => context.push(AppRoutes.hoteMenu),
               icon: const Icon(Icons.menu,
                   color: AppColors.accent, size: 28),
             ),
@@ -205,11 +217,15 @@ class _Header extends StatelessWidget {
 
 class _WalletCard extends StatelessWidget {
   final WalletBalance? balance;
+  final Object? error;
+  final VoidCallback onRetry;
   final bool visible;
   final VoidCallback onToggle;
 
   const _WalletCard({
     required this.balance,
+    required this.error,
+    required this.onRetry,
     required this.visible,
     required this.onToggle,
   });
@@ -218,6 +234,7 @@ class _WalletCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final amount = balance?.availableBalance;
     final trend = balance?.monthlyTrendPct;
+    final errorMessage = error == null ? null : hoteFriendlyError(error!);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -234,6 +251,14 @@ class _WalletCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (errorMessage != null) ...[
+            _InlineError(
+              message: errorMessage,
+              onRetry: onRetry,
+              inverted: true,
+            ),
+            const SizedBox(height: 10),
+          ],
           Row(
             children: [
               Material(
@@ -329,11 +354,15 @@ class _WalletCard extends StatelessWidget {
 
 class _StatsCard extends StatelessWidget {
   final HostStats? stats;
+  final Object? error;
+  final VoidCallback onRetry;
   final String hostName;
   final HostEstablishment? establishment;
 
   const _StatsCard({
     required this.stats,
+    required this.error,
+    required this.onRetry,
     required this.hostName,
     required this.establishment,
   });
@@ -347,7 +376,12 @@ class _StatsCard extends StatelessWidget {
         color: AppColors.white,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: s == null
+      child: error != null
+          ? _InlineError(
+              message: hoteFriendlyError(error!),
+              onRetry: onRetry,
+            )
+          : s == null
           ? const Center(
               child: Padding(
                 padding: EdgeInsets.all(16),
@@ -627,16 +661,33 @@ class _ActionTile extends StatelessWidget {
 
 class _EstablishmentsCarousel extends StatelessWidget {
   final List<HostEstablishment>? establishments;
-  final VoidCallback onManage;
+  final Object? error;
+  final VoidCallback onRetry;
+  final ValueChanged<HostEstablishment> onManage;
 
   const _EstablishmentsCarousel({
     required this.establishments,
+    required this.error,
+    required this.onRetry,
     required this.onManage,
   });
 
   @override
   Widget build(BuildContext context) {
     final items = establishments;
+    if (error != null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: _InlineError(
+          message: hoteFriendlyError(error!),
+          onRetry: onRetry,
+        ),
+      );
+    }
     if (items == null) {
       return const SizedBox(
         height: 130,
@@ -681,13 +732,14 @@ class _EstablishmentsCarousel extends StatelessWidget {
 
 class _EstablishmentCard extends StatelessWidget {
   final HostEstablishment establishment;
-  final VoidCallback onManage;
+  final ValueChanged<HostEstablishment> onManage;
 
   const _EstablishmentCard(this.establishment, {required this.onManage});
 
   @override
   Widget build(BuildContext context) {
     final photo = ImageUrl.resolve(establishment.coverPhotoUrl);
+    final manageLabel = _manageLabel(establishment.establishmentType);
     return Container(
       width: 320,
       decoration: BoxDecoration(
@@ -742,9 +794,9 @@ class _EstablishmentCard extends StatelessWidget {
                         padding:
                             const EdgeInsets.symmetric(vertical: 8),
                       ),
-                      onPressed: onManage,
-                      child: const Text('Gérer cette résidence',
-                          style: TextStyle(
+                      onPressed: () => onManage(establishment),
+                      child: Text(manageLabel,
+                          style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700)),
                     ),
@@ -756,6 +808,16 @@ class _EstablishmentCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _manageLabel(String? type) {
+    return switch (type) {
+      'HOTEL' => 'Gerer cet hotel',
+      'RESIDENCE_MEUBLEE' => 'Gerer cette residence',
+      'APPARTEMENT' => 'Gerer cet appartement',
+      'VILLA' => 'Gerer cette villa',
+      _ => 'Gerer cet etablissement',
+    };
   }
 }
 
@@ -802,12 +864,12 @@ class _ToolsGrid extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        // Aide au centre
+        // Acces direct a la gestion des etablissements
         Expanded(
           child: _ToolButton(
-            icon: Icons.help_outline,
-            label: 'Aide',
-            onTap: () => context.push(AppRoutes.contactUs),
+            icon: Icons.apartment_outlined,
+            label: 'Mes etablissements',
+            onTap: () => context.push(AppRoutes.hoteEstablishments),
           ),
         ),
         const SizedBox(width: 12),
@@ -897,6 +959,65 @@ class _SectionTitle extends StatelessWidget {
         fontWeight: FontWeight.w800,
         color: AppColors.textPrimary,
       ),
+    );
+  }
+}
+
+class _InlineError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  final bool inverted;
+
+  const _InlineError({
+    required this.message,
+    required this.onRetry,
+    this.inverted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = inverted ? AppColors.white : AppColors.textSecondary;
+    final actionColor = inverted ? AppColors.accent : AppColors.primary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, color: actionColor, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.25,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              foregroundColor: actionColor,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            icon: const Icon(Icons.refresh, size: 16),
+            label: const Text(
+              'Réessayer',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

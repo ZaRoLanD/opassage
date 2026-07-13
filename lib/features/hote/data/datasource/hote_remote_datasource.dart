@@ -59,6 +59,24 @@ class HoteRemoteDatasource {
         .toList(growable: false);
   }
 
+  /// Equipements applicables aux chambres (ROOM + BOTH).
+  Future<List<Map<String, dynamic>>> getRoomFeatures() async {
+    final response = await _dio.get(
+      '/features',
+      queryParameters: {'applicableTo': 'ROOM'},
+    );
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Equipements indisponibles');
+    }
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
   /// Crée l'établissement — retourne son id.
   Future<String> createEstablishment(Map<String, dynamic> payload) async {
     final response = await _dio.post('/establishments', data: payload);
@@ -102,13 +120,57 @@ class HoteRemoteDatasource {
   }
 
   Future<List<Map<String, dynamic>>> getMyEstablishments({
-    int size = 10,
+    int size = 100,
   }) async {
     final response = await _dio.get(
       '/establishments/my',
       queryParameters: {'page': 0, 'size': size},
     );
     return _content(_unwrap(response, 'Établissements indisponibles'));
+  }
+
+  Future<Map<String, dynamic>> getEstablishment(String id) async {
+    final response = await _dio.get('/establishments/$id');
+    return _unwrap(response, 'Residence indisponible');
+  }
+
+  Future<Map<String, dynamic>> updateEstablishment(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.put('/establishments/$id', data: payload);
+    return _unwrap(response, 'Modification impossible');
+  }
+
+  Future<Map<String, dynamic>> createRoom(
+    String establishmentId,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.post(
+      '/establishments/$establishmentId/rooms',
+      data: payload,
+    );
+    return _unwrap(response, 'Creation de la chambre impossible');
+  }
+
+  Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) async {
+    final form = FormData();
+    for (final path in filePaths) {
+      form.files.add(MapEntry(
+        'photos',
+        await MultipartFile.fromFile(path),
+      ));
+    }
+    final response = await _dio.post('/rooms/$roomId/photos', data: form);
+    _unwrap(response, "Echec de l'envoi des photos");
+  }
+
+  Future<void> updateRoomFeatures(
+    String roomId,
+    List<Map<String, dynamic>> payload,
+  ) async {
+    final response = await _dio.put('/rooms/$roomId/features', data: payload);
+    _unwrap(response, "Echec de l'enregistrement des equipements");
   }
 
   Future<List<Map<String, dynamic>>> getReservations({

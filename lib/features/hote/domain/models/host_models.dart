@@ -1,6 +1,8 @@
 /// Modèles du côté Hôte — parsing manuel (pas de codegen) comme les
 /// notifications : les DTOs backend sont simples et stables.
 
+library;
+
 class WalletBalance {
   final double totalBalance;
   final double availableBalance;
@@ -31,35 +33,76 @@ class WalletBalance {
 class HostEstablishment {
   final String id;
   final String name;
+  final String? description;
   final String? establishmentType;
+  final String? phoneNumber;
+  final String? email;
+  final String? country;
   final String? city;
   final String? neighborhood;
+  final String? address;
+  final int? totalRooms;
   final String validationStatus;
   final bool isActive;
   final String? coverPhotoUrl;
+  final List<String> photoUrls;
+  final List<String> features;
 
   const HostEstablishment({
     required this.id,
     required this.name,
+    this.description,
     this.establishmentType,
+    this.phoneNumber,
+    this.email,
+    this.country,
     this.city,
     this.neighborhood,
+    this.address,
+    this.totalRooms,
     required this.validationStatus,
     required this.isActive,
     this.coverPhotoUrl,
+    this.photoUrls = const [],
+    this.features = const [],
   });
 
-  factory HostEstablishment.fromJson(Map<String, dynamic> json) =>
-      HostEstablishment(
+  factory HostEstablishment.fromJson(Map<String, dynamic> json) {
+    final photos = (json['photos'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final photoUrls = photos
+        .map((p) => p['photoUrl']?.toString() ?? '')
+        .where((url) => url.isNotEmpty)
+        .toList(growable: false);
+    final coverPhotoUrl = json['coverPhotoUrl'] as String? ??
+        (photoUrls.isNotEmpty ? photoUrls.first : null);
+
+    return HostEstablishment(
         id: json['id'] as String,
         name: json['name'] as String? ?? '—',
+        description: json['description'] as String?,
         establishmentType: json['establishmentType'] as String?,
+        phoneNumber: json['phoneNumber'] as String?,
+        email: json['email'] as String?,
+        country: json['country'] as String?,
         city: json['city'] as String?,
         neighborhood: json['neighborhood'] as String?,
+        address: json['address'] as String?,
+        totalRooms: (json['totalRooms'] as num?)?.toInt(),
         validationStatus: json['validationStatus'] as String? ?? 'PENDING',
         isActive: json['isActive'] as bool? ?? false,
-        coverPhotoUrl: json['coverPhotoUrl'] as String?,
+        coverPhotoUrl: coverPhotoUrl,
+        photoUrls: photoUrls,
+        features: (json['features'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map((f) => f['featureName']?.toString() ?? '')
+                .where((name) => name.isNotEmpty)
+                .toList(growable: false) ??
+            const [],
       );
+  }
 }
 
 class HostReservation {
@@ -291,5 +334,53 @@ class EstablishmentFeatureOption {
         id: json['id'] as String,
         name: json['name'] as String? ?? '—',
         categoryName: json['categoryName'] as String?,
+      );
+}
+
+class RoomFeatureOption {
+  final String id;
+  final String categoryId;
+  final String categoryName;
+  final String name;
+  final String valueType;
+  final List<RoomFeatureChoice> options;
+
+  const RoomFeatureOption({
+    required this.id,
+    required this.categoryId,
+    required this.categoryName,
+    required this.name,
+    required this.valueType,
+    required this.options,
+  });
+
+  factory RoomFeatureOption.fromJson(Map<String, dynamic> json) =>
+      RoomFeatureOption(
+        id: json['id'] as String,
+        categoryId: json['categoryId'] as String? ?? '',
+        categoryName: json['categoryName'] as String? ?? 'Equipements',
+        name: json['name'] as String? ?? '-',
+        valueType: json['valueType'] as String? ?? 'BOOLEAN',
+        options: (json['options'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(RoomFeatureChoice.fromJson)
+                .toList(growable: false) ??
+            const [],
+      );
+}
+
+class RoomFeatureChoice {
+  final String id;
+  final String value;
+
+  const RoomFeatureChoice({
+    required this.id,
+    required this.value,
+  });
+
+  factory RoomFeatureChoice.fromJson(Map<String, dynamic> json) =>
+      RoomFeatureChoice(
+        id: json['id'] as String,
+        value: json['value'] as String? ?? '',
       );
 }

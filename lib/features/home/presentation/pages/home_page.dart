@@ -13,6 +13,7 @@ import 'package:opassage/features/home/presentation/widgets/home_header.dart';
 import 'package:opassage/features/home/presentation/widgets/popular_rooms_section.dart';
 import 'package:opassage/features/home/presentation/widgets/promo_section.dart';
 import 'package:opassage/features/home/presentation/widgets/search_section.dart';
+import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -36,9 +37,13 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _onRefresh() async {
     final homeState = ref.read(homeNotifierProvider);
-    await ref
-        .read(homeNotifierProvider.notifier)
-        .loadRooms(type: homeState.selectedType);
+    ref.invalidate(unreadNotificationCountProvider);
+    await Future.wait([
+      ref
+          .read(homeNotifierProvider.notifier)
+          .loadRooms(type: homeState.selectedType),
+      ref.refresh(unreadNotificationCountProvider.future),
+    ]);
   }
 
   Future<void> _uploadProfilePhoto() async {

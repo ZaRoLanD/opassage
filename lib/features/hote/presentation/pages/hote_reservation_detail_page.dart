@@ -6,6 +6,7 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
+import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 
@@ -70,7 +71,7 @@ class _HoteReservationDetailPageState
     } catch (e) {
       if (mounted) {
         ToastService.error(
-            context, e.toString().replaceFirst('Exception: ', ''));
+            context, hoteFriendlyError(e, fallback: 'Action impossible'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

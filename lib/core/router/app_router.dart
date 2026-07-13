@@ -40,9 +40,14 @@ import 'package:opassage/features/notifications/presentation/pages/notifications
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/models/user_role.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_shell_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_profile_menu_page.dart';
 import 'package:opassage/features/hote/presentation/pages/qr_scanner_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_rooms_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_establishments_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_establishment_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_add_room_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_establishment_detail_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_help_account_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_reservation_detail_page.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 
@@ -101,9 +106,14 @@ abstract class AppRoutes {
   static const accountVerification = '/account-verification';
   static const home = '/';
   static const hoteHome = '/hote';
+  static const hoteMenu = '/hote/profil';
+  static const hoteHelpAccount = '/hote/aide-compte';
   static const hoteScanner = '/hote/scanner';
   static const hoteRooms = '/hote/espaces';
+  static const hoteEstablishments = '/hote/etablissements';
+  static const hoteEstablishmentDetail = '/hote/espaces/detail';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
+  static const hoteAddRoom = '/hote/espaces/chambre/nouvelle';
   static const hoteReservationsTab = '/hote?tab=1';
   static const hoteReservationDetail = '/hote/reservations/detail';
   static const hoteWalletTab = '/hote?tab=3';
@@ -195,12 +205,51 @@ CustomTransitionPage<T> slideUpTransition<T>({
   );
 }
 
+String? _roleRedirect(Ref ref, GoRouterState state) {
+  final user = ref.read(sessionManagerProvider).currentUser;
+  if (user == null) return null;
+
+  final path = state.uri.path;
+  final isHost = user.roles.contains(UserRole.hote);
+
+  if (_isHostRoute(path) && !isHost) {
+    return AppRoutes.home;
+  }
+
+  if (_isOpasseurRoute(path) && isHost) {
+    return AppRoutes.hoteHome;
+  }
+
+  return null;
+}
+
+bool _isHostRoute(String path) {
+  return path == AppRoutes.hoteHome || path.startsWith('/hote/');
+}
+
+bool _isOpasseurRoute(String path) {
+  return path == AppRoutes.home ||
+      path == AppRoutes.search ||
+      path == AppRoutes.establishmentRooms ||
+      path == AppRoutes.roomDetail ||
+      path.startsWith('/rooms/') ||
+      path == AppRoutes.booking ||
+      path == AppRoutes.depositPayment ||
+      path == AppRoutes.orders ||
+      path.startsWith('/orders/') ||
+      path == AppRoutes.history ||
+      path.startsWith('/history/') ||
+      path == AppRoutes.favorites ||
+      path == AppRoutes.promoCodes;
+}
+
 // Router Provider
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: false,
+    redirect: (context, state) => _roleRedirect(ref, state),
     routes: [
       GoRoute(
         path: AppRoutes.splash,
@@ -482,6 +531,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: AppRoutes.hoteMenu,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteProfileMenuPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteHelpAccount,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteHelpAccountPage(),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.hoteAddEstablishment,
         pageBuilder: (context, state) => slideTransition(
           context: context,
@@ -495,6 +560,34 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const HoteRoomsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteEstablishments,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteEstablishmentsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteEstablishmentDetail,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: HoteEstablishmentDetailPage(
+            establishment: state.extra as HostEstablishment?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteAddRoom,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: HoteAddRoomPage(
+            establishment: state.extra as HostEstablishment?,
+          ),
         ),
       ),
       GoRoute(
