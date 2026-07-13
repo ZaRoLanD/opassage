@@ -10,6 +10,7 @@ import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_swipe_delete_background.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
 
@@ -212,13 +213,18 @@ class _RoomCard extends ConsumerWidget {
         .whereType<String>()
         .join(', ');
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
+    return Dismissible(
+      key: ValueKey('host-room-${room.id}'),
+      direction: DismissDirection.endToStart,
+      secondaryBackground: const HoteSwipeDeleteBackground(),
+      confirmDismiss: (_) => _confirmAndDelete(context, ref),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(
@@ -375,8 +381,52 @@ class _RoomCard extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
+  }
+
+  Future<bool> _confirmAndDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cet espace ?'),
+        content: Text(
+          'La chambre "${room.name}" sera supprimée si elle n’a aucune réservation.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: AppColors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return false;
+
+    try {
+      await ref.read(hoteRepositoryProvider).deleteRoom(room.id);
+      ref.invalidate(hoteRoomsProvider);
+      ref.invalidate(hoteEstablishmentsProvider);
+      if (context.mounted) {
+        ToastService.success(context, 'Espace supprimé.');
+      }
+      return true;
+    } catch (error) {
+      if (context.mounted) {
+        ToastService.error(context, hoteFriendlyError(error));
+      }
+      return false;
+    }
   }
 }
 

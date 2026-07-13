@@ -49,6 +49,7 @@ import 'package:opassage/features/hote/presentation/pages/hote_add_room_page.dar
 import 'package:opassage/features/hote/presentation/pages/hote_establishment_detail_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_help_account_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_reservation_detail_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_withdrawal_request_page.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 
 /// Retour arrière sûr : pop la pile de navigation si possible (cas
@@ -117,6 +118,8 @@ abstract class AppRoutes {
   static const hoteReservationsTab = '/hote?tab=1';
   static const hoteReservationDetail = '/hote/reservations/detail';
   static const hoteWalletTab = '/hote?tab=3';
+  static const hoteProfileTab = '/hote?tab=4';
+  static const hoteWithdrawalRequest = '/hote/wallet/retrait';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
   static String ordersFilteredPath(String status) => '/orders?status=$status';
@@ -536,6 +539,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const HoteProfileMenuPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteWithdrawalRequest,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteWithdrawalRequestPage(),
         ),
       ),
       GoRoute(

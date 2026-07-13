@@ -30,6 +30,44 @@ class WalletBalance {
       );
 }
 
+class WithdrawalMethod {
+  final String id;
+  final String code;
+  final String displayName;
+  final String? logoUrl;
+  final String type;
+  final double? minAmount;
+  final double? maxAmount;
+  final String? instructions;
+
+  const WithdrawalMethod({
+    required this.id,
+    required this.code,
+    required this.displayName,
+    required this.type,
+    this.logoUrl,
+    this.minAmount,
+    this.maxAmount,
+    this.instructions,
+  });
+
+  factory WithdrawalMethod.fromJson(Map<String, dynamic> json) {
+    return WithdrawalMethod(
+      id: json['id']?.toString() ?? '',
+      code: json['code']?.toString() ?? '',
+      displayName: json['displayName']?.toString() ?? '',
+      logoUrl: json['logoUrl']?.toString(),
+      type: json['type']?.toString() ?? '',
+      minAmount: (json['minAmount'] as num?)?.toDouble(),
+      maxAmount: (json['maxAmount'] as num?)?.toDouble(),
+      instructions: json['instructions']?.toString(),
+    );
+  }
+
+  bool get isBankTransfer => code == 'BANK_TRANSFER';
+  bool get isMobileMoney => !isBankTransfer;
+}
+
 class HostEstablishment {
   final String id;
   final String name;

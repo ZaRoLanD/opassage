@@ -77,7 +77,7 @@ class HotePageHeader extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => context.push(AppRoutes.hoteMenu),
+                  onPressed: () => context.go(AppRoutes.hoteProfileTab),
                   icon: const Icon(
                     Icons.menu,
                     color: AppColors.accent,

@@ -20,6 +20,14 @@ class HoteRemoteDatasource {
     return apiResponse.data!;
   }
 
+  void _unwrapVoid(Response<dynamic> response, String fallback) {
+    final body = response.data as Map<String, dynamic>;
+    final success = body['success'] == true;
+    if (!success) {
+      throw Exception(body['message'] as String? ?? fallback);
+    }
+  }
+
   List<Map<String, dynamic>> _content(Map<String, dynamic> page) {
     final content = page['content'];
     if (content is! List) return const [];
@@ -114,6 +122,27 @@ class HoteRemoteDatasource {
     return _unwrap(response, 'Solde indisponible');
   }
 
+  Future<List<Map<String, dynamic>>> getWithdrawalMethods() async {
+    final response = await _dio.get('/payment-methods/withdrawal-eligible');
+    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json as List<dynamic>,
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(apiResponse.message ?? 'Moyens de retrait indisponibles');
+    }
+    return apiResponse.data!
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createWithdrawal(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.post('/wallet/withdrawals', data: payload);
+    return _unwrap(response, 'Demande de retrait impossible');
+  }
+
   Future<Map<String, dynamic>> getStats() async {
     final response = await _dio.get('/reservations/host/stats');
     return _unwrap(response, 'Statistiques indisponibles');
@@ -142,6 +171,11 @@ class HoteRemoteDatasource {
     return _unwrap(response, 'Modification impossible');
   }
 
+  Future<void> deleteEstablishment(String id) async {
+    final response = await _dio.delete('/establishments/$id');
+    _unwrapVoid(response, 'Suppression impossible');
+  }
+
   Future<Map<String, dynamic>> createRoom(
     String establishmentId,
     Map<String, dynamic> payload,
@@ -151,6 +185,11 @@ class HoteRemoteDatasource {
       data: payload,
     );
     return _unwrap(response, 'Creation de la chambre impossible');
+  }
+
+  Future<void> deleteRoom(String roomId) async {
+    final response = await _dio.delete('/rooms/$roomId');
+    _unwrapVoid(response, 'Suppression impossible');
   }
 
   Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) async {

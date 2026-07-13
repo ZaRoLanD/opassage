@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_swipe_delete_background.dart';
 
 class HoteEstablishmentsPage extends ConsumerWidget {
   const HoteEstablishmentsPage({super.key});
@@ -108,32 +110,37 @@ class HoteEstablishmentsPage extends ConsumerWidget {
   }
 }
 
-class _EstablishmentCard extends StatelessWidget {
+class _EstablishmentCard extends ConsumerWidget {
   final HostEstablishment establishment;
 
   const _EstablishmentCard({required this.establishment});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final photoUrl = ImageUrl.resolve(establishment.coverPhotoUrl);
     final location = [
       establishment.neighborhood,
       establishment.city,
     ].whereType<String>().where((value) => value.trim().isNotEmpty).join(', ');
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
+    return Dismissible(
+      key: ValueKey('host-establishment-${establishment.id}'),
+      direction: DismissDirection.endToStart,
+      secondaryBackground: const HoteSwipeDeleteBackground(),
+      confirmDismiss: (_) => _confirmAndDelete(context, ref),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 14,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
@@ -223,7 +230,54 @@ class _EstablishmentCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
+  }
+
+  Future<bool> _confirmAndDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cet établissement ?'),
+        content: Text(
+          '"${establishment.name}" sera supprimé avec ses chambres si aucune réservation n’existe.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: AppColors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return false;
+
+    try {
+      await ref
+          .read(hoteRepositoryProvider)
+          .deleteEstablishment(establishment.id);
+      ref.invalidate(hoteEstablishmentsProvider);
+      ref.invalidate(hoteRoomsProvider);
+      ref.invalidate(hoteStatsProvider);
+      if (context.mounted) {
+        ToastService.success(context, 'Établissement supprimé.');
+      }
+      return true;
+    } catch (error) {
+      if (context.mounted) {
+        ToastService.error(context, hoteFriendlyError(error));
+      }
+      return false;
+    }
   }
 }

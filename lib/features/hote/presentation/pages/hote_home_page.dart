@@ -12,7 +12,6 @@ import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
-import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
@@ -69,9 +68,9 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
-            child: HotePageHeader(
-              title: 'Bonjour ${user?.firstName ?? 'Hôte'}',
-              showBack: false,
+            child: LegacyHoteHomeHeader(
+              firstName: user?.firstName ?? 'Hôte',
+              photoUrl: ImageUrl.resolve(user?.profilePhotoUrl),
             ),
           ),
           SliverPadding(
@@ -202,7 +201,7 @@ class LegacyHoteHomeHeader extends StatelessWidget {
                   color: AppColors.accent, size: 26),
             ),
             IconButton(
-              onPressed: () => context.push(AppRoutes.hoteMenu),
+              onPressed: () => context.go(AppRoutes.hoteProfileTab),
               icon: const Icon(Icons.menu,
                   color: AppColors.accent, size: 28),
             ),

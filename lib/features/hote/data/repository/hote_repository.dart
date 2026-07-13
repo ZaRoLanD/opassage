@@ -35,6 +35,14 @@ class HoteRepository {
   Future<WalletBalance> getWalletBalance() async =>
       WalletBalance.fromJson(await _datasource.getWalletBalance());
 
+  Future<List<WithdrawalMethod>> getWithdrawalMethods() async =>
+      (await _datasource.getWithdrawalMethods())
+          .map(WithdrawalMethod.fromJson)
+          .toList(growable: false);
+
+  Future<void> createWithdrawal(Map<String, dynamic> payload) =>
+      _datasource.createWithdrawal(payload);
+
   Future<HostStats> getStats() async =>
       HostStats.fromJson(await _datasource.getStats());
 
@@ -54,6 +62,9 @@ class HoteRepository {
         await _datasource.updateEstablishment(id, payload),
       );
 
+  Future<void> deleteEstablishment(String id) =>
+      _datasource.deleteEstablishment(id);
+
   Future<HostRoom> createRoom(
     String establishmentId,
     Map<String, dynamic> payload,
@@ -61,6 +72,8 @@ class HoteRepository {
       HostRoom.fromJson(
         await _datasource.createRoom(establishmentId, payload),
       );
+
+  Future<void> deleteRoom(String roomId) => _datasource.deleteRoom(roomId);
 
   Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) =>
       _datasource.uploadRoomPhotos(roomId, filePaths);

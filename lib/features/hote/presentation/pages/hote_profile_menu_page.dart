@@ -12,7 +12,12 @@ import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
 class HoteProfileMenuPage extends ConsumerStatefulWidget {
-  const HoteProfileMenuPage({super.key});
+  final bool wrapBackHandler;
+
+  const HoteProfileMenuPage({
+    super.key,
+    this.wrapBackHandler = true,
+  });
 
   @override
   ConsumerState<HoteProfileMenuPage> createState() =>
@@ -62,8 +67,7 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
     final currentUser = ref.watch(sessionManagerProvider).currentUser;
     final firstName = currentUser?.firstName ?? 'Hote';
 
-    return MenuBackHandler(
-      child: Scaffold(
+    final page = Scaffold(
         backgroundColor: _background,
         body: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -142,7 +146,13 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
             const SliverToBoxAdapter(child: SizedBox(height: 40)),
           ],
         ),
-      ),
+    );
+
+    if (!widget.wrapBackHandler) return page;
+
+    return MenuBackHandler(
+      fallbackRoute: AppRoutes.hoteHome,
+      child: page,
     );
   }
 }

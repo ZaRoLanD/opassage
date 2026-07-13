@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_home_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_profile_menu_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_reservations_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_wallet_page.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_bottom_nav_bar.dart';
@@ -39,7 +40,7 @@ class _HoteShellPageState extends State<HoteShellPage> {
       return;
     }
     if (index == 4) {
-      context.push(AppRoutes.hoteMenu);
+      setState(() => _index = index);
       return;
     }
     setState(() => _index = index);
@@ -85,6 +86,7 @@ class _HoteShellPageState extends State<HoteShellPage> {
             const HoteHomePage(),
             HoteReservationsPage(onBackToHome: _goHomeTab),
             HoteWalletPage(onBackToHome: _goHomeTab),
+            const HoteProfileMenuPage(wrapBackHandler: false),
           ],
         ),
         bottomNavigationBar: HoteBottomNavBar(

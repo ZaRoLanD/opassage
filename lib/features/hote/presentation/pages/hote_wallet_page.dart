@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
@@ -62,10 +64,8 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
                     visible: _visible,
                     onToggleVisibility: () =>
                         setState(() => _visible = !_visible),
-                    onWithdraw: () => ToastService.info(
-                      context,
-                      'Demande de retrait bientot disponible',
-                    ),
+                    onWithdraw: () =>
+                        context.push(AppRoutes.hoteWithdrawalRequest),
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -153,7 +153,8 @@ class _WalletCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amount = '${_fcfa.format(wallet.availableBalance)} FCFA';
+    final totalAmount = '${_fcfa.format(wallet.totalBalance)} FCFA';
+    final availableAmount = '${_fcfa.format(wallet.availableBalance)} FCFA';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
@@ -176,13 +177,29 @@ class _WalletCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  visible ? amount : '*** *** FCFA',
-                  style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      visible ? totalAmount : '*** *** FCFA',
+                      style: const TextStyle(
+                        color: AppColors.accent,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      visible
+                          ? 'Disponible pour retrait : $availableAmount'
+                          : 'Disponible pour retrait : *** *** FCFA',
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(

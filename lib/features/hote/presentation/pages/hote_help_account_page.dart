@@ -12,7 +12,7 @@ class HoteHelpAccountPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DetailBackHandler(
-      fallbackRoute: AppRoutes.hoteMenu,
+      fallbackRoute: AppRoutes.hoteProfileTab,
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F4FB),
         body: CustomScrollView(
@@ -21,7 +21,7 @@ class HoteHelpAccountPage extends StatelessWidget {
             const SliverToBoxAdapter(
               child: HotePageHeader(
                 title: 'Aide et gestion de compte',
-                fallbackRoute: AppRoutes.hoteMenu,
+                fallbackRoute: AppRoutes.hoteProfileTab,
               ),
             ),
             SliverPadding(
