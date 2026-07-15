@@ -41,7 +41,36 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
   }
 
   Future<void> _initPosition() async {
-    final position = await _locationService.getInitialPosition();
+    final searchState = ref.read(searchNotifierProvider);
+    final hasPreviousSearch = searchState.establishments.isNotEmpty ||
+        searchState.selectedLocation != null;
+
+    // Une recherche précédente existe déjà (retour sur l'écran) : on
+    // restaure sa position et ses résultats, sans la réinitialiser.
+    if (hasPreviousSearch) {
+      final last = await _locationService.getLastLocation();
+      final center = searchState.mapCenter ?? last?.center ?? _center;
+      final zoom = last?.zoom ?? 13.0;
+      if (!mounted) return;
+      setState(() {
+        _center = center;
+        _zoom = zoom;
+        _isInitialized = true;
+        if (searchState.selectedLocation != null) {
+          _searchController.text = searchState.selectedLocation!.displayName;
+        }
+      });
+      _mapController.move(_center, _zoom);
+      return;
+    }
+
+    // Premier affichage : positionner la carte sur la position GPS de
+    // l'utilisateur et y charger automatiquement les établissements
+    // correspondants.
+    final gps = await _locationService.getCurrentPosition();
+    final position = gps != null
+        ? (center: gps, zoom: 13.0)
+        : await _locationService.getInitialPosition();
     if (!mounted) return;
     setState(() {
       _center = position.center;
@@ -49,6 +78,10 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       _isInitialized = true;
     });
     _mapController.move(_center, _zoom);
+
+    if (gps != null) {
+      ref.read(searchNotifierProvider.notifier).searchNearMe(gps);
+    }
   }
 
   Future<void> _goToMyPosition() async {
