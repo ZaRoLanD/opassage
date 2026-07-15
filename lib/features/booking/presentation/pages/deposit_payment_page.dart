@@ -9,6 +9,7 @@ import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
 import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
 
 /// Flux de paiement de l'acompte d'une réservation APPROVED, en deux
@@ -208,6 +209,21 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
     } finally {
       if (mounted) setState(() => _isApplyingCode = false);
     }
+  }
+
+  Future<void> _showPromoCodesSheet() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _PromoCodesSheet(),
+    );
+    if (selected == null || !mounted) return;
+    _promoController.text = selected;
+    await _applyPromo();
   }
 
   void _removeDiscount() {
@@ -854,6 +870,24 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
 
                 // ── Codes promo / coupons ───────────
                 if (_discountCode == null || _creditCode == null) ...[
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _showPromoCodesSheet,
+                      icon: const Icon(
+                        Icons.confirmation_number_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Voir mes codes promo'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1454,6 +1488,155 @@ class _SummaryRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Bottom sheet "Mes codes promo" ──────────────────
+
+class _PromoCodesSheet extends ConsumerWidget {
+  const _PromoCodesSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final codesAsync = ref.watch(myPromoCodesProvider);
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.greyLight,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Mes codes promo',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 14),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.5,
+              ),
+              child: codesAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 30),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                ),
+                error: (_, __) => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 30),
+                  child: Center(
+                    child: Text(
+                      'Impossible de charger tes codes.',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                ),
+                data: (codes) {
+                  final usable = codes
+                      .where((c) => c.isUsable)
+                      .toList(growable: false);
+
+                  if (usable.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 30),
+                      child: Center(
+                        child: Text(
+                          "Aucun code promo utilisable pour l'instant.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: usable.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) =>
+                        _PromoCodeTile(promoCode: usable[i]),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PromoCodeTile extends StatelessWidget {
+  final PromoCode promoCode;
+
+  const _PromoCodeTile({required this.promoCode});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => Navigator.of(context).pop(promoCode.code),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    promoCode.displayTitle,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Code ${promoCode.code} · ${promoCode.categoryLabel}',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              promoCode.valueLabel,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
