@@ -69,4 +69,17 @@ class NotificationRemoteDatasource {
       throw Exception(apiResponse.message ?? 'Échec du marquage global');
     }
   }
+
+  Future<void> delete(String id) async {
+    final response = await _dio.delete('/notifications/$id');
+
+    final apiResponse = ApiResponse<dynamic>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json,
+    );
+
+    if (!apiResponse.success) {
+      throw Exception(apiResponse.message ?? 'Échec de la suppression');
+    }
+  }
 }

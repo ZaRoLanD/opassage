@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -8,6 +9,8 @@ import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/notifications/domain/models/app_notification.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/shared/models/user_role.dart';
+
+final _notificationDateFormat = DateFormat('d MMM yyyy · HH:mm', 'fr_FR');
 
 class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
@@ -60,6 +63,36 @@ class NotificationsPage extends ConsumerWidget {
 
   Future<void> _markAllAsRead(WidgetRef ref) async {
     await ref.read(notificationRepositoryProvider).markAllAsRead();
+    ref.invalidate(myNotificationsProvider);
+    ref.invalidate(unreadNotificationCountProvider);
+  }
+
+  Future<bool> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer cette notification ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: AppColors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _deleteNotification(WidgetRef ref, String id) async {
+    await ref.read(notificationRepositoryProvider).deleteNotification(id);
     ref.invalidate(myNotificationsProvider);
     ref.invalidate(unreadNotificationCountProvider);
   }
@@ -168,11 +201,24 @@ class NotificationsPage extends ConsumerWidget {
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
                         itemCount: notifications.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, i) => _NotificationTile(
-                          notification: notifications[i],
-                          onTap: () =>
-                              _openNotification(context, ref, notifications[i]),
-                        ),
+                        itemBuilder: (context, i) {
+                          final notification = notifications[i];
+                          return Dismissible(
+                            key: ValueKey('notification-${notification.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: const SizedBox(),
+                            secondaryBackground:
+                                const _NotificationSwipeDeleteBackground(),
+                            confirmDismiss: (_) => _confirmDelete(context),
+                            onDismissed: (_) =>
+                                _deleteNotification(ref, notification.id),
+                            child: _NotificationTile(
+                              notification: notification,
+                              onTap: () => _openNotification(
+                                  context, ref, notification),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -266,6 +312,15 @@ class _NotificationTile extends StatelessWidget {
                       height: 1.3,
                     ),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _notificationDateFormat.format(notification.createdAt),
+                    style: const TextStyle(
+                      color: AppColors.grey,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -282,6 +337,23 @@ class _NotificationTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _NotificationSwipeDeleteBackground extends StatelessWidget {
+  const _NotificationSwipeDeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE53935),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(Icons.delete_outline, color: AppColors.white, size: 26),
     );
   }
 }

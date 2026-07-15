@@ -16,4 +16,6 @@ class NotificationRepository {
   Future<void> markAsRead(String id) => _datasource.markAsRead(id);
 
   Future<void> markAllAsRead() => _datasource.markAllAsRead();
+
+  Future<void> deleteNotification(String id) => _datasource.delete(id);
 }

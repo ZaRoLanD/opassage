@@ -12,6 +12,7 @@ import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
@@ -48,6 +49,7 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
       ref.refresh(hoteWalletBalanceProvider.future),
       ref.refresh(hoteStatsProvider.future),
       ref.refresh(hoteEstablishmentsProvider.future),
+      ref.refresh(unreadNotificationCountProvider.future),
     ]);
   }
 
@@ -127,14 +129,16 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
 
 // ── Header ────────────────────────────────────────
 
-class LegacyHoteHomeHeader extends StatelessWidget {
+class LegacyHoteHomeHeader extends ConsumerWidget {
   final String firstName;
   final String? photoUrl;
 
   const LegacyHoteHomeHeader({super.key, required this.firstName, this.photoUrl});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 24),
       decoration: const BoxDecoration(
@@ -195,10 +199,45 @@ class LegacyHoteHomeHeader extends StatelessWidget {
               icon: const Icon(Icons.support_agent,
                   color: AppColors.accent, size: 26),
             ),
-            IconButton(
-              onPressed: () => context.push(AppRoutes.notifications),
-              icon: const Icon(Icons.notifications_none,
-                  color: AppColors.accent, size: 26),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  onPressed: () async {
+                    await context.push(AppRoutes.notifications);
+                    ref.invalidate(unreadNotificationCountProvider);
+                  },
+                  icon: const Icon(Icons.notifications_none,
+                      color: AppColors.accent, size: 26),
+                ),
+                if (unreadCount > 0)
+                  Positioned(
+                    right: 4,
+                    top: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
+                      constraints:
+                          const BoxConstraints(minWidth: 18, minHeight: 18),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(999),
+                        border:
+                            Border.all(color: AppColors.primary, width: 1.5),
+                      ),
+                      child: Text(
+                        unreadCount > 99 ? '99+' : '$unreadCount',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 9.5,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             IconButton(
               onPressed: () => context.go(AppRoutes.hoteProfileTab),
@@ -231,7 +270,7 @@ class _WalletCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amount = balance?.availableBalance;
+    final amount = balance?.totalBalance;
     final trend = balance?.monthlyTrendPct;
     final errorMessage = error == null ? null : hoteFriendlyError(error!);
     return Container(
