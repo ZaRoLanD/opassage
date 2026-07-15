@@ -17,6 +17,11 @@ final hoteWalletBalanceProvider =
   return ref.watch(hoteRepositoryProvider).getWalletBalance();
 });
 
+final hoteWalletTransactionsProvider =
+    FutureProvider.autoDispose<List<WalletTransaction>>((ref) {
+  return ref.watch(hoteRepositoryProvider).getWalletTransactions();
+});
+
 final hoteWithdrawalMethodsProvider =
     FutureProvider.autoDispose<List<WithdrawalMethod>>((ref) {
   return ref.watch(hoteRepositoryProvider).getWithdrawalMethods();

@@ -4,13 +4,53 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
+final _txDateFormat = DateFormat('d MMM yyyy', 'fr_FR');
+
+const _filterLabels = {
+  'ALL': 'Toutes',
+  'CONFIRMED': 'Confirmées',
+  'REFUNDED': 'Remboursées',
+  'WITHDRAWAL': 'Demande de retrait',
+};
+
+bool _matchesFilter(WalletTransaction t, String filter) => switch (filter) {
+      'CONFIRMED' => t.transactionType == 'DEPOSIT_LOCKED',
+      'REFUNDED' => t.transactionType == 'REFUND',
+      'WITHDRAWAL' => t.transactionType == 'WITHDRAWAL_PENDING' ||
+          t.transactionType == 'WITHDRAWAL',
+      _ => true,
+    };
+
+class _TransactionDisplay {
+  final IconData icon;
+  final String label;
+  final int sign; // 1 = crédit, -1 = débit, 0 = neutre
+
+  const _TransactionDisplay(this.icon, this.label, this.sign);
+}
+
+const _transactionDisplays = {
+  'DEPOSIT_LOCKED':
+      _TransactionDisplay(Icons.inventory_2_outlined, 'Réservation confirmée', 1),
+  'DEPOSIT_RELEASED': _TransactionDisplay(
+      Icons.lock_open_outlined, 'Séjour confirmé — fonds débloqués', 0),
+  'WITHDRAWAL_PENDING':
+      _TransactionDisplay(Icons.hourglass_empty, 'Demande de retrait', -1),
+  'WITHDRAWAL': _TransactionDisplay(
+      Icons.account_balance_wallet_outlined, 'Retrait effectué', -1),
+  'REFUND': _TransactionDisplay(Icons.replay_outlined, 'Remboursement', -1),
+  'SPONSORSHIP_DEBIT':
+      _TransactionDisplay(Icons.campaign_outlined, 'Sponsoring', -1),
+};
+
+_TransactionDisplay _displayFor(String type) =>
+    _transactionDisplays[type] ?? _TransactionDisplay(Icons.swap_horiz, type, 0);
 
 class HoteWalletPage extends ConsumerStatefulWidget {
   final VoidCallback? onBackToHome;
@@ -24,11 +64,25 @@ class HoteWalletPage extends ConsumerStatefulWidget {
 class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
   final _search = TextEditingController();
   bool _visible = true;
+  String _filter = 'ALL';
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openFilterSheet() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _FilterSheet(current: _filter),
+    );
+    if (selected != null && mounted) setState(() => _filter = selected);
   }
 
   @override
@@ -110,14 +164,17 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
                       width: 58,
                       height: 58,
                       child: OutlinedButton(
-                        onPressed: () => ToastService.info(
-                          context,
-                          'Filtres bientot disponibles',
-                        ),
+                        onPressed: _openFilterSheet,
                         style: OutlinedButton.styleFrom(
                           padding: EdgeInsets.zero,
-                          foregroundColor: AppColors.grey,
-                          side: const BorderSide(color: Color(0xFFE0DDE7)),
+                          foregroundColor: _filter == 'ALL'
+                              ? AppColors.grey
+                              : AppColors.primary,
+                          side: BorderSide(
+                            color: _filter == 'ALL'
+                                ? const Color(0xFFE0DDE7)
+                                : AppColors.primary,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -127,8 +184,26 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
                     ),
                   ],
                 ),
+                if (_filter != 'ALL') ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Chip(
+                      label: Text(_filterLabels[_filter]!),
+                      backgroundColor:
+                          AppColors.primary.withValues(alpha: 0.1),
+                      labelStyle: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                      deleteIcon: const Icon(Icons.close, size: 16),
+                      onDeleted: () => setState(() => _filter = 'ALL'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 28),
-                _TransactionsList(search: _search.text),
+                _TransactionsList(search: _search.text, filter: _filter),
               ]),
             ),
           ),
@@ -216,24 +291,23 @@ class _WalletCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.only(left: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: AppColors.white, width: 2),
+              if (wallet.monthlyTrendPct != null)
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.only(left: 10),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: AppColors.white, width: 2),
+                      ),
+                    ),
+                    child: _TrendLine(
+                      amount: totalAmount,
+                      trendPct: wallet.monthlyTrendPct!,
                     ),
                   ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _TrendLine(month: 'Avril', amount: '300 000 FCFA', trend: '+19%', up: true),
-                      SizedBox(height: 4),
-                      _TrendLine(month: 'Mai', amount: '250 000 FCFA', trend: '-8%', up: false),
-                    ],
-                  ),
-                ),
-              ),
+                )
+              else
+                const Spacer(),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -277,29 +351,29 @@ class _WalletCard extends StatelessWidget {
 }
 
 class _TrendLine extends StatelessWidget {
-  final String month;
   final String amount;
-  final String trend;
-  final bool up;
+  final int trendPct;
 
   const _TrendLine({
-    required this.month,
     required this.amount,
-    required this.trend,
-    required this.up,
+    required this.trendPct,
   });
 
   @override
   Widget build(BuildContext context) {
+    final up = trendPct >= 0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          '$month : $amount',
-          style: const TextStyle(
-            color: AppColors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+        Flexible(
+          child: Text(
+            amount,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         const SizedBox(width: 6),
@@ -309,7 +383,7 @@ class _TrendLine extends StatelessWidget {
           size: 18,
         ),
         Text(
-          trend,
+          '${up ? '+' : ''}$trendPct% vs le mois dernier',
           style: const TextStyle(color: AppColors.white, fontSize: 10),
         ),
       ],
@@ -356,31 +430,15 @@ class _WalletError extends StatelessWidget {
   }
 }
 
-class _TransactionsList extends StatelessWidget {
+class _TransactionsList extends ConsumerWidget {
   final String search;
+  final String filter;
 
-  const _TransactionsList({required this.search});
-
-  static const _items = [
-    _WalletTransaction(Icons.card_giftcard_outlined, 'Avantage commercial', '+ 500 FCFA', 'Bonus Akwaba', true),
-    _WalletTransaction(Icons.card_giftcard_outlined, 'Avantage commercial', '+ 1000 FCFA', 'Ristourne Realisation', true),
-    _WalletTransaction(Icons.card_giftcard_outlined, 'Avantage commercial', '+ 10 000 FCFA', "Parrainage O'Passage", true),
-    _WalletTransaction(Icons.money_outlined, 'Demande de retrait', '- 100 000 FCFA', 'Retrait de Fond', false),
-    _WalletTransaction(Icons.currency_exchange, 'Retour de fond', '- 25 000 FCFA', "Reversement O'Passage", false),
-    _WalletTransaction(Icons.cancel_presentation_outlined, 'Annulations', '- 10 000 FCFA', 'Annulation de reservation', false),
-    _WalletTransaction(Icons.inventory_2_outlined, 'Paiement reservation', '+ 10 000 FCFA', 'Confirmation commande', true),
-  ];
+  const _TransactionsList({required this.search, required this.filter});
 
   @override
-  Widget build(BuildContext context) {
-    final query = search.trim().toLowerCase();
-    final items = query.isEmpty
-        ? _items
-        : _items
-            .where((item) =>
-                item.title.toLowerCase().contains(query) ||
-                item.subtitle.toLowerCase().contains(query))
-            .toList(growable: false);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final transactionsAsync = ref.watch(hoteWalletTransactionsProvider);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -389,61 +447,86 @@ class _TransactionsList extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFDDD9E3)),
       ),
-      child: Column(
-        children: [
-          if (items.isEmpty)
-            const Padding(
+      child: transactionsAsync.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary)),
+        ),
+        error: (error, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Text(
+                hoteFriendlyError(error, fallback: 'Transactions indisponibles'),
+                style: const TextStyle(color: AppColors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(hoteWalletTransactionsProvider),
+                child: const Text('Reessayer'),
+              ),
+            ],
+          ),
+        ),
+        data: (all) {
+          final query = search.trim().toLowerCase();
+          final items = all.where((t) {
+            if (!_matchesFilter(t, filter)) return false;
+            if (query.isEmpty) return true;
+            return (t.description?.toLowerCase().contains(query) ?? false) ||
+                (t.reference?.toLowerCase().contains(query) ?? false) ||
+                (t.reservationNumber?.toLowerCase().contains(query) ?? false);
+          }).toList(growable: false);
+
+          if (items.isEmpty) {
+            return const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
                 'Aucune transaction trouvee.',
                 style: TextStyle(color: AppColors.textSecondary),
               ),
-            )
-          else
-            for (var index = 0; index < items.length; index++) ...[
-              _TransactionTile(item: items[index]),
-              if (index != items.length - 1)
-                const Divider(height: 26, color: Color(0xFFD7D3DD)),
+            );
+          }
+
+          return Column(
+            children: [
+              for (var index = 0; index < items.length; index++) ...[
+                _TransactionTile(item: items[index]),
+                if (index != items.length - 1)
+                  const Divider(height: 26, color: Color(0xFFD7D3DD)),
+              ],
             ],
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-class _WalletTransaction {
-  final IconData icon;
-  final String title;
-  final String amount;
-  final String subtitle;
-  final bool positive;
-
-  const _WalletTransaction(
-    this.icon,
-    this.title,
-    this.amount,
-    this.subtitle,
-    this.positive,
-  );
-}
-
 class _TransactionTile extends StatelessWidget {
-  final _WalletTransaction item;
+  final WalletTransaction item;
 
   const _TransactionTile({required this.item});
 
   @override
   Widget build(BuildContext context) {
+    final display = _displayFor(item.transactionType);
+    final sign = display.sign > 0 ? '+ ' : display.sign < 0 ? '- ' : '';
+    final amountLabel = '$sign${_fcfa.format(item.amount)} FCFA';
+
     return Row(
       children: [
         SizedBox(
           width: 52,
-          child: Icon(item.icon, color: AppColors.primary, size: 34),
+          child: Icon(display.icon, color: AppColors.primary, size: 34),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            item.title,
+            display.label,
             style: const TextStyle(
               color: AppColors.primary,
               fontSize: 13,
@@ -456,7 +539,7 @@ class _TransactionTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              item.amount,
+              amountLabel,
               style: const TextStyle(
                 color: AppColors.primary,
                 fontSize: 13,
@@ -465,7 +548,12 @@ class _TransactionTile extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              item.subtitle,
+              item.description ??
+                  item.reservationNumber ??
+                  item.reference ??
+                  _txDateFormat.format(item.createdAt),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: AppColors.primary,
                 fontSize: 12.5,
@@ -474,9 +562,67 @@ class _TransactionTile extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(width: 4),
-        const Icon(Icons.chevron_right, color: AppColors.primary),
       ],
+    );
+  }
+}
+
+class _FilterSheet extends StatelessWidget {
+  final String current;
+
+  const _FilterSheet({required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        20 + MediaQuery.of(context).padding.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.greyLight,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const Text(
+            'Filtrer les transactions',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final entry in _filterLabels.entries)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                entry.key == current
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: AppColors.primary,
+              ),
+              title: Text(entry.value),
+              onTap: () => Navigator.of(context).pop(entry.key),
+            ),
+        ],
+      ),
     );
   }
 }

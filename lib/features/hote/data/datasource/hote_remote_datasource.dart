@@ -136,6 +136,16 @@ class HoteRemoteDatasource {
         .toList(growable: false);
   }
 
+  Future<List<Map<String, dynamic>>> getWalletTransactions({
+    int size = 100,
+  }) async {
+    final response = await _dio.get(
+      '/wallet/me/transactions',
+      queryParameters: {'page': 0, 'size': size, 'sort': 'createdAt,desc'},
+    );
+    return _content(_unwrap(response, 'Transactions indisponibles'));
+  }
+
   Future<Map<String, dynamic>> createWithdrawal(
     Map<String, dynamic> payload,
   ) async {

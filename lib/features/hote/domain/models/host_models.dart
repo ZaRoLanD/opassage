@@ -30,6 +30,43 @@ class WalletBalance {
       );
 }
 
+/// Une ligne du relevé wallet — recharge d'acompte, retrait, remboursement...
+class WalletTransaction {
+  final String id;
+  final String transactionType;
+  final double amount;
+  final String? reference;
+  final String? description;
+  final String? reservationId;
+  final String? reservationNumber;
+  final DateTime createdAt;
+
+  const WalletTransaction({
+    required this.id,
+    required this.transactionType,
+    required this.amount,
+    this.reference,
+    this.description,
+    this.reservationId,
+    this.reservationNumber,
+    required this.createdAt,
+  });
+
+  factory WalletTransaction.fromJson(Map<String, dynamic> json) {
+    return WalletTransaction(
+      id: json['id']?.toString() ?? '',
+      transactionType: json['transactionType']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      reference: json['reference']?.toString(),
+      description: json['description']?.toString(),
+      reservationId: json['reservationId']?.toString(),
+      reservationNumber: json['reservationNumber']?.toString(),
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
 class WithdrawalMethod {
   final String id;
   final String code;

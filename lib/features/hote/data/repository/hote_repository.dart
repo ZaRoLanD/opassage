@@ -43,6 +43,11 @@ class HoteRepository {
   Future<void> createWithdrawal(Map<String, dynamic> payload) =>
       _datasource.createWithdrawal(payload);
 
+  Future<List<WalletTransaction>> getWalletTransactions() async =>
+      (await _datasource.getWalletTransactions())
+          .map(WalletTransaction.fromJson)
+          .toList(growable: false);
+
   Future<HostStats> getStats() async =>
       HostStats.fromJson(await _datasource.getStats());
 
