@@ -126,6 +126,7 @@ class _EstablishmentCard extends ConsumerWidget {
     return Dismissible(
       key: ValueKey('host-establishment-${establishment.id}'),
       direction: DismissDirection.endToStart,
+      background: const SizedBox(),
       secondaryBackground: const HoteSwipeDeleteBackground(),
       confirmDismiss: (_) => _confirmAndDelete(context, ref),
       child: Container(

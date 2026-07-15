@@ -216,6 +216,7 @@ class _RoomCard extends ConsumerWidget {
     return Dismissible(
       key: ValueKey('host-room-${room.id}'),
       direction: DismissDirection.endToStart,
+      background: const SizedBox(),
       secondaryBackground: const HoteSwipeDeleteBackground(),
       confirmDismiss: (_) => _confirmAndDelete(context, ref),
       child: Container(
