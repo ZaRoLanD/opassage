@@ -8,6 +8,7 @@ import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
+import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 
 const _cardBackground = Color(0xFFFBF3DC);
@@ -87,7 +88,7 @@ class _HoteReservationDetailPageState
       body: SafeArea(
         child: Column(
           children: [
-            const _Header(),
+            const HotePageHeader(title: 'Détails réservation'),
             if (r == null)
               const Expanded(child: _NotFound())
             else
@@ -139,41 +140,6 @@ class _HoteReservationDetailPageState
                       ),
               ),
             ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 20),
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => context.goBack(AppRoutes.hoteHome),
-            icon: const Icon(Icons.arrow_back_ios_new,
-                color: AppColors.accent, size: 20),
-          ),
-          const Text(
-            'Détails réservation',
-            style: TextStyle(
-              color: AppColors.accent,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
