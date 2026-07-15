@@ -12,6 +12,16 @@ import 'package:opassage/shared/models/user_role.dart';
 class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
 
+  // Notifications hôte liées à un mouvement d'argent (acompte reçu,
+  // remboursement, retrait) — renvoient vers l'historique des
+  // transactions (onglet Wallet), pas vers les réservations.
+  static const _hoteWalletNotificationTypes = {
+    'DEPOSIT_RECEIVED',
+    'REFUND_PROCESSED',
+    'WITHDRAWAL_COMPLETED',
+    'WITHDRAWAL_REJECTED',
+  };
+
   Future<void> _openNotification(
     BuildContext context,
     WidgetRef ref,
@@ -24,16 +34,27 @@ class NotificationsPage extends ConsumerWidget {
       ref.invalidate(myNotificationsProvider);
       ref.invalidate(unreadNotificationCountProvider);
     }
-    if (notification.referenceType == 'RESERVATION' &&
-        notification.referenceId != null &&
-        context.mounted) {
-      final user = ref.read(sessionManagerProvider).currentUser;
-      final isHost = user?.roles.contains(UserRole.hote) ?? false;
-      if (isHost) {
-        context.go(AppRoutes.hoteReservationsTab);
+    if (!context.mounted) return;
+
+    final user = ref.read(sessionManagerProvider).currentUser;
+    final isHost = user?.roles.contains(UserRole.hote) ?? false;
+
+    if (isHost) {
+      // Toutes les notifications hôte redirigent quelque part, quel
+      // que soit leur referenceType (WITHDRAWAL, RESERVATION...) :
+      // paiement/remboursement -> Wallet, tout le reste (nouvelle
+      // commande, annulation, expiration...) -> Mes réservations.
+      if (_hoteWalletNotificationTypes.contains(notification.type)) {
+        context.go(AppRoutes.hoteWalletTab);
       } else {
-        context.push(AppRoutes.orderDetailPath(notification.referenceId!));
+        context.go(AppRoutes.hoteReservationsTab);
       }
+      return;
+    }
+
+    if (notification.referenceType == 'RESERVATION' &&
+        notification.referenceId != null) {
+      context.push(AppRoutes.orderDetailPath(notification.referenceId!));
     }
   }
 
