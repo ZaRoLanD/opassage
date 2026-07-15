@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 
@@ -8,7 +7,6 @@ class HotePageHeader extends StatelessWidget {
   final String fallbackRoute;
   final VoidCallback? onBack;
   final bool showBack;
-  final bool showActions;
 
   const HotePageHeader({
     super.key,
@@ -16,7 +14,6 @@ class HotePageHeader extends StatelessWidget {
     this.fallbackRoute = AppRoutes.hoteHome,
     this.onBack,
     this.showBack = true,
-    this.showActions = true,
   });
 
   @override
@@ -67,24 +64,6 @@ class HotePageHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              if (showActions) ...[
-                IconButton(
-                  onPressed: () => context.push(AppRoutes.notifications),
-                  icon: const Icon(
-                    Icons.notifications_none,
-                    color: AppColors.accent,
-                    size: 34,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => context.go(AppRoutes.hoteProfileTab),
-                  icon: const Icon(
-                    Icons.menu,
-                    color: AppColors.accent,
-                    size: 38,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
