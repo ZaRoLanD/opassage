@@ -116,6 +116,8 @@ abstract class AppRoutes {
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
   static const hoteAddRoom = '/hote/espaces/chambre/nouvelle';
   static const hoteReservationsTab = '/hote?tab=1';
+  static String hoteReservationsFilteredPath(String filter) =>
+      '/hote?tab=1&filter=$filter';
   static const hoteReservationDetail = '/hote/reservations/detail';
   static const hoteWalletTab = '/hote?tab=3';
   static const hoteProfileTab = '/hote?tab=4';
@@ -526,10 +528,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) {
           final tab =
               int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+          final filter = state.uri.queryParameters['filter'];
           return slideUpTransition(
             context: context,
             state: state,
-            child: HoteShellPage(initialIndex: tab),
+            child: HoteShellPage(initialIndex: tab, initialFilter: filter),
           );
         },
       ),

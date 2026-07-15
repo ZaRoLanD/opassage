@@ -95,7 +95,8 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                   _MenuEntry(
                     icon: Icons.assignment_turned_in_outlined,
                     label: 'Mes reservations confirmees',
-                    onTap: () => context.go(AppRoutes.hoteReservationsTab),
+                    onTap: () => context.go(
+                        AppRoutes.hoteReservationsFilteredPath('UPCOMING')),
                   ),
                   _MenuEntry(
                     icon: Icons.account_balance_wallet_outlined,
@@ -122,7 +123,8 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                   _MenuEntry(
                     icon: Icons.notifications_none,
                     label: 'Mes nouvelles commandes',
-                    onTap: () => context.go(AppRoutes.hoteReservationsTab),
+                    onTap: () => context.go(
+                        AppRoutes.hoteReservationsFilteredPath('PENDING')),
                   ),
                   _MenuEntry(
                     icon: Icons.access_time,
@@ -132,7 +134,8 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                   _MenuEntry(
                     icon: Icons.event_available_outlined,
                     label: 'Mes reservations fournies',
-                    onTap: () => context.go(AppRoutes.hoteReservationsTab),
+                    onTap: () => context.go(
+                        AppRoutes.hoteReservationsFilteredPath('FULFILLED')),
                   ),
                   _MenuEntry(
                     icon: Icons.logout,

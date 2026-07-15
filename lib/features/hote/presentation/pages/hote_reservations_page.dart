@@ -14,8 +14,13 @@ import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.
 
 class HoteReservationsPage extends ConsumerStatefulWidget {
   final VoidCallback? onBackToHome;
+  final String? initialFilter;
 
-  const HoteReservationsPage({super.key, this.onBackToHome});
+  const HoteReservationsPage({
+    super.key,
+    this.onBackToHome,
+    this.initialFilter,
+  });
 
   @override
   ConsumerState<HoteReservationsPage> createState() =>
@@ -23,9 +28,18 @@ class HoteReservationsPage extends ConsumerStatefulWidget {
 }
 
 class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
-  String _filter = 'ALL';
+  late String _filter = widget.initialFilter ?? 'ALL';
   String _search = '';
   final Set<String> _busy = {};
+
+  @override
+  void didUpdateWidget(covariant HoteReservationsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialFilter != null &&
+        widget.initialFilter != oldWidget.initialFilter) {
+      setState(() => _filter = widget.initialFilter!);
+    }
+  }
 
   List<HostReservation> _apply(List<HostReservation> all) {
     var items = switch (_filter) {
@@ -33,6 +47,8 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
       'UPCOMING' => all
           .where((r) => r.status == 'APPROVED' || r.status == 'CONFIRMED'),
       'CHECKED_IN' => all.where((r) => r.status == 'CHECKED_IN'),
+      'FULFILLED' => all.where(
+          (r) => r.status == 'CHECKED_IN' || r.status == 'COMPLETED'),
       _ => all.whereType<HostReservation>(),
     };
     final q = _search.trim().toLowerCase();
@@ -125,6 +141,10 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
               .length,
           'CHECKED_IN' =>
             all.where((r) => r.status == 'CHECKED_IN').length,
+          'FULFILLED' => all
+              .where((r) =>
+                  r.status == 'CHECKED_IN' || r.status == 'COMPLETED')
+              .length,
           _ => all.length,
         };
 
@@ -183,6 +203,12 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
                 count: countOf('CHECKED_IN'),
                 selected: _filter == 'CHECKED_IN',
                 onTap: () => setState(() => _filter = 'CHECKED_IN'),
+              ),
+              _Tab(
+                label: 'Fournies',
+                count: countOf('FULFILLED'),
+                selected: _filter == 'FULFILLED',
+                onTap: () => setState(() => _filter = 'FULFILLED'),
               ),
             ],
           ),
@@ -553,6 +579,7 @@ class _Empty extends StatelessWidget {
         'Aucune demande reçue.\nLes nouvelles réservations apparaîtront ici.',
       'UPCOMING' => 'Aucun séjour confirmé à venir.',
       'CHECKED_IN' => 'Aucun client actuellement sur place.',
+      'FULFILLED' => 'Aucune réservation fournie pour le moment.',
       _ => 'Aucune réservation pour le moment.',
     };
     return Center(

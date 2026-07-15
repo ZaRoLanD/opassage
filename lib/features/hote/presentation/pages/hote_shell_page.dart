@@ -15,8 +15,13 @@ import 'package:opassage/features/hote/presentation/widgets/hote_bottom_nav_bar.
 /// (index 4) réutilise la page profil existante.
 class HoteShellPage extends StatefulWidget {
   final int initialIndex;
+  final String? initialFilter;
 
-  const HoteShellPage({super.key, this.initialIndex = 0});
+  const HoteShellPage({
+    super.key,
+    this.initialIndex = 0,
+    this.initialFilter,
+  });
 
   @override
   State<HoteShellPage> createState() => _HoteShellPageState();
@@ -24,6 +29,7 @@ class HoteShellPage extends StatefulWidget {
 
 class _HoteShellPageState extends State<HoteShellPage> {
   late int _index = widget.initialIndex;
+  late String? _reservationsFilter = widget.initialFilter;
   DateTime? _lastBackPress;
 
   @override
@@ -31,6 +37,10 @@ class _HoteShellPageState extends State<HoteShellPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialIndex != widget.initialIndex) {
       _index = widget.initialIndex;
+    }
+    if (widget.initialFilter != null &&
+        widget.initialFilter != oldWidget.initialFilter) {
+      _reservationsFilter = widget.initialFilter;
     }
   }
 
@@ -84,7 +94,10 @@ class _HoteShellPageState extends State<HoteShellPage> {
           index: _index > 2 ? _index - 1 : _index,
           children: [
             const HoteHomePage(),
-            HoteReservationsPage(onBackToHome: _goHomeTab),
+            HoteReservationsPage(
+              onBackToHome: _goHomeTab,
+              initialFilter: _reservationsFilter,
+            ),
             HoteWalletPage(onBackToHome: _goHomeTab),
             const HoteProfileMenuPage(wrapBackHandler: false),
           ],
