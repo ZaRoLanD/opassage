@@ -9,6 +9,6 @@
     <item>
         <bitmap
             android:gravity="center"
-            android:src="@drawable/logo_jaune" />
+            android:src="@drawable/small_logo" />
     </item>
 </layer-list>

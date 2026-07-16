@@ -28,6 +28,20 @@ class AuthRemoteDatasource {
     );
   }
 
+  Future<ApiResponse<AuthResponseDto>> loginWithGoogle({
+    required String firebaseIdToken,
+  }) async {
+    final response = await _dio.post(
+      '/auth/google',
+      data: {'firebaseIdToken': firebaseIdToken},
+    );
+
+    return ApiResponse.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => AuthResponseDto.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
   /// GET /auth/me — retourne AuthResponseDto (même structure que login)
   /// On en extrait uniquement le User
 
@@ -138,6 +152,24 @@ class AuthRemoteDatasource {
     );
     if (!apiResponse.success || apiResponse.data == null) {
       throw Exception(apiResponse.message ?? 'Vérification email impossible');
+    }
+    return apiResponse.data!;
+  }
+
+  Future<VerificationStatus> confirmFirebasePhone({
+    required String firebaseIdToken,
+  }) async {
+    final response = await _dio.post(
+      '/auth/verification/phone/firebase',
+      data: {'firebaseIdToken': firebaseIdToken},
+    );
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(
+          apiResponse.message ?? 'Verification telephone impossible');
     }
     return apiResponse.data!;
   }
@@ -262,7 +294,8 @@ class AuthRemoteDatasource {
 
     final data = response.data as Map<String, dynamic>;
     if (data['success'] != true) {
-      throw Exception(data['message']?.toString() ?? 'Réinitialisation impossible');
+      throw Exception(
+          data['message']?.toString() ?? 'Réinitialisation impossible');
     }
   }
 }

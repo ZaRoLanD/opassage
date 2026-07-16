@@ -106,7 +106,8 @@ class _HoteWithdrawalRequestPageState
                   ),
                   error: (error, _) => _ErrorBox(
                     message: hoteFriendlyError(error),
-                    onRetry: () => ref.invalidate(hoteWithdrawalMethodsProvider),
+                    onRetry: () =>
+                        ref.invalidate(hoteWithdrawalMethodsProvider),
                   ),
                   data: (methods) => _buildForm(methods, available),
                 ),
@@ -121,8 +122,9 @@ class _HoteWithdrawalRequestPageState
   Widget _buildForm(List<WithdrawalMethod> methods, double available) {
     final mobileMethods =
         methods.where((method) => method.isMobileMoney).toList(growable: false);
-    final bankMethods =
-        methods.where((method) => method.isBankTransfer).toList(growable: false);
+    final bankMethods = methods
+        .where((method) => method.isBankTransfer)
+        .toList(growable: false);
     final selected = _selectedMethod(methods);
 
     if (_selectedCode == null && methods.isNotEmpty) {
@@ -295,6 +297,9 @@ class _HoteWithdrawalRequestPageState
         if (method.isBankTransfer) 'ribIban': _ribIban.text.trim(),
       });
       ref.invalidate(hoteWalletBalanceProvider);
+      ref.invalidate(hoteWalletTransactionsProvider);
+      ref.invalidate(hoteWalletTransactionsPagerProvider);
+      ref.invalidate(hoteDashboardProvider);
       if (!mounted) return;
       ToastService.success(context, 'Demande de retrait envoyée.');
       context.goBack(AppRoutes.hoteWalletTab);

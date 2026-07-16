@@ -90,8 +90,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       next.whenOrNull(
         authenticated: (user) {
           ToastService.success(context, 'Connexion réussie');
-          context.go(
-              user.isVerified ? homeRouteFor(user) : AppRoutes.accountVerification);
+          context.go(user.isVerified
+              ? homeRouteFor(user)
+              : AppRoutes.accountVerification);
         },
       );
     });
@@ -250,8 +251,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () =>
-                            context.push(AppRoutes.forgotPassword),
+                        onPressed: () => context.push(AppRoutes.forgotPassword),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 0,
@@ -348,14 +348,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                         const SizedBox(width: 16),
                         _SocialButton(
-                          onTap: () {},
-                          child: const Text(
-                            'G',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF4285F4),
-                            ),
+                          onTap: authState.maybeWhen(
+                            loading: () => () {},
+                            orElse: () => () {
+                              ref
+                                  .read(authNotifierProvider.notifier)
+                                  .loginWithGoogle();
+                            },
+                          ),
+                          child: Image.asset(
+                            'assets/images/google-logo.png',
+                            width: 28,
+                            height: 28,
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ],

@@ -18,4 +18,22 @@ class NotificationRepository {
   Future<void> markAllAsRead() => _datasource.markAllAsRead();
 
   Future<void> deleteNotification(String id) => _datasource.delete(id);
+
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+    String? appVersion,
+  }) {
+    return _datasource.registerDeviceToken(
+      token: token,
+      platform: platform,
+      deviceId: deviceId,
+      appVersion: appVersion,
+    );
+  }
+
+  Future<void> deactivateDeviceToken(String token) {
+    return _datasource.deactivateDeviceToken(token);
+  }
 }

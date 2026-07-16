@@ -85,6 +85,25 @@ class AuthRepository {
     }
   }
 
+  Future<(AuthSession?, Failure?)> loginWithGoogle({
+    required String firebaseIdToken,
+  }) async {
+    try {
+      final response = await _datasource.loginWithGoogle(
+        firebaseIdToken: firebaseIdToken,
+      );
+
+      return _openSessionFromAuthResponse(
+        response,
+        fallbackMessage: 'Connexion Google impossible',
+      );
+    } on DioException catch (e) {
+      return (null, _mapDioError(e));
+    } catch (_) {
+      return (null, const UnknownFailure());
+    }
+  }
+
   Future<(AuthSession?, Failure?)> register({
     required String firstName,
     required String lastName,
@@ -155,6 +174,60 @@ class AuthRepository {
       return (null, const UnknownFailure());
     }
   }
+
+  Future<(AuthSession?, Failure?)> _openSessionFromAuthResponse(
+    dynamic response, {
+    required String fallbackMessage,
+  }) async {
+    if (!response.success || response.data == null) {
+      return (
+        null,
+        ApiFailure(
+          response.message ?? fallbackMessage,
+          errorCode: response.error,
+        )
+      );
+    }
+
+    final dto = response.data!;
+
+    if (dto.accessToken == null || dto.refreshToken == null) {
+      return (null, const ApiFailure('Tokens manquants dans la réponse'));
+    }
+
+    final roles = RoleMapper.fromList(dto.roles);
+
+    if (roles.isEmpty) {
+      return (null, const ApiFailure('Aucun rôle valide reçu du serveur'));
+    }
+
+    final user = User(
+      id: dto.userId,
+      email: dto.email,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      phoneNumber: dto.phoneNumber,
+      profilePhotoUrl: dto.profilePhotoUrl,
+      isVerified: dto.isVerified,
+      emailVerified: dto.emailVerified,
+      phoneVerified: dto.phoneVerified,
+      roles: roles,
+    );
+
+    final session = AuthSession(
+      user: user,
+      accessToken: dto.accessToken!,
+      refreshToken: dto.refreshToken!,
+    );
+
+    await _sessionManager.openSession(
+      accessToken: dto.accessToken!,
+      refreshToken: dto.refreshToken!,
+      user: user,
+    );
+
+    return (session, null);
+  }
   // ── GET /auth/me ─────────────────────────────────
 
   Future<User> getCurrentUser() async {
@@ -166,6 +239,13 @@ class AuthRepository {
 
   Future<User> confirmFirebaseEmail() async {
     final status = await _datasource.confirmFirebaseEmail();
+    return _applyVerificationStatus(status);
+  }
+
+  Future<User> confirmFirebasePhone(String firebaseIdToken) async {
+    final status = await _datasource.confirmFirebasePhone(
+      firebaseIdToken: firebaseIdToken,
+    );
     return _applyVerificationStatus(status);
   }
 

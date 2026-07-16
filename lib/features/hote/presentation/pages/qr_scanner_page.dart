@@ -40,7 +40,9 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
       final reservationNumber =
           await ref.read(hoteRepositoryProvider).scanQr(token);
       ref.invalidate(hoteReservationsProvider);
+      ref.invalidate(hoteReservationsPagerProvider);
       ref.invalidate(hoteStatsProvider);
+      ref.invalidate(hoteDashboardProvider);
       if (!mounted) return;
       await _showResult(
         success: true,
@@ -118,8 +120,9 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
                   onPressed: () => Navigator.pop(context),
                 ),
                 _ScannerIconButton(
-                  tooltip:
-                      _torchEnabled ? 'Desactiver la lampe' : 'Activer la lampe',
+                  tooltip: _torchEnabled
+                      ? 'Desactiver la lampe'
+                      : 'Activer la lampe',
                   icon: _torchEnabled
                       ? Icons.flashlight_on_outlined
                       : Icons.flashlight_off_outlined,

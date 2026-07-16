@@ -31,6 +31,21 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
   late String _filter = widget.initialFilter ?? 'ALL';
   String _search = '';
   final Set<String> _busy = {};
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_loadMoreNearBottom);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_loadMoreNearBottom)
+      ..dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant HoteReservationsPage oldWidget) {
@@ -41,14 +56,22 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
     }
   }
 
+  void _loadMoreNearBottom() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.extentAfter < 360) {
+      ref.read(hoteReservationsPagerProvider.notifier).loadMore();
+    }
+  }
+
   List<HostReservation> _apply(List<HostReservation> all) {
     var items = switch (_filter) {
       'PENDING' => all.where((r) => r.status == 'PENDING'),
-      'UPCOMING' => all
-          .where((r) => r.status == 'APPROVED' || r.status == 'CONFIRMED'),
+      'UPCOMING' =>
+        all.where((r) => r.status == 'APPROVED' || r.status == 'CONFIRMED'),
       'CHECKED_IN' => all.where((r) => r.status == 'CHECKED_IN'),
-      'FULFILLED' => all.where(
-          (r) => r.status == 'CHECKED_IN' || r.status == 'COMPLETED'),
+      'FULFILLED' =>
+        all.where((r) => r.status == 'CHECKED_IN' || r.status == 'COMPLETED'),
       _ => all.whereType<HostReservation>(),
     };
     final q = _search.trim().toLowerCase();
@@ -117,7 +140,9 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
       await action();
       if (mounted) ToastService.success(context, successMessage);
       ref.invalidate(hoteReservationsProvider);
+      ref.invalidate(hoteReservationsPagerProvider);
       ref.invalidate(hoteStatsProvider);
+      ref.invalidate(hoteDashboardProvider);
     } catch (e) {
       if (mounted) {
         ToastService.error(
@@ -130,20 +155,18 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final reservations = ref.watch(hoteReservationsProvider);
-    final all = reservations.valueOrNull ?? const <HostReservation>[];
+    final reservations = ref.watch(hoteReservationsPagerProvider);
+    final page = reservations.valueOrNull;
+    final all = page?.items ?? const <HostReservation>[];
 
     int countOf(String filter) => switch (filter) {
           'PENDING' => all.where((r) => r.status == 'PENDING').length,
           'UPCOMING' => all
-              .where(
-                  (r) => r.status == 'APPROVED' || r.status == 'CONFIRMED')
+              .where((r) => r.status == 'APPROVED' || r.status == 'CONFIRMED')
               .length,
-          'CHECKED_IN' =>
-            all.where((r) => r.status == 'CHECKED_IN').length,
+          'CHECKED_IN' => all.where((r) => r.status == 'CHECKED_IN').length,
           'FULFILLED' => all
-              .where((r) =>
-                  r.status == 'CHECKED_IN' || r.status == 'COMPLETED')
+              .where((r) => r.status == 'CHECKED_IN' || r.status == 'COMPLETED')
               .length,
           _ => all.length,
         };
@@ -219,25 +242,44 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
                 child: CircularProgressIndicator(color: AppColors.primary)),
             error: (e, _) => _ErrorRetry(
               message: hoteFriendlyError(e),
-              onRetry: () => ref.invalidate(hoteReservationsProvider),
+              onRetry: () => ref.invalidate(hoteReservationsPagerProvider),
             ),
-            data: (data) {
-              final items = _apply(data);
-              if (items.isEmpty) return _Empty(filter: _filter);
+            data: (page) {
+              final items = _apply(page.items);
+              if (items.isEmpty && !page.hasMore) {
+                return _Empty(filter: _filter);
+              }
               return RefreshIndicator(
                 color: AppColors.primary,
                 onRefresh: () async =>
-                    ref.refresh(hoteReservationsProvider.future),
+                    ref.refresh(hoteReservationsPagerProvider.future),
                 child: ListView.separated(
+                  controller: _scrollController,
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  itemCount: items.length,
+                  itemCount: items.length +
+                      (page.hasMore ||
+                              page.isLoadingMore ||
+                              page.loadMoreError != null
+                          ? 1
+                          : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _ReservationCard(
-                    reservation: items[i],
-                    busy: _busy.contains(items[i].id),
-                    onApprove: () => _approve(items[i]),
-                    onReject: () => _reject(items[i]),
-                  ),
+                  itemBuilder: (context, i) {
+                    if (i >= items.length) {
+                      return _LoadMoreTile(
+                        loading: page.isLoadingMore,
+                        error: page.loadMoreError,
+                        onRetry: () => ref
+                            .read(hoteReservationsPagerProvider.notifier)
+                            .loadMore(),
+                      );
+                    }
+                    return _ReservationCard(
+                      reservation: items[i],
+                      busy: _busy.contains(items[i].id),
+                      onApprove: () => _approve(items[i]),
+                      onReject: () => _reject(items[i]),
+                    );
+                  },
                 ),
               );
             },
@@ -266,59 +308,57 @@ class _Tab extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      splashColor: AppColors.primary.withValues(alpha: 0.1),
-      child: Padding(
-        padding: const EdgeInsets.only(right: 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight:
-                        selected ? FontWeight.w800 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '$count',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        splashColor: AppColors.primary.withValues(alpha: 0.1),
+        child: Padding(
+          padding: const EdgeInsets.only(right: 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Container(
-              height: 3,
-              width: 40,
-              decoration: BoxDecoration(
-                color:
-                    selected ? AppColors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+                  const SizedBox(width: 5),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Container(
+                height: 3,
+                width: 40,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -356,169 +396,169 @@ class _ReservationCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 110,
-                  height: 96,
-                  child: photo != null
-                      ? Image.network(photo, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const _PhotoFallback())
-                      : const _PhotoFallback(),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 110,
+                    height: 96,
+                    child: photo != null
+                        ? Image.network(photo,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const _PhotoFallback())
+                        : const _PhotoFallback(),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            r.establishmentName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                        if (pricing != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.accent,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
                             child: Text(
-                              pricing,
+                              r.establishmentName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
                                 color: AppColors.primary,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    _Bullet(r.roomName),
-                    if (r.checkInAt != null && r.checkOutAt != null)
-                      _Bullet(
-                        '${shortDateFormat.format(r.checkInAt!)} ${timeFormat.format(r.checkInAt!)}'
-                        ' → ${shortDateFormat.format(r.checkOutAt!)} ${timeFormat.format(r.checkOutAt!)} ${durationLabel(r)}',
+                          if (pricing != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.accent,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                pricing,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    _Bullet(r.opasseurName +
-                        (r.opasseurPhone != null
-                            ? ' · ${r.opasseurPhone}'
-                            : '')),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const Divider(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${fcfaFormat.format(r.totalAmount)} FCFA',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule,
-                            size: 12, color: AppColors.textSecondary),
-                        const SizedBox(width: 3),
-                        Text(
-                          emittedAgo(r.createdAt),
-                          style: const TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.textSecondary),
+                      const SizedBox(height: 4),
+                      _Bullet(r.roomName),
+                      if (r.checkInAt != null && r.checkOutAt != null)
+                        _Bullet(
+                          '${shortDateFormat.format(r.checkInAt!)} ${timeFormat.format(r.checkInAt!)}'
+                          ' → ${shortDateFormat.format(r.checkOutAt!)} ${timeFormat.format(r.checkOutAt!)} ${durationLabel(r)}',
                         ),
-                      ],
-                    ),
-                  ],
+                      _Bullet(r.opasseurName +
+                          (r.opasseurPhone != null
+                              ? ' · ${r.opasseurPhone}'
+                              : '')),
+                    ],
+                  ),
                 ),
-              ),
-              if (r.isPending)
-                busy
-                    ? const SizedBox(
-                        height: 26,
-                        width: 26,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: AppColors.primary),
-                      )
-                    : Row(
+              ],
+            ),
+            const Divider(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${fcfaFormat.format(r.totalAmount)} FCFA',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Row(
                         children: [
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: AppColors.accent,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12),
-                            ),
-                            onPressed: onApprove,
-                            icon: const Icon(Icons.check, size: 16),
-                            label: const Text('Disponible',
-                                style: TextStyle(fontSize: 12.5)),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.accent,
-                              foregroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12),
-                            ),
-                            onPressed: onReject,
-                            icon: const Icon(Icons.close, size: 16),
-                            label: const Text('Indisponible',
-                                style: TextStyle(fontSize: 12.5)),
+                          const Icon(Icons.schedule,
+                              size: 12, color: AppColors.textSecondary),
+                          const SizedBox(width: 3),
+                          Text(
+                            emittedAgo(r.createdAt),
+                            style: const TextStyle(
+                                fontSize: 11.5, color: AppColors.textSecondary),
                           ),
                         ],
-                      )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    r.status == 'APPROVED'
-                        ? 'En attente de paiement / confirmation'
-                        : statusLabels[r.status] ?? r.status,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-        ],
-      ),
+                if (r.isPending)
+                  busy
+                      ? const SizedBox(
+                          height: 26,
+                          width: 26,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: AppColors.primary),
+                        )
+                      : Row(
+                          children: [
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: AppColors.accent,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: onApprove,
+                              icon: const Icon(Icons.check, size: 16),
+                              label: const Text('Disponible',
+                                  style: TextStyle(fontSize: 12.5)),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.accent,
+                                foregroundColor: AppColors.primary,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onPressed: onReject,
+                              icon: const Icon(Icons.close, size: 16),
+                              label: const Text('Indisponible',
+                                  style: TextStyle(fontSize: 12.5)),
+                            ),
+                          ],
+                        )
+                else
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      r.status == 'APPROVED'
+                          ? 'En attente de paiement / confirmation'
+                          : statusLabels[r.status] ?? r.status,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -538,15 +578,14 @@ class _Bullet extends StatelessWidget {
         children: [
           const Text('·  ',
               style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w900)),
+                  color: AppColors.textSecondary, fontWeight: FontWeight.w900)),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 12.5, color: AppColors.textPrimary),
+              style:
+                  const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
             ),
           ),
         ],
@@ -600,6 +639,50 @@ class _Empty extends StatelessWidget {
   }
 }
 
+class _LoadMoreTile extends StatelessWidget {
+  final bool loading;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  const _LoadMoreTile({
+    required this.loading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (error != null) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Charger la suite'),
+        ),
+      );
+    }
+
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: TextButton(
+        onPressed: onRetry,
+        child: const Text('Charger la suite'),
+      ),
+    );
+  }
+}
+
 class _ErrorRetry extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
@@ -619,8 +702,7 @@ class _ErrorRetry extends StatelessWidget {
                 style: const TextStyle(color: AppColors.textSecondary)),
             const SizedBox(height: 12),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(backgroundColor: AppColors.primary),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
               onPressed: onRetry,
               child: const Text('Réessayer'),
             ),

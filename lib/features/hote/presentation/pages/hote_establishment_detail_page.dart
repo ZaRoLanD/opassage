@@ -18,7 +18,8 @@ class HoteEstablishmentDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final initial = establishment;
     if (initial == null) {
-      return _MissingEstablishment(onBack: () => context.goBack(AppRoutes.hoteHome));
+      return _MissingEstablishment(
+          onBack: () => context.goBack(AppRoutes.hoteHome));
     }
 
     final detail = ref.watch(hoteEstablishmentDetailProvider(initial.id));
@@ -47,7 +48,8 @@ class HoteEstablishmentDetailPage extends ConsumerWidget {
         error: (error, _) => _DetailScaffold(
           establishment: initial,
           body: _ErrorPanel(
-            message: hoteFriendlyError(error, fallback: 'Residence indisponible'),
+            message:
+                hoteFriendlyError(error, fallback: 'Residence indisponible'),
             onRetry: () => ref.invalidate(
               hoteEstablishmentDetailProvider(initial.id),
             ),
@@ -131,7 +133,9 @@ class _DetailContent extends StatelessWidget {
         const SizedBox(height: 14),
         _InfoCard(
           children: [
-            _InfoLine(label: 'Type', value: _typeLabel(establishment.establishmentType)),
+            _InfoLine(
+                label: 'Type',
+                value: _typeLabel(establishment.establishmentType)),
             _InfoLine(label: 'Localisation', value: location),
             _InfoLine(label: 'Adresse', value: establishment.address),
             _InfoLine(
@@ -215,7 +219,8 @@ class _EditEstablishmentSheet extends ConsumerStatefulWidget {
 class _EditEstablishmentSheetState
     extends ConsumerState<_EditEstablishmentSheet> {
   late final _name = TextEditingController(text: widget.establishment.name);
-  late final _city = TextEditingController(text: widget.establishment.city ?? '');
+  late final _city =
+      TextEditingController(text: widget.establishment.city ?? '');
   late final _neighborhood =
       TextEditingController(text: widget.establishment.neighborhood ?? '');
   late final _address =
@@ -269,6 +274,8 @@ class _EditEstablishmentSheetState
         },
       );
       ref.invalidate(hoteEstablishmentsProvider);
+      ref.invalidate(hoteEstablishmentsPagerProvider);
+      ref.invalidate(hoteDashboardProvider);
       ref.invalidate(hoteEstablishmentDetailProvider(widget.establishment.id));
       if (!mounted) return;
       ToastService.success(context, 'Residence modifiee.');

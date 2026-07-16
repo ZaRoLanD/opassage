@@ -34,19 +34,15 @@ class HoteRemoteDatasource {
     return content.whereType<Map<String, dynamic>>().toList(growable: false);
   }
 
-  /// Chambres de l'hôte — liste simple (non paginée).
-  Future<List<Map<String, dynamic>>> getMyRooms() async {
-    final response = await _dio.get('/rooms/my');
-    final apiResponse = ApiResponse<List<dynamic>>.fromJson(
-      response.data as Map<String, dynamic>,
-      (json) => json as List<dynamic>,
+  Future<List<Map<String, dynamic>>> getMyRooms({
+    int page = 0,
+    int size = 20,
+  }) async {
+    final response = await _dio.get(
+      '/rooms/my/page',
+      queryParameters: {'page': page, 'size': size, 'sort': 'createdAt,desc'},
     );
-    if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Espaces indisponibles');
-    }
-    return apiResponse.data!
-        .whereType<Map<String, dynamic>>()
-        .toList(growable: false);
+    return _content(_unwrap(response, 'Espaces indisponibles'));
   }
 
   /// Équipements applicables aux établissements (ESTABLISHMENT + BOTH).
@@ -62,8 +58,7 @@ class HoteRemoteDatasource {
     return apiResponse.data!
         .whereType<Map<String, dynamic>>()
         .where((f) =>
-            f['applicableTo'] == 'ESTABLISHMENT' ||
-            f['applicableTo'] == 'BOTH')
+            f['applicableTo'] == 'ESTABLISHMENT' || f['applicableTo'] == 'BOTH')
         .toList(growable: false);
   }
 
@@ -122,6 +117,11 @@ class HoteRemoteDatasource {
     return _unwrap(response, 'Solde indisponible');
   }
 
+  Future<Map<String, dynamic>> getDashboard() async {
+    final response = await _dio.get('/hote/dashboard');
+    return _unwrap(response, 'Tableau de bord indisponible');
+  }
+
   Future<List<Map<String, dynamic>>> getWithdrawalMethods() async {
     final response = await _dio.get('/payment-methods/withdrawal-eligible');
     final apiResponse = ApiResponse<List<dynamic>>.fromJson(
@@ -137,11 +137,12 @@ class HoteRemoteDatasource {
   }
 
   Future<List<Map<String, dynamic>>> getWalletTransactions({
-    int size = 100,
+    int page = 0,
+    int size = 20,
   }) async {
     final response = await _dio.get(
       '/wallet/me/transactions',
-      queryParameters: {'page': 0, 'size': size, 'sort': 'createdAt,desc'},
+      queryParameters: {'page': page, 'size': size, 'sort': 'createdAt,desc'},
     );
     return _content(_unwrap(response, 'Transactions indisponibles'));
   }
@@ -159,11 +160,12 @@ class HoteRemoteDatasource {
   }
 
   Future<List<Map<String, dynamic>>> getMyEstablishments({
-    int size = 100,
+    int page = 0,
+    int size = 20,
   }) async {
     final response = await _dio.get(
       '/establishments/my',
-      queryParameters: {'page': 0, 'size': size},
+      queryParameters: {'page': page, 'size': size},
     );
     return _content(_unwrap(response, 'Établissements indisponibles'));
   }
@@ -224,7 +226,7 @@ class HoteRemoteDatasource {
 
   Future<List<Map<String, dynamic>>> getReservations({
     int page = 0,
-    int size = 50,
+    int size = 20,
   }) async {
     final response = await _dio.get(
       '/reservations/host',
@@ -245,9 +247,7 @@ class HoteRemoteDatasource {
   Future<void> reject(String reservationId, {String? comment}) async {
     final response = await _dio.put(
       '/reservations/$reservationId/reject',
-      data: comment != null && comment.isNotEmpty
-          ? {'comment': comment}
-          : null,
+      data: comment != null && comment.isNotEmpty ? {'comment': comment} : null,
     );
     _unwrap(response, 'Échec du rejet');
   }

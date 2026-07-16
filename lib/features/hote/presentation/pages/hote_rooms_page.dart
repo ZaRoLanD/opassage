@@ -26,10 +26,33 @@ class HoteRoomsPage extends ConsumerStatefulWidget {
 class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
   String _search = '';
   String? _typeFilter; // null = tous, HOTEL, RESIDENCE_MEUBLEE
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_loadMoreNearBottom);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_loadMoreNearBottom)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _loadMoreNearBottom() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.extentAfter < 360) {
+      ref.read(hoteRoomsPagerProvider.notifier).loadMore();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rooms = ref.watch(hoteRoomsProvider);
+    final rooms = ref.watch(hoteRoomsPagerProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -59,8 +82,8 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                           ? AppColors.grey
                           : AppColors.accent,
                     ),
-                    onSelected: (v) => setState(
-                        () => _typeFilter = v == 'ALL' ? null : v),
+                    onSelected: (v) =>
+                        setState(() => _typeFilter = v == 'ALL' ? null : v),
                     itemBuilder: (ctx) => [
                       _typeItem('ALL', 'Tous les types',
                           selected: _typeFilter == null),
@@ -95,8 +118,7 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
           Expanded(
             child: rooms.when(
               loading: () => const Center(
-                  child:
-                      CircularProgressIndicator(color: AppColors.primary)),
+                  child: CircularProgressIndicator(color: AppColors.primary)),
               error: (e, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -106,23 +128,22 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                       Text(
                         hoteFriendlyError(e, fallback: 'Espaces indisponibles'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            color: AppColors.textSecondary),
+                        style: const TextStyle(color: AppColors.textSecondary),
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
                         style: FilledButton.styleFrom(
                             backgroundColor: AppColors.primary),
-                        onPressed: () =>
-                            ref.invalidate(hoteRoomsProvider),
+                        onPressed: () => ref.invalidate(hoteRoomsPagerProvider),
                         child: const Text('Réessayer'),
                       ),
                     ],
                   ),
                 ),
               ),
-              data: (all) {
+              data: (page) {
                 final q = _search.trim().toLowerCase();
+                final all = page.items;
                 var items = _typeFilter == null
                     ? all
                     : all
@@ -132,13 +153,9 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                   items = items
                       .where((r) =>
                           r.name.toLowerCase().contains(q) ||
-                          r.establishmentName
-                              .toLowerCase()
-                              .contains(q) ||
+                          r.establishmentName.toLowerCase().contains(q) ||
                           (r.city ?? '').toLowerCase().contains(q) ||
-                          (r.neighborhood ?? '')
-                              .toLowerCase()
-                              .contains(q))
+                          (r.neighborhood ?? '').toLowerCase().contains(q))
                       .toList();
                 }
                 if (items.isEmpty) {
@@ -154,8 +171,8 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                               ? "Aucun espace enregistré pour le moment."
                               : 'Aucun espace ne correspond à « $_search ».',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              color: AppColors.textSecondary),
+                          style:
+                              const TextStyle(color: AppColors.textSecondary),
                         ),
                       ],
                     ),
@@ -164,13 +181,29 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
                 return RefreshIndicator(
                   color: AppColors.primary,
                   onRefresh: () async =>
-                      ref.invalidate(hoteRoomsProvider),
+                      ref.refresh(hoteRoomsPagerProvider.future),
                   child: ListView.separated(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, i) => _RoomCard(items[i]),
+                    itemCount: items.length +
+                        (page.hasMore ||
+                                page.isLoadingMore ||
+                                page.loadMoreError != null
+                            ? 1
+                            : 0),
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) {
+                      if (i >= items.length) {
+                        return _LoadMoreTile(
+                          loading: page.isLoadingMore,
+                          error: page.loadMoreError,
+                          onRetry: () => ref
+                              .read(hoteRoomsPagerProvider.notifier)
+                              .loadMore(),
+                        );
+                      }
+                      return _RoomCard(items[i]);
+                    },
                   ),
                 );
               },
@@ -200,6 +233,50 @@ PopupMenuItem<String> _typeItem(String value, String label,
   );
 }
 
+class _LoadMoreTile extends StatelessWidget {
+  final bool loading;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  const _LoadMoreTile({
+    required this.loading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (error != null) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Charger la suite'),
+        ),
+      );
+    }
+
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: TextButton(
+        onPressed: onRetry,
+        child: const Text('Charger la suite'),
+      ),
+    );
+  }
+}
+
 class _RoomCard extends ConsumerWidget {
   final HostRoom room;
 
@@ -209,9 +286,8 @@ class _RoomCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ImageUrl.resolve(room.coverPhotoUrl);
     final pricing = room.mainPricing;
-    final location = [room.neighborhood, room.city]
-        .whereType<String>()
-        .join(', ');
+    final location =
+        [room.neighborhood, room.city].whereType<String>().join(', ');
 
     return Dismissible(
       key: ValueKey('host-room-${room.id}'),
@@ -226,162 +302,159 @@ class _RoomCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 130,
-                  height: 104,
-                  child: photo != null
-                      ? Image.network(photo, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const _PhotoFallback())
-                      : const _PhotoFallback(),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: 130,
-                child: Text(
-                  room.establishmentName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  room.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 130,
+                    height: 104,
+                    child: photo != null
+                        ? Image.network(photo,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const _PhotoFallback())
+                        : const _PhotoFallback(),
                   ),
                 ),
-                if (location.isNotEmpty)
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on,
-                          size: 14, color: AppColors.primary),
-                      const SizedBox(width: 2),
-                      Expanded(
-                        child: Text(
-                          location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: 130,
+                  child: Text(
+                    room.establishmentName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
                   ),
-                const SizedBox(height: 4),
-                if (pricing != null)
-                  Text.rich(
-                    TextSpan(
-                      text:
-                          '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 17,
-                      ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    room.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
+                  ),
+                  if (location.isNotEmpty)
+                    Row(
                       children: [
-                        TextSpan(
-                          text: pricing.unitLabel,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
+                        const Icon(Icons.location_on,
+                            size: 14, color: AppColors.primary),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: AppColors.textSecondary),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                const SizedBox(height: 8),
-                if (room.features.isNotEmpty)
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: room.features
-                        .take(5)
-                        .map(
-                          (f) => Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              f,
-                              style: const TextStyle(
-                                color: AppColors.accent,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
+                  const SizedBox(height: 4),
+                  if (pricing != null)
+                    Text.rich(
+                      TextSpan(
+                        text: '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 17,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: pricing.unitLabel,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
                             ),
                           ),
-                        )
-                        .toList(),
-                  ),
-                const SizedBox(height: 8),
-                Text(
-                  '${room.capacity} adulte${room.capacity > 1 ? 's' : ''}',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => context
-                          .push(AppRoutes.roomDetailPath(room.id)),
-                      icon: const Icon(Icons.help_outline, size: 16),
-                      label: const Text('Détails'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8),
+                        ],
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: () => ToastService.info(context,
-                          'Modification des espaces — bientôt disponible'),
-                      icon: const Icon(Icons.edit_note, size: 18),
-                      label: const Text('Modifier'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8),
-                      ),
+                  const SizedBox(height: 8),
+                  if (room.features.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: room.features
+                          .take(5)
+                          .map(
+                            (f) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                f,
+                                style: const TextStyle(
+                                  color: AppColors.accent,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
                     ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    '${room.capacity} adulte${room.capacity > 1 ? 's' : ''}',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            context.push(AppRoutes.roomDetailPath(room.id)),
+                        icon: const Icon(Icons.help_outline, size: 16),
+                        label: const Text('Détails'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => ToastService.info(context,
+                            'Modification des espaces — bientôt disponible'),
+                        icon: const Icon(Icons.edit_note, size: 18),
+                        label: const Text('Modifier'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -417,7 +490,10 @@ class _RoomCard extends ConsumerWidget {
     try {
       await ref.read(hoteRepositoryProvider).deleteRoom(room.id);
       ref.invalidate(hoteRoomsProvider);
+      ref.invalidate(hoteRoomsPagerProvider);
       ref.invalidate(hoteEstablishmentsProvider);
+      ref.invalidate(hoteEstablishmentsPagerProvider);
+      ref.invalidate(hoteDashboardProvider);
       if (context.mounted) {
         ToastService.success(context, 'Espace supprimé.');
       }

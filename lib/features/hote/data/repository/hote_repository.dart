@@ -27,13 +27,19 @@ class HoteRepository {
           String establishmentId, List<String> filePaths) =>
       _datasource.uploadEstablishmentPhotos(establishmentId, filePaths);
 
-  Future<List<HostRoom>> getMyRooms() async =>
-      (await _datasource.getMyRooms())
+  Future<List<HostRoom>> getMyRooms({
+    int page = 0,
+    int size = 20,
+  }) async =>
+      (await _datasource.getMyRooms(page: page, size: size))
           .map(HostRoom.fromJson)
           .toList(growable: false);
 
   Future<WalletBalance> getWalletBalance() async =>
       WalletBalance.fromJson(await _datasource.getWalletBalance());
+
+  Future<HostDashboard> getDashboard() async =>
+      HostDashboard.fromJson(await _datasource.getDashboard());
 
   Future<List<WithdrawalMethod>> getWithdrawalMethods() async =>
       (await _datasource.getWithdrawalMethods())
@@ -43,16 +49,22 @@ class HoteRepository {
   Future<void> createWithdrawal(Map<String, dynamic> payload) =>
       _datasource.createWithdrawal(payload);
 
-  Future<List<WalletTransaction>> getWalletTransactions() async =>
-      (await _datasource.getWalletTransactions())
+  Future<List<WalletTransaction>> getWalletTransactions({
+    int page = 0,
+    int size = 20,
+  }) async =>
+      (await _datasource.getWalletTransactions(page: page, size: size))
           .map(WalletTransaction.fromJson)
           .toList(growable: false);
 
   Future<HostStats> getStats() async =>
       HostStats.fromJson(await _datasource.getStats());
 
-  Future<List<HostEstablishment>> getMyEstablishments() async =>
-      (await _datasource.getMyEstablishments())
+  Future<List<HostEstablishment>> getMyEstablishments({
+    int page = 0,
+    int size = 20,
+  }) async =>
+      (await _datasource.getMyEstablishments(page: page, size: size))
           .map(HostEstablishment.fromJson)
           .toList(growable: false);
 
@@ -89,8 +101,11 @@ class HoteRepository {
   ) =>
       _datasource.updateRoomFeatures(roomId, payload);
 
-  Future<List<HostReservation>> getReservations() async =>
-      (await _datasource.getReservations())
+  Future<List<HostReservation>> getReservations({
+    int page = 0,
+    int size = 20,
+  }) async =>
+      (await _datasource.getReservations(page: page, size: size))
           .map(HostReservation.fromJson)
           .toList(growable: false);
 

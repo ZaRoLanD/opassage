@@ -25,6 +25,10 @@ dependencies:
   mobile_scanner: ^6.0.0
   qr_flutter: ^4.1.0
   logger: ^2.5.0
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.7.0
+  firebase_messaging: ^15.2.10
+  google_sign_in: ^6.3.0
 
   # Carte — OpenStreetMap sans clé API
   flutter_map: ^7.0.2

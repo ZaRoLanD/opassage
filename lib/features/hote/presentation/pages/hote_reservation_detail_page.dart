@@ -61,13 +61,16 @@ class _HoteReservationDetailPageState
         'Réservation rejetée.');
   }
 
-  Future<void> _run(Future<void> Function() action, String successMessage) async {
+  Future<void> _run(
+      Future<void> Function() action, String successMessage) async {
     setState(() => _busy = true);
     try {
       await action();
       if (mounted) ToastService.success(context, successMessage);
       ref.invalidate(hoteReservationsProvider);
+      ref.invalidate(hoteReservationsPagerProvider);
       ref.invalidate(hoteStatsProvider);
+      ref.invalidate(hoteDashboardProvider);
       if (mounted) context.goBack(AppRoutes.hoteHome);
     } catch (e) {
       if (mounted) {
@@ -194,7 +197,8 @@ class _Body extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: 16 / 10,
               child: photo != null
-                  ? Image.network(photo, fit: BoxFit.cover,
+                  ? Image.network(photo,
+                      fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const _PhotoFallback())
                   : const _PhotoFallback(),
             ),
@@ -274,7 +278,8 @@ class _InfoCard extends StatelessWidget {
                 ),
             ],
           ),
-          Text(r.roomName, style: const TextStyle(color: AppColors.textPrimary)),
+          Text(r.roomName,
+              style: const TextStyle(color: AppColors.textPrimary)),
           const SizedBox(height: 18),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,7 +288,8 @@ class _InfoCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Field(label: 'CATÉGORIE DE COMMANDE',
+                    _Field(
+                        label: 'CATÉGORIE DE COMMANDE',
                         value: pricingLabels[r.pricingType] ?? '—'),
                     const SizedBox(height: 14),
                     _Field(label: 'PÉRIODE', value: periodLabel(r)),

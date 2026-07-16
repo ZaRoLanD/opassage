@@ -11,12 +11,43 @@ import 'package:opassage/features/hote/presentation/utils/hote_error_message.dar
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_swipe_delete_background.dart';
 
-class HoteEstablishmentsPage extends ConsumerWidget {
+class HoteEstablishmentsPage extends ConsumerStatefulWidget {
   const HoteEstablishmentsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final establishments = ref.watch(hoteEstablishmentsProvider);
+  ConsumerState<HoteEstablishmentsPage> createState() =>
+      _HoteEstablishmentsPageState();
+}
+
+class _HoteEstablishmentsPageState
+    extends ConsumerState<HoteEstablishmentsPage> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_loadMoreNearBottom);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_loadMoreNearBottom)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _loadMoreNearBottom() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.extentAfter < 360) {
+      ref.read(hoteEstablishmentsPagerProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final establishments = ref.watch(hoteEstablishmentsPagerProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -35,7 +66,8 @@ class HoteEstablishmentsPage extends ConsumerWidget {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.primary,
-              onRefresh: () => ref.refresh(hoteEstablishmentsProvider.future),
+              onRefresh: () =>
+                  ref.refresh(hoteEstablishmentsPagerProvider.future),
               child: establishments.when(
                 loading: () => const Center(
                   child: CircularProgressIndicator(color: AppColors.primary),
@@ -55,7 +87,8 @@ class HoteEstablishmentsPage extends ConsumerWidget {
                     ),
                   ],
                 ),
-                data: (items) {
+                data: (page) {
+                  final items = page.items;
                   if (items.isEmpty) {
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -92,19 +125,80 @@ class HoteEstablishmentsPage extends ConsumerWidget {
                   }
 
                   return ListView.separated(
+                    controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                    itemCount: items.length,
+                    itemCount: items.length +
+                        (page.hasMore ||
+                                page.isLoadingMore ||
+                                page.loadMoreError != null
+                            ? 1
+                            : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) => _EstablishmentCard(
-                      establishment: items[index],
-                    ),
+                    itemBuilder: (context, index) {
+                      if (index >= items.length) {
+                        return _LoadMoreTile(
+                          loading: page.isLoadingMore,
+                          error: page.loadMoreError,
+                          onRetry: () => ref
+                              .read(hoteEstablishmentsPagerProvider.notifier)
+                              .loadMore(),
+                        );
+                      }
+                      return _EstablishmentCard(
+                        establishment: items[index],
+                      );
+                    },
                   );
                 },
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LoadMoreTile extends StatelessWidget {
+  final bool loading;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  const _LoadMoreTile({
+    required this.loading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (error != null) {
+      return Center(
+        child: TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Charger la suite'),
+        ),
+      );
+    }
+
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: TextButton(
+        onPressed: onRetry,
+        child: const Text('Charger la suite'),
       ),
     );
   }
@@ -142,95 +236,96 @@ class _EstablishmentCard extends ConsumerWidget {
           ],
         ),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-            child: photoUrl == null
-                ? Container(
-                    height: 132,
-                    color: AppColors.greyLight,
-                    child: const Center(
-                      child: Icon(
-                        Icons.apartment,
-                        color: AppColors.grey,
-                        size: 42,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(14)),
+              child: photoUrl == null
+                  ? Container(
+                      height: 132,
+                      color: AppColors.greyLight,
+                      child: const Center(
+                        child: Icon(
+                          Icons.apartment,
+                          color: AppColors.grey,
+                          size: 42,
+                        ),
                       ),
+                    )
+                  : Image.network(
+                      photoUrl,
+                      height: 132,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
-                  )
-                : Image.network(
-                    photoUrl,
-                    height: 132,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  establishment.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                if (location.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    location,
+                    establishment.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                ],
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push(
-                          AppRoutes.hoteEstablishmentDetail,
-                          extra: establishment,
-                        ),
-                        icon: const Icon(Icons.edit_note, size: 18),
-                        label: const Text('Gerer'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => context.push(
-                          AppRoutes.hoteAddRoom,
-                          extra: establishment,
-                        ),
-                        icon: const Icon(Icons.add_home_outlined, size: 18),
-                        label: const Text('Chambre'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.accent,
-                        ),
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.push(
+                            AppRoutes.hoteEstablishmentDetail,
+                            extra: establishment,
+                          ),
+                          icon: const Icon(Icons.edit_note, size: 18),
+                          label: const Text('Gerer'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => context.push(
+                            AppRoutes.hoteAddRoom,
+                            extra: establishment,
+                          ),
+                          icon: const Icon(Icons.add_home_outlined, size: 18),
+                          label: const Text('Chambre'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );
@@ -268,6 +363,8 @@ class _EstablishmentCard extends ConsumerWidget {
           .read(hoteRepositoryProvider)
           .deleteEstablishment(establishment.id);
       ref.invalidate(hoteEstablishmentsProvider);
+      ref.invalidate(hoteEstablishmentsPagerProvider);
+      ref.invalidate(hoteDashboardProvider);
       ref.invalidate(hoteRoomsProvider);
       ref.invalidate(hoteStatsProvider);
       if (context.mounted) {

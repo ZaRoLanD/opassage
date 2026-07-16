@@ -143,10 +143,9 @@ class HostEstablishment {
   });
 
   factory HostEstablishment.fromJson(Map<String, dynamic> json) {
-    final photos = (json['photos'] as List?)
-            ?.whereType<Map<String, dynamic>>()
-            .toList() ??
-        const <Map<String, dynamic>>[];
+    final photos =
+        (json['photos'] as List?)?.whereType<Map<String, dynamic>>().toList() ??
+            const <Map<String, dynamic>>[];
     final photoUrls = photos
         .map((p) => p['photoUrl']?.toString() ?? '')
         .where((url) => url.isNotEmpty)
@@ -155,28 +154,28 @@ class HostEstablishment {
         (photoUrls.isNotEmpty ? photoUrls.first : null);
 
     return HostEstablishment(
-        id: json['id'] as String,
-        name: json['name'] as String? ?? '—',
-        description: json['description'] as String?,
-        establishmentType: json['establishmentType'] as String?,
-        phoneNumber: json['phoneNumber'] as String?,
-        email: json['email'] as String?,
-        country: json['country'] as String?,
-        city: json['city'] as String?,
-        neighborhood: json['neighborhood'] as String?,
-        address: json['address'] as String?,
-        totalRooms: (json['totalRooms'] as num?)?.toInt(),
-        validationStatus: json['validationStatus'] as String? ?? 'PENDING',
-        isActive: json['isActive'] as bool? ?? false,
-        coverPhotoUrl: coverPhotoUrl,
-        photoUrls: photoUrls,
-        features: (json['features'] as List?)
-                ?.whereType<Map<String, dynamic>>()
-                .map((f) => f['featureName']?.toString() ?? '')
-                .where((name) => name.isNotEmpty)
-                .toList(growable: false) ??
-            const [],
-      );
+      id: json['id'] as String,
+      name: json['name'] as String? ?? '—',
+      description: json['description'] as String?,
+      establishmentType: json['establishmentType'] as String?,
+      phoneNumber: json['phoneNumber'] as String?,
+      email: json['email'] as String?,
+      country: json['country'] as String?,
+      city: json['city'] as String?,
+      neighborhood: json['neighborhood'] as String?,
+      address: json['address'] as String?,
+      totalRooms: (json['totalRooms'] as num?)?.toInt(),
+      validationStatus: json['validationStatus'] as String? ?? 'PENDING',
+      isActive: json['isActive'] as bool? ?? false,
+      coverPhotoUrl: coverPhotoUrl,
+      photoUrls: photoUrls,
+      features: (json['features'] as List?)
+              ?.whereType<Map<String, dynamic>>()
+              .map((f) => f['featureName']?.toString() ?? '')
+              .where((name) => name.isNotEmpty)
+              .toList(growable: false) ??
+          const [],
+    );
   }
 }
 
@@ -289,9 +288,34 @@ class HostStats {
   }
 }
 
-
 /// Chambre de l'hôte (page « Liste des espaces ») — projection du
 /// RoomResponse backend.
+class HostDashboard {
+  final WalletBalance wallet;
+  final HostStats stats;
+  final List<HostEstablishment> establishments;
+
+  const HostDashboard({
+    required this.wallet,
+    required this.stats,
+    required this.establishments,
+  });
+
+  factory HostDashboard.fromJson(Map<String, dynamic> json) => HostDashboard(
+        wallet: WalletBalance.fromJson(
+          json['wallet'] as Map<String, dynamic>? ?? const {},
+        ),
+        stats: HostStats.fromJson(
+          json['stats'] as Map<String, dynamic>? ?? const {},
+        ),
+        establishments: (json['establishments'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(HostEstablishment.fromJson)
+                .toList(growable: false) ??
+            const [],
+      );
+}
+
 class HostRoom {
   final String id;
   final String name;
@@ -322,10 +346,9 @@ class HostRoom {
   });
 
   factory HostRoom.fromJson(Map<String, dynamic> json) {
-    final photos = (json['photos'] as List?)
-            ?.whereType<Map<String, dynamic>>()
-            .toList() ??
-        const [];
+    final photos =
+        (json['photos'] as List?)?.whereType<Map<String, dynamic>>().toList() ??
+            const [];
     photos.sort((a, b) => ((a['displayOrder'] as num?)?.toInt() ?? 0)
         .compareTo((b['displayOrder'] as num?)?.toInt() ?? 0));
 
@@ -390,7 +413,6 @@ class HostRoomPricing {
         _ => '/ nuit',
       };
 }
-
 
 /// Équipement sélectionnable pour un établissement (module features).
 class EstablishmentFeatureOption {

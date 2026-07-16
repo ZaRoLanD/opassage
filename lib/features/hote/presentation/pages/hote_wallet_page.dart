@@ -36,8 +36,8 @@ class _TransactionDisplay {
 }
 
 const _transactionDisplays = {
-  'DEPOSIT_LOCKED':
-      _TransactionDisplay(Icons.inventory_2_outlined, 'Réservation confirmée', 1),
+  'DEPOSIT_LOCKED': _TransactionDisplay(
+      Icons.inventory_2_outlined, 'Réservation confirmée', 1),
   'DEPOSIT_RELEASED': _TransactionDisplay(
       Icons.lock_open_outlined, 'Séjour confirmé — fonds débloqués', 0),
   'WITHDRAWAL_PENDING':
@@ -50,7 +50,8 @@ const _transactionDisplays = {
 };
 
 _TransactionDisplay _displayFor(String type) =>
-    _transactionDisplays[type] ?? _TransactionDisplay(Icons.swap_horiz, type, 0);
+    _transactionDisplays[type] ??
+    _TransactionDisplay(Icons.swap_horiz, type, 0);
 
 class HoteWalletPage extends ConsumerStatefulWidget {
   final VoidCallback? onBackToHome;
@@ -63,13 +64,31 @@ class HoteWalletPage extends ConsumerStatefulWidget {
 
 class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
   final _search = TextEditingController();
+  final _scrollController = ScrollController();
   bool _visible = true;
   String _filter = 'ALL';
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_loadMoreNearBottom);
+  }
+
+  @override
   void dispose() {
+    _scrollController
+      ..removeListener(_loadMoreNearBottom)
+      ..dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  void _loadMoreNearBottom() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.extentAfter < 360) {
+      ref.read(hoteWalletTransactionsPagerProvider.notifier).loadMore();
+    }
   }
 
   Future<void> _openFilterSheet() async {
@@ -91,8 +110,12 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
 
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () async => ref.refresh(hoteWalletBalanceProvider.future),
+      onRefresh: () async => Future.wait([
+        ref.refresh(hoteWalletBalanceProvider.future),
+        ref.refresh(hoteWalletTransactionsPagerProvider.future),
+      ]),
       child: CustomScrollView(
+        controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -190,8 +213,7 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
                     alignment: Alignment.centerLeft,
                     child: Chip(
                       label: Text(_filterLabels[_filter]!),
-                      backgroundColor:
-                          AppColors.primary.withValues(alpha: 0.1),
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                       labelStyle: const TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.w700,
@@ -438,7 +460,7 @@ class _TransactionsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transactionsAsync = ref.watch(hoteWalletTransactionsProvider);
+    final transactionsAsync = ref.watch(hoteWalletTransactionsPagerProvider);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
@@ -458,22 +480,23 @@ class _TransactionsList extends ConsumerWidget {
           child: Column(
             children: [
               Text(
-                hoteFriendlyError(error, fallback: 'Transactions indisponibles'),
+                hoteFriendlyError(error,
+                    fallback: 'Transactions indisponibles'),
                 style: const TextStyle(color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () =>
-                    ref.invalidate(hoteWalletTransactionsProvider),
+                    ref.invalidate(hoteWalletTransactionsPagerProvider),
                 child: const Text('Reessayer'),
               ),
             ],
           ),
         ),
-        data: (all) {
+        data: (page) {
           final query = search.trim().toLowerCase();
-          final items = all.where((t) {
+          final items = page.items.where((t) {
             if (!_matchesFilter(t, filter)) return false;
             if (query.isEmpty) return true;
             return (t.description?.toLowerCase().contains(query) ?? false) ||
@@ -481,7 +504,7 @@ class _TransactionsList extends ConsumerWidget {
                 (t.reservationNumber?.toLowerCase().contains(query) ?? false);
           }).toList(growable: false);
 
-          if (items.isEmpty) {
+          if (items.isEmpty && !page.hasMore) {
             return const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
@@ -497,6 +520,19 @@ class _TransactionsList extends ConsumerWidget {
                 _TransactionTile(item: items[index]),
                 if (index != items.length - 1)
                   const Divider(height: 26, color: Color(0xFFD7D3DD)),
+              ],
+              if (page.hasMore ||
+                  page.isLoadingMore ||
+                  page.loadMoreError != null) ...[
+                if (items.isNotEmpty)
+                  const Divider(height: 26, color: Color(0xFFD7D3DD)),
+                _WalletLoadMoreTile(
+                  loading: page.isLoadingMore,
+                  error: page.loadMoreError,
+                  onRetry: () => ref
+                      .read(hoteWalletTransactionsPagerProvider.notifier)
+                      .loadMore(),
+                ),
               ],
             ],
           );
@@ -514,7 +550,11 @@ class _TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final display = _displayFor(item.transactionType);
-    final sign = display.sign > 0 ? '+ ' : display.sign < 0 ? '- ' : '';
+    final sign = display.sign > 0
+        ? '+ '
+        : display.sign < 0
+            ? '- '
+            : '';
     final amountLabel = '$sign${_fcfa.format(item.amount)} FCFA';
 
     return Row(
@@ -563,6 +603,46 @@ class _TransactionTile extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _WalletLoadMoreTile extends StatelessWidget {
+  final bool loading;
+  final Object? error;
+  final VoidCallback onRetry;
+
+  const _WalletLoadMoreTile({
+    required this.loading,
+    required this.error,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (error != null) {
+      return TextButton.icon(
+        onPressed: onRetry,
+        icon: const Icon(Icons.refresh),
+        label: const Text('Charger la suite'),
+      );
+    }
+
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    return TextButton(
+      onPressed: onRetry,
+      child: const Text('Charger la suite'),
     );
   }
 }

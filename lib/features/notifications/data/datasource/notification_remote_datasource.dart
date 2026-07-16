@@ -82,4 +82,46 @@ class NotificationRemoteDatasource {
       throw Exception(apiResponse.message ?? 'Échec de la suppression');
     }
   }
+
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceId,
+    String? appVersion,
+  }) async {
+    final response = await _dio.post(
+      '/notifications/device-tokens',
+      data: {
+        'token': token,
+        'platform': platform,
+        if (deviceId != null) 'deviceId': deviceId,
+        if (appVersion != null) 'appVersion': appVersion,
+      },
+    );
+
+    final apiResponse = ApiResponse<dynamic>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json,
+    );
+
+    if (!apiResponse.success) {
+      throw Exception(apiResponse.message ?? 'Token notification refuse');
+    }
+  }
+
+  Future<void> deactivateDeviceToken(String token) async {
+    final response = await _dio.delete(
+      '/notifications/device-tokens',
+      queryParameters: {'token': token},
+    );
+
+    final apiResponse = ApiResponse<dynamic>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => json,
+    );
+
+    if (!apiResponse.success) {
+      throw Exception(apiResponse.message ?? 'Token notification non retire');
+    }
+  }
 }

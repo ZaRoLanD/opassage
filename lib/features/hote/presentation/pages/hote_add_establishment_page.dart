@@ -52,7 +52,14 @@ class _HoteAddEstablishmentPageState
 
   @override
   void dispose() {
-    for (final c in [_name, _city, _neighborhood, _description, _address, _phone]) {
+    for (final c in [
+      _name,
+      _city,
+      _neighborhood,
+      _description,
+      _address,
+      _phone
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -79,8 +86,8 @@ class _HoteAddEstablishmentPageState
       }
     } catch (e) {
       if (mounted) {
-        ToastService.error(
-            context, hoteFriendlyError(e, fallback: 'Position GPS indisponible'));
+        ToastService.error(context,
+            hoteFriendlyError(e, fallback: 'Position GPS indisponible'));
       }
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -97,8 +104,7 @@ class _HoteAddEstablishmentPageState
       return false;
     }
     if (_address.text.trim().isEmpty && _latitude == null) {
-      ToastService.error(
-          context, "Saisis l'adresse ou utilise le bouton GPS.");
+      ToastService.error(context, "Saisis l'adresse ou utilise le bouton GPS.");
       return false;
     }
     return true;
@@ -118,11 +124,9 @@ class _HoteAddEstablishmentPageState
       final id = await repo.createEstablishment({
         'name': _name.text.trim(),
         'establishmentType': _type,
-        'description': _description.text.trim().isEmpty
-            ? null
-            : _description.text.trim(),
-        'phoneNumber':
-            _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'description':
+            _description.text.trim().isEmpty ? null : _description.text.trim(),
+        'phoneNumber': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         'country': "Côte d'Ivoire",
         'city': _city.text.trim(),
         'neighborhood': _neighborhood.text.trim().isEmpty
@@ -137,8 +141,7 @@ class _HoteAddEstablishmentPageState
       });
 
       if (_selectedFeatures.isNotEmpty) {
-        await repo.setEstablishmentFeatures(
-            id, _selectedFeatures.toList());
+        await repo.setEstablishmentFeatures(id, _selectedFeatures.toList());
       }
       if (_photos.isNotEmpty) {
         await repo.uploadEstablishmentPhotos(
@@ -146,7 +149,10 @@ class _HoteAddEstablishmentPageState
       }
 
       ref.invalidate(hoteEstablishmentsProvider);
+      ref.invalidate(hoteEstablishmentsPagerProvider);
+      ref.invalidate(hoteDashboardProvider);
       ref.invalidate(hoteRoomsProvider);
+      ref.invalidate(hoteRoomsPagerProvider);
       if (!mounted) return;
       setState(() {
         _createdId = id;
@@ -166,7 +172,14 @@ class _HoteAddEstablishmentPageState
     setState(() {
       _step = 0;
       _type = 'HOTEL';
-      for (final c in [_name, _city, _neighborhood, _description, _address, _phone]) {
+      for (final c in [
+        _name,
+        _city,
+        _neighborhood,
+        _description,
+        _address,
+        _phone
+      ]) {
         c.clear();
       }
       _totalRooms = 1;
@@ -184,8 +197,8 @@ class _HoteAddEstablishmentPageState
     if (_step == 2) {
       return _SuccessView(
         onFinish: () => context.go(AppRoutes.hoteHome),
-        onAddRoom: () => ToastService.info(context,
-            'Ajout de chambres — bientôt disponible'),
+        onAddRoom: () => ToastService.info(
+            context, 'Ajout de chambres — bientôt disponible'),
         onAddEstablishment: _resetForNewEstablishment,
       );
     }
@@ -231,7 +244,7 @@ class _HoteAddEstablishmentPageState
             ),
           ),
           Offstage(
-            child: Container(
+              child: Container(
             padding: const EdgeInsets.fromLTRB(8, 8, 16, 18),
             decoration: const BoxDecoration(
               color: AppColors.primary,
@@ -327,9 +340,7 @@ class _HoteAddEstablishmentPageState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const _FieldLabel('Quartier'),
-                  _Input(
-                      controller: _neighborhood,
-                      hint: 'Ex 7 ième Tranche'),
+                  _Input(controller: _neighborhood, hint: 'Ex 7 ième Tranche'),
                 ],
               ),
             ),
@@ -353,28 +364,24 @@ class _HoteAddEstablishmentPageState
         Row(
           children: [
             Expanded(
-              child:
-                  _Input(controller: _address, hint: "Saisir l'adresse"),
+              child: _Input(controller: _address, hint: "Saisir l'adresse"),
             ),
             const SizedBox(width: 10),
             Material(
-              color: _latitude != null
-                  ? AppColors.primary
-                  : AppColors.white,
+              color: _latitude != null ? AppColors.primary : AppColors.white,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 onTap: _locating ? null : _locate,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 13),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   child: _locating
                       ? const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primary),
+                              strokeWidth: 2, color: AppColors.primary),
                         )
                       : Row(
                           children: [
@@ -425,8 +432,8 @@ class _HoteAddEstablishmentPageState
           ),
           error: (e, _) => Text(
             'Équipements indisponibles — tu pourras les ajouter plus tard.',
-            style: const TextStyle(
-                fontSize: 12.5, color: AppColors.textSecondary),
+            style:
+                const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
           ),
           data: (list) => _FeaturesChecklist(
             features: list,
@@ -452,8 +459,7 @@ class _HoteAddEstablishmentPageState
               if (_validateStep1()) setState(() => _step = 1);
             },
             child: const Text('Continuer',
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ),
         ),
       ],
@@ -490,8 +496,8 @@ class _HoteAddEstablishmentPageState
                             width: 100,
                             height: 100,
                             color: AppColors.greyLight,
-                            child: const Icon(Icons.image,
-                                color: AppColors.grey),
+                            child:
+                                const Icon(Icons.image, color: AppColors.grey),
                           ),
                         ),
                       ),
@@ -499,8 +505,8 @@ class _HoteAddEstablishmentPageState
                         top: 2,
                         right: 2,
                         child: GestureDetector(
-                          onTap: () => setState(
-                              () => _photos.removeAt(entry.key)),
+                          onTap: () =>
+                              setState(() => _photos.removeAt(entry.key)),
                           child: Container(
                             padding: const EdgeInsets.all(2),
                             decoration: const BoxDecoration(
@@ -562,8 +568,8 @@ class _HoteAddEstablishmentPageState
                         strokeWidth: 2.5, color: AppColors.accent),
                   )
                 : const Text('Soumettre mon espace',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ),
         ),
       ],
@@ -598,9 +604,7 @@ class _TypeToggle extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 14.5,
-                  color: selected
-                      ? AppColors.accent
-                      : AppColors.textPrimary,
+                  color: selected ? AppColors.accent : AppColors.textPrimary,
                 ),
               ),
             ),
@@ -661,8 +665,8 @@ class _Input extends StatelessWidget {
       keyboardType: keyboardType,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(
-            color: AppColors.grey, fontStyle: FontStyle.italic),
+        hintStyle:
+            const TextStyle(color: AppColors.grey, fontStyle: FontStyle.italic),
         filled: true,
         fillColor: AppColors.white,
         contentPadding:
@@ -705,22 +709,18 @@ class _RoomStepper extends StatelessWidget {
           Expanded(
             child: Text(
               '$value',
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            onPressed:
-                value > 1 ? () => onChanged(value - 1) : null,
-            icon: const Icon(Icons.remove_circle,
-                color: AppColors.primary),
+            onPressed: value > 1 ? () => onChanged(value - 1) : null,
+            icon: const Icon(Icons.remove_circle, color: AppColors.primary),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () => onChanged(value + 1),
-            icon:
-                const Icon(Icons.add_circle, color: AppColors.primary),
+            icon: const Icon(Icons.add_circle, color: AppColors.primary),
           ),
         ],
       ),
@@ -780,9 +780,7 @@ class _FeaturesChecklist extends StatelessWidget {
                 children: [
                   Expanded(child: _check(left)),
                   Expanded(
-                      child: right != null
-                          ? _check(right)
-                          : const SizedBox()),
+                      child: right != null ? _check(right) : const SizedBox()),
                 ],
               );
             }),
@@ -816,7 +814,6 @@ class _FeaturesChecklist extends StatelessWidget {
     );
   }
 }
-
 
 /// Écran de succès (maquette « Super ») : badge, message, et les
 /// trois actions — Terminer, ajouter un hébergement (chambre) à cet
@@ -910,8 +907,7 @@ class _SuccessView extends StatelessWidget {
                         onPressed: onFinish,
                         child: const Text('Terminer',
                             style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800)),
+                                fontSize: 16, fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -930,8 +926,7 @@ class _SuccessView extends StatelessWidget {
                         icon: const Icon(Icons.add_circle, size: 22),
                         label: const Text('Ajouter un autre hébergement',
                             style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800)),
+                                fontSize: 15.5, fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -949,8 +944,7 @@ class _SuccessView extends StatelessWidget {
                         icon: const Icon(Icons.add_circle, size: 22),
                         label: const Text('Ajouter un autre établissement',
                             style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w800)),
+                                fontSize: 15.5, fontWeight: FontWeight.w800)),
                       ),
                     ),
                   ],

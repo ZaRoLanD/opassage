@@ -46,9 +46,7 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
 
   Future<void> _refresh() async {
     await Future.wait([
-      ref.refresh(hoteWalletBalanceProvider.future),
-      ref.refresh(hoteStatsProvider.future),
-      ref.refresh(hoteEstablishmentsProvider.future),
+      ref.refresh(hoteDashboardProvider.future),
       ref.refresh(unreadNotificationCountProvider.future),
     ]);
   }
@@ -59,9 +57,9 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionManagerProvider).currentUser;
-    final balance = ref.watch(hoteWalletBalanceProvider);
-    final stats = ref.watch(hoteStatsProvider);
-    final establishments = ref.watch(hoteEstablishmentsProvider);
+    final dashboard = ref.watch(hoteDashboardProvider);
+    final dashboardData = dashboard.valueOrNull;
+    final establishments = dashboardData?.establishments;
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -80,9 +78,9 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 _WalletCard(
-                  balance: balance.valueOrNull,
-                  error: balance.whenOrNull(error: (error, _) => error),
-                  onRetry: () => ref.invalidate(hoteWalletBalanceProvider),
+                  balance: dashboardData?.wallet,
+                  error: dashboard.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteDashboardProvider),
                   visible: _balanceVisible,
                   onToggle: () =>
                       setState(() => _balanceVisible = !_balanceVisible),
@@ -91,12 +89,12 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 const _SectionTitle('Mes réalisations'),
                 const SizedBox(height: 8),
                 _StatsCard(
-                  stats: stats.valueOrNull,
-                  error: stats.whenOrNull(error: (error, _) => error),
-                  onRetry: () => ref.invalidate(hoteStatsProvider),
+                  stats: dashboardData?.stats,
+                  error: dashboard.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteDashboardProvider),
                   hostName: user?.firstName ?? '',
-                  establishment: establishments.valueOrNull?.length == 1
-                      ? establishments.valueOrNull!.first
+                  establishment: establishments?.length == 1
+                      ? establishments!.first
                       : null,
                 ),
                 const SizedBox(height: 20),
@@ -105,9 +103,9 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 _QuickActions(onSoon: _soon),
                 const SizedBox(height: 20),
                 _EstablishmentsCarousel(
-                  establishments: establishments.valueOrNull,
-                  error: establishments.whenOrNull(error: (error, _) => error),
-                  onRetry: () => ref.invalidate(hoteEstablishmentsProvider),
+                  establishments: establishments,
+                  error: dashboard.whenOrNull(error: (error, _) => error),
+                  onRetry: () => ref.invalidate(hoteDashboardProvider),
                   onManage: (establishment) => context.push(
                     AppRoutes.hoteEstablishmentDetail,
                     extra: establishment,
@@ -133,7 +131,8 @@ class LegacyHoteHomeHeader extends ConsumerWidget {
   final String firstName;
   final String? photoUrl;
 
-  const LegacyHoteHomeHeader({super.key, required this.firstName, this.photoUrl});
+  const LegacyHoteHomeHeader(
+      {super.key, required this.firstName, this.photoUrl});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -241,8 +240,7 @@ class LegacyHoteHomeHeader extends ConsumerWidget {
             ),
             IconButton(
               onPressed: () => context.go(AppRoutes.hoteProfileTab),
-              icon: const Icon(Icons.menu,
-                  color: AppColors.accent, size: 28),
+              icon: const Icon(Icons.menu, color: AppColors.accent, size: 28),
             ),
           ],
         ),
@@ -420,103 +418,103 @@ class _StatsCard extends StatelessWidget {
               onRetry: onRetry,
             )
           : s == null
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Statistiques $hostName',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16.5,
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(color: AppColors.primary),
                   ),
-                ),
-                if (establishment != null)
-                  Text(
-                    [establishment!.city, establishment!.neighborhood]
-                        .whereType<String>()
-                        .join(', '),
-                    style: const TextStyle(
-                        fontSize: 12.5, color: AppColors.textSecondary),
-                  ),
-                const SizedBox(height: 14),
-                Row(
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 110,
-                      height: 110,
-                      child: CustomPaint(
-                        painter: _DonutPainter(segments: [
-                          (s.confirmedPaid.toDouble(), AppColors.primary),
-                          (s.fulfilled.toDouble(), AppColors.accent),
-                          (s.pending.toDouble(), _green),
-                          (s.approved.toDouble(), _grey),
-                        ]),
+                    Text(
+                      'Statistiques $hostName',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16.5,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
+                    if (establishment != null)
+                      Text(
+                        [establishment!.city, establishment!.neighborhood]
+                            .whereType<String>()
+                            .join(', '),
+                        style: const TextStyle(
+                            fontSize: 12.5, color: AppColors.textSecondary),
+                      ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 110,
+                          height: 110,
+                          child: CustomPaint(
+                            painter: _DonutPainter(segments: [
+                              (s.confirmedPaid.toDouble(), AppColors.primary),
+                              (s.fulfilled.toDouble(), AppColors.accent),
+                              (s.pending.toDouble(), _green),
+                              (s.approved.toDouble(), _grey),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              _LegendItem(
+                                value: s.confirmedPaid,
+                                label: 'Réservations\nconfirmées',
+                                color: AppColors.primary,
+                              ),
+                              _LegendItem(
+                                value: s.fulfilled,
+                                label: 'Réservations\nfournies',
+                                color: AppColors.accent,
+                                darkText: true,
+                              ),
+                              _LegendItem(
+                                value: s.pending,
+                                label: 'Commandes\nreçues',
+                                color: _green,
+                                darkText: true,
+                              ),
+                              _LegendItem(
+                                value: s.approved,
+                                label: 'Commandes\nacceptées',
+                                color: _grey,
+                                darkText: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text.rich(
+                      TextSpan(
+                        text: "Taux d'acceptation : ",
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textSecondary,
+                        ),
                         children: [
-                          _LegendItem(
-                            value: s.confirmedPaid,
-                            label: 'Réservations\nconfirmées',
-                            color: AppColors.primary,
-                          ),
-                          _LegendItem(
-                            value: s.fulfilled,
-                            label: 'Réservations\nfournies',
-                            color: AppColors.accent,
-                            darkText: true,
-                          ),
-                          _LegendItem(
-                            value: s.pending,
-                            label: 'Commandes\nreçues',
-                            color: _green,
-                            darkText: true,
-                          ),
-                          _LegendItem(
-                            value: s.approved,
-                            label: 'Commandes\nacceptées',
-                            color: _grey,
-                            darkText: true,
+                          TextSpan(
+                            text: s.acceptanceRate == null
+                                ? '—'
+                                : '${s.acceptanceRate} %',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Text.rich(
-                  TextSpan(
-                    text: "Taux d'acceptation : ",
-                    style: const TextStyle(
-                      fontSize: 15,
-                      color: AppColors.textSecondary,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: s.acceptanceRate == null
-                            ? '—'
-                            : '${s.acceptanceRate} %',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
     );
   }
 }
@@ -529,10 +527,9 @@ class _DonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final total =
-        segments.fold<double>(0, (acc, s) => acc + s.$1);
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height)
-        .deflate(size.width * 0.11);
+    final total = segments.fold<double>(0, (acc, s) => acc + s.$1);
+    final rect =
+        Rect.fromLTWH(0, 0, size.width, size.height).deflate(size.width * 0.11);
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = size.width * 0.20
@@ -666,29 +663,26 @@ class _ActionTile extends StatelessWidget {
         splashColor: AppColors.primary.withValues(alpha: 0.12),
         highlightColor: AppColors.primary.withValues(alpha: 0.06),
         child: Container(
-        height: 94,
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon,
-                color: AppColors.accentDark,
-                size: 28,
-                weight: 700),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+          height: 94,
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: AppColors.accentDark, size: 28, weight: 700),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );
@@ -729,8 +723,8 @@ class _EstablishmentsCarousel extends StatelessWidget {
     if (items == null) {
       return const SizedBox(
         height: 130,
-        child: Center(
-            child: CircularProgressIndicator(color: AppColors.primary)),
+        child:
+            Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
     if (items.isEmpty) {
@@ -742,8 +736,7 @@ class _EstablishmentsCarousel extends StatelessWidget {
         ),
         child: const Column(
           children: [
-            Icon(Icons.home_work_outlined,
-                color: AppColors.grey, size: 36),
+            Icon(Icons.home_work_outlined, color: AppColors.grey, size: 36),
             SizedBox(height: 8),
             Text(
               "Tu n'as pas encore d'espace enregistré.\nAjoute ton premier établissement pour recevoir des réservations.",
@@ -791,7 +784,8 @@ class _EstablishmentCard extends StatelessWidget {
             width: 120,
             height: double.infinity,
             child: photo != null
-                ? Image.network(photo, fit: BoxFit.cover,
+                ? Image.network(photo,
+                    fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const _PhotoFallback())
                 : const _PhotoFallback(),
           ),
@@ -829,14 +823,12 @@ class _EstablishmentCard extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: AppColors.accent,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
                       onPressed: () => onManage(establishment),
                       child: Text(manageLabel,
                           style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700)),
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -924,8 +916,7 @@ class _ToolsGrid extends StatelessWidget {
               _ToolButton(
                 icon: Icons.add_home_outlined,
                 label: 'Ajouter un espace',
-                onTap: () =>
-                    context.push(AppRoutes.hoteAddEstablishment),
+                onTap: () => context.push(AppRoutes.hoteAddEstablishment),
               ),
             ],
           ),
@@ -957,26 +948,26 @@ class _ToolButton extends StatelessWidget {
         splashColor: AppColors.primary.withValues(alpha: 0.12),
         highlightColor: AppColors.primary.withValues(alpha: 0.06),
         child: Container(
-        height: 74,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: AppColors.accentDark, size: 24),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+          height: 74,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: AppColors.accentDark, size: 24),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );

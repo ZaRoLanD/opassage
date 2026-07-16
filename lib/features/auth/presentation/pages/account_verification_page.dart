@@ -17,6 +17,10 @@ class AccountVerificationPage extends ConsumerStatefulWidget {
 class _AccountVerificationPageState
     extends ConsumerState<AccountVerificationPage> {
   final _otpController = TextEditingController();
+  String? _phoneVerificationId;
+  String? _phoneMessage;
+  bool _phoneCodeSent = false;
+  bool _phoneSending = false;
 
   @override
   void initState() {
@@ -30,6 +34,86 @@ class _AccountVerificationPageState
   void dispose() {
     _otpController.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendFirebasePhoneCode(String? phoneNumber) async {
+    if (phoneNumber == null || phoneNumber.trim().isEmpty) {
+      setState(() => _phoneMessage = 'Aucun numéro renseigné');
+      return;
+    }
+
+    setState(() {
+      _phoneSending = true;
+      _phoneMessage = null;
+    });
+
+    try {
+      await ref.read(firebasePhoneAuthServiceProvider).sendCode(
+            phoneNumber: phoneNumber,
+            onCodeSent: (verificationId) {
+              if (!mounted) return;
+              setState(() {
+                _phoneVerificationId = verificationId;
+                _phoneCodeSent = true;
+                _phoneSending = false;
+                _phoneMessage = 'Code SMS envoyé';
+              });
+            },
+            onAutoVerified: (firebaseIdToken) {
+              ref
+                  .read(authNotifierProvider.notifier)
+                  .confirmFirebasePhone(firebaseIdToken);
+            },
+            onError: (message) {
+              if (!mounted) return;
+              setState(() {
+                _phoneSending = false;
+                _phoneMessage = message;
+              });
+            },
+          );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _phoneSending = false;
+        _phoneMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _verifyFirebasePhoneCode() async {
+    final verificationId = _phoneVerificationId;
+    final code = _otpController.text.trim();
+    if (verificationId == null || verificationId.isEmpty) {
+      setState(() => _phoneMessage = 'Demande d’abord un code SMS');
+      return;
+    }
+    if (code.length < 6) {
+      setState(() => _phoneMessage = 'Saisis le code SMS à 6 chiffres');
+      return;
+    }
+
+    setState(() {
+      _phoneSending = true;
+      _phoneMessage = null;
+    });
+
+    try {
+      final firebaseIdToken =
+          await ref.read(firebasePhoneAuthServiceProvider).verifyCode(
+                verificationId: verificationId,
+                smsCode: code,
+              );
+      await ref
+          .read(authNotifierProvider.notifier)
+          .confirmFirebasePhone(firebaseIdToken);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _phoneSending = false;
+        _phoneMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
@@ -74,7 +158,7 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 10),
               const Text(
-                'Confirme ton email et ton numéro WhatsApp pour finaliser ton accès.',
+                'Confirme ton email et ton numéro par SMS Firebase pour finaliser ton accès.',
                 style: TextStyle(
                   color: AppColors.primary,
                   fontSize: 17,
@@ -97,15 +181,15 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 18),
               _VerificationStepCard(
-                title: 'Code WhatsApp',
+                title: 'SMS Firebase',
                 subtitle: user?.phoneNumber?.isNotEmpty == true
                     ? user!.phoneNumber!
                     : 'Aucun numéro renseigné',
                 verified: user?.phoneVerified ?? false,
-                actionLabel: 'Renvoyer le code',
-                isLoading: isLoading,
-                onPressed: () =>
-                    ref.read(authNotifierProvider.notifier).sendWhatsappOtp(),
+                actionLabel:
+                    _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS',
+                isLoading: isLoading || _phoneSending,
+                onPressed: () => _sendFirebasePhoneCode(user?.phoneNumber),
                 child: (user?.phoneVerified ?? false)
                     ? null
                     : Column(
@@ -117,7 +201,7 @@ class _AccountVerificationPageState
                             maxLength: 6,
                             decoration: InputDecoration(
                               counterText: '',
-                              hintText: 'Code WhatsApp',
+                              hintText: 'Code SMS',
                               filled: true,
                               fillColor: Colors.white,
                               border: OutlineInputBorder(
@@ -137,13 +221,8 @@ class _AccountVerificationPageState
                             width: double.infinity,
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: isLoading
-                                  ? null
-                                  : () => ref
-                                      .read(authNotifierProvider.notifier)
-                                      .verifyWhatsappOtp(
-                                        _otpController.text.trim(),
-                                      ),
+                              onPressed:
+                                  isLoading ? null : _verifyFirebasePhoneCode,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: AppColors.accent,
@@ -152,11 +231,22 @@ class _AccountVerificationPageState
                                 ),
                               ),
                               child: const Text(
-                                'Valider le code',
+                                'Valider le SMS',
                                 style: TextStyle(fontWeight: FontWeight.w900),
                               ),
                             ),
                           ),
+                          if (_phoneMessage != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _phoneMessage!,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
               ),
@@ -196,7 +286,7 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 12),
               const Text(
-                'Mode local : le code WhatsApp est affiché dans les logs backend.',
+                'Firebase enverra un SMS au numéro associé à ton compte.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 13,
