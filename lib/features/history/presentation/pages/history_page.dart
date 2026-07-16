@@ -10,6 +10,7 @@ import 'package:opassage/features/booking/presentation/providers/booking_notifie
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
+import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
@@ -105,6 +106,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final pending = ref.watch(pendingReviewProvider).valueOrNull;
+
     return MenuBackHandler(
       child: Scaffold(
         backgroundColor: _pageBackground,

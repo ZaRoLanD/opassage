@@ -113,6 +113,20 @@ class AuthRemoteDatasource {
     return apiResponse.data!;
   }
 
+  Future<VerificationStatus> sendVerificationEmail() async {
+    final response = await _dio.post('/auth/verification/email/send');
+    final apiResponse = ApiResponse<VerificationStatus>.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw Exception(
+        apiResponse.message ?? 'Envoi de l\'email de vérification impossible',
+      );
+    }
+    return apiResponse.data!;
+  }
+
   Future<VerificationStatus> sendWhatsappOtp() async {
     final response = await _dio.post('/auth/verification/whatsapp/send');
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(

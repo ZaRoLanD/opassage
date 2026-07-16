@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 class SecureStorageService {
   static const _accessTokenKey = 'access_token';
   static const _refreshTokenKey = 'refresh_token';
+  static const _registrationPendingKey = 'registration_pending';
 
   final FlutterSecureStorage _storage;
 
@@ -64,8 +65,21 @@ class SecureStorageService {
     return token != null && token.isNotEmpty;
   }
 
+  Future<void> setRegistrationPending(bool pending) async {
+    if (pending) {
+      await _storage.write(key: _registrationPendingKey, value: 'true');
+    } else {
+      await _storage.delete(key: _registrationPendingKey);
+    }
+  }
+
+  Future<bool> isRegistrationPending() async {
+    return await _storage.read(key: _registrationPendingKey) == 'true';
+  }
+
   Future<void> clearSession() async {
     await deleteAccessToken();
     await deleteRefreshToken();
+    await _storage.delete(key: _registrationPendingKey);
   }
 }

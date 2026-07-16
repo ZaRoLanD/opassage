@@ -68,87 +68,92 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
     final firstName = currentUser?.firstName ?? 'Hote';
 
     final page = Scaffold(
-        backgroundColor: _background,
-        body: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _HoteMenuHeader(
-                firstName: firstName,
-                profilePhotoUrl: currentUser?.profilePhotoUrl,
-                isUploading: _isUploadingProfilePhoto,
-                onUploadProfilePhoto: _uploadProfilePhoto,
-              ),
+      backgroundColor: _background,
+      body: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: _HoteMenuHeader(
+              firstName: firstName,
+              profilePhotoUrl: currentUser?.profilePhotoUrl,
+              isUploading: _isUploadingProfilePhoto,
+              onUploadProfilePhoto: _uploadProfilePhoto,
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
-            const SliverToBoxAdapter(
-              child: _InfoBanner(
-                message:
-                    "Heberge les OPasseurs dans ton etablissement et gagne des revenus en ameliorant ton taux d'occupation.",
-              ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
+          const SliverToBoxAdapter(
+            child: _InfoBanner(
+              message:
+                  "Heberge les OPasseurs dans ton etablissement et gagne des revenus en ameliorant ton taux d'occupation.",
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
-            const SliverToBoxAdapter(child: _SectionTitle('MENU')),
-            SliverToBoxAdapter(
-              child: _MenuList(
-                items: [
-                  _MenuEntry(
-                    icon: Icons.assignment_turned_in_outlined,
-                    label: 'Mes reservations confirmees',
-                    onTap: () => context.go(
-                        AppRoutes.hoteReservationsFilteredPath('UPCOMING')),
-                  ),
-                  _MenuEntry(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: 'Mon wallet',
-                    onTap: () => context.go(AppRoutes.hoteWalletTab),
-                  ),
-                  _MenuEntry(
-                    icon: Icons.confirmation_number_outlined,
-                    label: 'Incentives & Gestion client',
-                    onTap: () => _soon('Incentives & Gestion client'),
-                  ),
-                ],
-              ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          const SliverToBoxAdapter(child: _SectionTitle('MENU')),
+          SliverToBoxAdapter(
+            child: _MenuList(
+              items: [
+                _MenuEntry(
+                  icon: Icons.assignment_turned_in_outlined,
+                  label: 'Mes reservations confirmees',
+                  onTap: () => context
+                      .go(AppRoutes.hoteReservationsFilteredPath('UPCOMING')),
+                ),
+                _MenuEntry(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Mon wallet',
+                  onTap: () => context.go(AppRoutes.hoteWalletTab),
+                ),
+                _MenuEntry(
+                  icon: Icons.campaign_outlined,
+                  label: 'Sponsoring',
+                  onTap: () => context.push(AppRoutes.hoteSponsorship),
+                ),
+                _MenuEntry(
+                  icon: Icons.confirmation_number_outlined,
+                  label: 'Incentives & Gestion client',
+                  onTap: () => _soon('Incentives & Gestion client'),
+                ),
+              ],
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
-            const SliverToBoxAdapter(child: _SectionTitle('INFORMATIONS UTILES')),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            const SliverToBoxAdapter(child: _InfoCardsCarousel()),
-            const SliverToBoxAdapter(child: SizedBox(height: 28)),
-            const SliverToBoxAdapter(child: _SectionTitle('ACCUEIL')),
-            SliverToBoxAdapter(
-              child: _MenuList(
-                items: [
-                  _MenuEntry(
-                    icon: Icons.notifications_none,
-                    label: 'Mes nouvelles commandes',
-                    onTap: () => context.go(
-                        AppRoutes.hoteReservationsFilteredPath('PENDING')),
-                  ),
-                  _MenuEntry(
-                    icon: Icons.access_time,
-                    label: 'Aides et gestion du compte',
-                    onTap: () => context.push(AppRoutes.hoteHelpAccount),
-                  ),
-                  _MenuEntry(
-                    icon: Icons.event_available_outlined,
-                    label: 'Mes reservations fournies',
-                    onTap: () => context.go(
-                        AppRoutes.hoteReservationsFilteredPath('FULFILLED')),
-                  ),
-                  _MenuEntry(
-                    icon: Icons.logout,
-                    label: 'Deconnexion',
-                    color: const Color(0xFFE5484D),
-                    onTap: _confirmLogout,
-                  ),
-                ],
-              ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          const SliverToBoxAdapter(child: _SectionTitle('INFORMATIONS UTILES')),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          const SliverToBoxAdapter(child: _InfoCardsCarousel()),
+          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          const SliverToBoxAdapter(child: _SectionTitle('ACCUEIL')),
+          SliverToBoxAdapter(
+            child: _MenuList(
+              items: [
+                _MenuEntry(
+                  icon: Icons.notifications_none,
+                  label: 'Mes nouvelles commandes',
+                  onTap: () => context
+                      .go(AppRoutes.hoteReservationsFilteredPath('PENDING')),
+                ),
+                _MenuEntry(
+                  icon: Icons.access_time,
+                  label: 'Aides et gestion du compte',
+                  onTap: () => context.push(AppRoutes.hoteHelpAccount),
+                ),
+                _MenuEntry(
+                  icon: Icons.event_available_outlined,
+                  label: 'Mes reservations fournies',
+                  onTap: () => context
+                      .go(AppRoutes.hoteReservationsFilteredPath('FULFILLED')),
+                ),
+                _MenuEntry(
+                  icon: Icons.logout,
+                  label: 'Deconnexion',
+                  color: const Color(0xFFE5484D),
+                  onTap: _confirmLogout,
+                ),
+              ],
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
-          ],
-        ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+        ],
+      ),
     );
 
     if (!widget.wrapBackHandler) return page;

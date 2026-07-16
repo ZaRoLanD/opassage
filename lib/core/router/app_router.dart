@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +19,8 @@ import 'package:opassage/features/orders/presentation/pages/orders_page.dart';
 import 'package:opassage/features/orders/presentation/pages/order_detail_page.dart';
 import 'package:opassage/features/profile/presentation/pages/profile_page.dart';
 import 'package:opassage/features/favorites/presentation/pages/favorites_page.dart';
+import 'package:opassage/features/reviews/domain/models/review.dart';
+import 'package:opassage/features/reviews/presentation/pages/rate_stay_page.dart';
 import 'package:opassage/features/promocodes/presentation/pages/promo_codes_page.dart';
 import 'package:opassage/features/account_settings/presentation/pages/account_settings_page.dart';
 import 'package:opassage/features/account_settings/presentation/pages/edit_profile_page.dart';
@@ -43,6 +45,7 @@ import 'package:opassage/features/hote/presentation/pages/hote_shell_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_profile_menu_page.dart';
 import 'package:opassage/features/hote/presentation/pages/qr_scanner_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_rooms_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_sponsorship_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_establishments_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_establishment_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_room_page.dart';
@@ -92,6 +95,7 @@ abstract class AppRoutes {
   static const orderDetail = '/orders/:reservationId';
   static const profile = '/profile';
   static const favorites = '/favorites';
+  static const rateStay = '/reviews/rate-stay';
   static const promoCodes = '/promo-codes';
   static const accountSettings = '/account-settings';
   static const editProfile = '/account-settings/profile';
@@ -122,6 +126,7 @@ abstract class AppRoutes {
   static const hoteWalletTab = '/hote?tab=3';
   static const hoteProfileTab = '/hote?tab=4';
   static const hoteWithdrawalRequest = '/hote/wallet/retrait';
+  static const hoteSponsorship = '/hote/sponsoring';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
   static String ordersFilteredPath(String status) => '/orders?status=$status';
@@ -309,9 +314,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             context: context,
             state: state,
             child: LegalPage(
-              initialSection: extra is LegalSection
-                  ? extra
-                  : LegalSection.terms,
+              initialSection:
+                  extra is LegalSection ? extra : LegalSection.terms,
             ),
           );
         },
@@ -386,6 +390,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const FavoritesPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.rateStay,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: RateStayPage(pending: state.extra as PendingReview),
         ),
       ),
       GoRoute(
@@ -526,8 +538,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.hoteHome,
         pageBuilder: (context, state) {
-          final tab =
-              int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+          final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
           final filter = state.uri.queryParameters['filter'];
           return slideUpTransition(
             context: context,
@@ -542,6 +553,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const HoteProfileMenuPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteSponsorship,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const HoteSponsorshipPage(),
         ),
       ),
       GoRoute(
@@ -684,6 +703,13 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final sessionManager = ref.read(sessionManagerProvider);
     final repository = ref.read(authRepositoryProvider);
 
+    if (await sessionManager.isRegistrationPending()) {
+      await sessionManager.closeSession();
+      if (!mounted) return;
+      context.go(AppRoutes.login);
+      return;
+    }
+
     // Délai minimum pour voir l'animation
     _setStatus('Vérification de la session...');
     final hasSession = await sessionManager.hasSession();
@@ -701,12 +727,14 @@ class _SplashPageState extends ConsumerState<SplashPage>
       sessionManager.setCurrentUser(user);
       if (!mounted) return;
 
-      // Un compte pas encore vérifié (OTP) ne doit jamais atterrir sur
-      // le Home au relancement de l'app — sans ce garde, tuer l'app
-      // pendant l'écran de vérification suffisait à la contourner.
+      // Une inscription inachevee ne restaure pas une session persistante.
+      // L'utilisateur revient a la connexion et peut reprendre la verification
+      // volontairement, sans rester bloque sur cet ecran au demarrage.
       if (!user.isVerified) {
+        await sessionManager.closeSession();
+        if (!mounted) return;
         // ignore: use_build_context_synchronously
-        context.go(AppRoutes.accountVerification);
+        context.go(AppRoutes.login);
         return;
       }
 

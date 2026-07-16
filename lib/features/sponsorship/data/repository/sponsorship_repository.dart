@@ -1,5 +1,6 @@
 import 'package:opassage/features/sponsorship/data/datasource/sponsorship_remote_datasource.dart';
 import 'package:opassage/features/sponsorship/domain/models/active_sponsorship.dart';
+import 'package:opassage/features/sponsorship/domain/models/sponsorship_models.dart';
 
 class SponsorshipRepository {
   final SponsorshipRemoteDatasource _datasource;
@@ -11,6 +12,35 @@ class SponsorshipRepository {
     return items.map(_fromJson).toList(growable: false)
       ..sort((a, b) => a.position.compareTo(b.position));
   }
+
+  Future<List<SponsorshipAvailability>> getAvailability({
+    required int year,
+    required int month,
+  }) async =>
+      (await _datasource.getAvailability(year: year, month: month))
+          .map(SponsorshipAvailability.fromJson)
+          .toList(growable: false)
+        ..sort((a, b) => a.position.compareTo(b.position));
+
+  Future<List<HostSponsorship>> getMySponsorships() async =>
+      (await _datasource.getMySponsorships())
+          .map(HostSponsorship.fromJson)
+          .toList(growable: false);
+
+  Future<HostSponsorship> createSponsorship({
+    required String roomId,
+    required int position,
+    required int year,
+    required int month,
+    required String provider,
+  }) async =>
+      HostSponsorship.fromJson(await _datasource.createSponsorship({
+        'roomId': roomId,
+        'position': position,
+        'year': year,
+        'month': month,
+        'provider': provider,
+      }));
 
   ActiveSponsorship _fromJson(Map<String, dynamic> j) {
     return ActiveSponsorship(

@@ -150,6 +150,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _runVerificationUpdate(_repository.confirmFirebaseEmail);
   }
 
+  Future<void> sendVerificationEmail() async {
+    await _runVerificationUpdate(_repository.sendVerificationEmail);
+  }
+
   Future<void> confirmFirebasePhone(String firebaseIdToken) async {
     await _runVerificationUpdate(
       () => _repository.confirmFirebasePhone(firebaseIdToken),
@@ -166,6 +170,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> refreshVerificationStatus() async {
     await _runVerificationUpdate(_repository.refreshVerificationStatus);
+  }
+
+  Future<String?> updateVerificationContacts({
+    required String email,
+    required String phoneNumber,
+  }) async {
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser == null) return 'Session utilisateur introuvable';
+
+    state = const AuthState.loading();
+    try {
+      final user = await _repository.updateProfile(
+        fullName: '${currentUser.firstName} ${currentUser.lastName}'.trim(),
+        email: email,
+        phoneNumber: phoneNumber,
+      );
+      state = AuthState.authenticated(user);
+      return null;
+    } catch (error) {
+      state = AuthState.authenticated(currentUser);
+      return error.toString().replaceFirst('Exception: ', '');
+    }
   }
 
   Future<void> _runVerificationUpdate(Future<dynamic> Function() action) async {

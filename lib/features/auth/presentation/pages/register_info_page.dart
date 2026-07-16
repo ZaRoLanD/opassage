@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -30,14 +31,14 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   bool _obscureConfirmPassword = true;
   bool _acceptedPolicy = false;
   bool _policyError = false;
+  String _completePhoneNumber = '';
 
   static const _policyLinkColor = Color(0xFFE90B2F);
 
   late final _termsRecognizer = TapGestureRecognizer()
     ..onTap = () => context.push(AppRoutes.legal, extra: LegalSection.terms);
   late final _privacyRecognizer = TapGestureRecognizer()
-    ..onTap = () =>
-        context.push(AppRoutes.legal, extra: LegalSection.privacy);
+    ..onTap = () => context.push(AppRoutes.legal, extra: LegalSection.privacy);
 
   @override
   void dispose() {
@@ -72,7 +73,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
           firstName: _firstNameController.text.trim(),
           lastName: _lastNameController.text.trim(),
           email: _emailController.text.trim(),
-          phoneNumber: _phoneController.text.trim(),
+          phoneNumber: _completePhoneNumber,
           password: _passwordController.text,
           role: _roleValue,
         );
@@ -210,217 +211,235 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                Text(
-                  'Création de compte',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Statut sélectionné : $_roleLabel',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 30),
-                _InputField(
-                  controller: _firstNameController,
-                  label: 'Prénom',
-                  validator: (value) =>
-                      _required(value, 'Le prénom est obligatoire'),
-                ),
-                const SizedBox(height: 16),
-                _InputField(
-                  controller: _lastNameController,
-                  label: 'Nom',
-                  validator: (value) =>
-                      _required(value, 'Le nom est obligatoire'),
-                ),
-                const SizedBox(height: 16),
-                _InputField(
-                  controller: _emailController,
-                  label: 'Email',
-                  keyboardType: TextInputType.emailAddress,
-                  validator: _emailOrPhoneValidator,
-                ),
-                const SizedBox(height: 16),
-                _InputField(
-                  controller: _phoneController,
-                  label: 'Téléphone',
-                  keyboardType: TextInputType.phone,
-                  validator: _emailOrPhoneValidator,
-                ),
-                const SizedBox(height: 16),
-                _InputField(
-                  controller: _passwordController,
-                  label: 'Mot de passe',
-                  obscureText: _obscurePassword,
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(_obscurePassword
-                        ? Icons.visibility_off
-                        : Icons.visibility),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Le mot de passe est obligatoire';
-                    }
-                    if (value.length < 8) {
-                      return 'Minimum 8 caractères';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                _InputField(
-                  controller: _confirmPasswordController,
-                  label: 'Confirmer le mot de passe',
-                  obscureText: _obscureConfirmPassword,
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(() =>
-                        _obscureConfirmPassword = !_obscureConfirmPassword),
-                    icon: Icon(_obscureConfirmPassword
-                        ? Icons.visibility_off
-                        : Icons.visibility),
-                  ),
-                  validator: (value) => value == _passwordController.text
-                      ? null
-                      : 'Les mots de passe ne correspondent pas',
-                ),
-                authState.maybeWhen(
-                  failure: (message) => Padding(
-                    padding: const EdgeInsets.only(top: 18),
-                    child: Text(
-                      message,
-                      style: const TextStyle(
-                        color: Color(0xFFE90B2F),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                      Text(
+                        'Création de compte',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
-                  ),
-                  orElse: () => const SizedBox.shrink(),
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: isLoading ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.accent,
-                      disabledBackgroundColor:
-                          AppColors.primary.withValues(alpha: 0.55),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      elevation: 0,
-                    ),
-                    child: isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: AppColors.accent,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Statut sélectionné : $_roleLabel',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 30),
+                      _InputField(
+                        controller: _firstNameController,
+                        label: 'Prénom',
+                        validator: (value) =>
+                            _required(value, 'Le prénom est obligatoire'),
+                      ),
+                      const SizedBox(height: 16),
+                      _InputField(
+                        controller: _lastNameController,
+                        label: 'Nom',
+                        validator: (value) =>
+                            _required(value, 'Le nom est obligatoire'),
+                      ),
+                      const SizedBox(height: 16),
+                      _InputField(
+                        controller: _emailController,
+                        label: 'Email',
+                        keyboardType: TextInputType.emailAddress,
+                        validator: _emailOrPhoneValidator,
+                      ),
+                      const SizedBox(height: 16),
+                      IntlPhoneField(
+                        controller: _phoneController,
+                        initialCountryCode: 'CI',
+                        languageCode: 'fr',
+                        disableLengthCheck: true,
+                        keyboardType: TextInputType.phone,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        dropdownTextStyle: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        decoration: _inputDecoration('Téléphone'),
+                        onChanged: (phone) {
+                          _completePhoneNumber = phone.number.trim().isEmpty
+                              ? ''
+                              : phone.completeNumber;
+                        },
+                        validator: (_) => _emailOrPhoneValidator(null),
+                      ),
+                      const SizedBox(height: 16),
+                      _InputField(
+                        controller: _passwordController,
+                        label: 'Mot de passe',
+                        obscureText: _obscurePassword,
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword),
+                          icon: Icon(_obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Le mot de passe est obligatoire';
+                          }
+                          if (value.length < 8) {
+                            return 'Minimum 8 caractères';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _InputField(
+                        controller: _confirmPasswordController,
+                        label: 'Confirmer le mot de passe',
+                        obscureText: _obscureConfirmPassword,
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(() =>
+                              _obscureConfirmPassword =
+                                  !_obscureConfirmPassword),
+                          icon: Icon(_obscureConfirmPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                        ),
+                        validator: (value) => value == _passwordController.text
+                            ? null
+                            : 'Les mots de passe ne correspondent pas',
+                      ),
+                      authState.maybeWhen(
+                        failure: (message) => Padding(
+                          padding: const EdgeInsets.only(top: 18),
+                          child: Text(
+                            message,
+                            style: const TextStyle(
+                              color: Color(0xFFE90B2F),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                             ),
-                          )
-                        : const Text(
-                            'Créer mon compte',
-                            style: TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.w900),
                           ),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                        ),
+                        orElse: () => const SizedBox.shrink(),
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: ElevatedButton(
+                          onPressed: isLoading ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.accent,
+                            disabledBackgroundColor:
+                                AppColors.primary.withValues(alpha: 0.55),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16)),
+                            elevation: 0,
+                          ),
+                          child: isLoading
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.4,
+                                    color: AppColors.accent,
+                                  ),
+                                )
+                              : const Text(
+                                  'Créer mon compte',
+                                  style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w900),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
 
-                // ── Politique de confidentialité ──
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Checkbox(
-                        value: _acceptedPolicy,
-                        activeColor: AppColors.primary,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        onChanged: (value) => setState(() {
-                          _acceptedPolicy = value ?? false;
-                          if (_acceptedPolicy) _policyError = false;
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            height: 1.35,
+                      // ── Politique de confidentialité ──
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: Checkbox(
+                              value: _acceptedPolicy,
+                              activeColor: AppColors.primary,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              onChanged: (value) => setState(() {
+                                _acceptedPolicy = value ?? false;
+                                if (_acceptedPolicy) _policyError = false;
+                              }),
+                            ),
                           ),
-                          children: [
-                            const TextSpan(text: "J'accepte les "),
-                            TextSpan(
-                              text: "Conditions générale d'utilisation",
-                              style: const TextStyle(
-                                color: _policyLinkColor,
-                                fontWeight: FontWeight.w800,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: RichText(
+                              text: TextSpan(
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.35,
+                                ),
+                                children: [
+                                  const TextSpan(text: "J'accepte les "),
+                                  TextSpan(
+                                    text: "Conditions générale d'utilisation",
+                                    style: const TextStyle(
+                                      color: _policyLinkColor,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    recognizer: _termsRecognizer,
+                                  ),
+                                  const TextSpan(text: ' et la '),
+                                  TextSpan(
+                                    text: 'Politique de Confidentialité',
+                                    style: const TextStyle(
+                                      color: _policyLinkColor,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    recognizer: _privacyRecognizer,
+                                  ),
+                                  const TextSpan(text: '.'),
+                                ],
                               ),
-                              recognizer: _termsRecognizer,
                             ),
-                            const TextSpan(text: ' et la '),
-                            TextSpan(
-                              text: 'Politique de Confidentialité',
-                              style: const TextStyle(
-                                color: _policyLinkColor,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              recognizer: _privacyRecognizer,
+                          ),
+                        ],
+                      ),
+                      if (_policyError)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4, left: 34),
+                          child: Text(
+                            "Tu dois accepter les conditions pour continuer",
+                            style: TextStyle(
+                              color: _policyLinkColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const TextSpan(text: '.'),
-                          ],
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        "NB : La création d'un compte suppose que tu as "
+                        "consulté et accepté les Conditions Générales "
+                        "d'Utilisation et la politique de confidentialité.",
+                        style: TextStyle(
+                          color: _policyLinkColor,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (_policyError)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 4, left: 34),
-                    child: Text(
-                      "Tu dois accepter les conditions pour continuer",
-                      style: TextStyle(
-                        color: _policyLinkColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                const Text(
-                  "NB : La création d'un compte suppose que tu as "
-                  "consulté et accepté les Conditions Générales "
-                  "d'Utilisation et la politique de confidentialité.",
-                  style: TextStyle(
-                    color: _policyLinkColor,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                  ),
-                ),
                     ],
                   ),
                 ),
@@ -442,7 +461,40 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     if (!hasEmail && !hasPhone) return 'Email ou téléphone obligatoire';
     final email = _emailController.text.trim();
     if (email.isNotEmpty && !email.contains('@')) return 'Email invalide';
+    if (hasPhone &&
+        !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+      return 'Numéro international invalide';
+    }
     return null;
+  }
+
+  InputDecoration _inputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w700,
+      ),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFE90B2F), width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFE90B2F), width: 2),
+      ),
+    );
   }
 }
 

@@ -45,6 +45,14 @@ class SessionManager {
     return _storage.hasRefreshToken();
   }
 
+  Future<bool> isRegistrationPending() {
+    return _storage.isRegistrationPending();
+  }
+
+  Future<void> completeRegistration() {
+    return _storage.setRegistrationPending(false);
+  }
+
   // ── Utilisateur courant ──────────────────────────
 
   User? get currentUser => _currentUser;
@@ -68,11 +76,13 @@ class SessionManager {
     required String accessToken,
     required String refreshToken,
     required User user,
+    bool registrationPending = false,
   }) async {
     await saveTokens(
       accessToken: accessToken,
       refreshToken: refreshToken,
     );
+    await _storage.setRegistrationPending(registrationPending);
     setCurrentUser(user);
   }
 

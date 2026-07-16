@@ -555,52 +555,85 @@ class _TransactionTile extends StatelessWidget {
         : display.sign < 0
             ? '- '
             : '';
-    final amountLabel = '$sign${_fcfa.format(item.amount)} FCFA';
+    final amountLabel = '$sign${_fcfa.format(item.amount.abs())} FCFA';
+    final detail = item.description?.trim().isNotEmpty == true
+        ? item.description!.trim()
+        : item.reservationNumber ?? item.reference;
+    final amountColor = display.sign > 0
+        ? const Color(0xFF16845B)
+        : display.sign < 0
+            ? const Color(0xFFC13E46)
+            : AppColors.primary;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 52,
-          child: Icon(display.icon, color: AppColors.primary, size: 34),
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(display.icon, color: AppColors.primary, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            display.label,
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                display.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (detail != null && detail.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 3),
+              Text(
+                _txDateFormat.format(item.createdAt),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 112,
+          height: 22,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
               amountLabel,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              item.description ??
-                  item.reservationNumber ??
-                  item.reference ??
-                  _txDateFormat.format(item.createdAt),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
+              style: TextStyle(
+                color: amountColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
+          ),
         ),
       ],
     );

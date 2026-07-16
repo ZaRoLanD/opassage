@@ -114,7 +114,7 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 const SizedBox(height: 20),
                 const _SectionTitle('Outils'),
                 const SizedBox(height: 8),
-                _ToolsGrid(onSoon: _soon),
+                const _ToolsGrid(),
                 const SizedBox(height: 8),
               ]),
             ),
@@ -866,9 +866,7 @@ class _PhotoFallback extends StatelessWidget {
 // ── Outils ────────────────────────────────────────
 
 class _ToolsGrid extends StatelessWidget {
-  final void Function(String) onSoon;
-
-  const _ToolsGrid({required this.onSoon});
+  const _ToolsGrid();
 
   @override
   Widget build(BuildContext context) {
@@ -908,9 +906,9 @@ class _ToolsGrid extends StatelessWidget {
           child: Column(
             children: [
               _ToolButton(
-                icon: Icons.group_add_outlined,
-                label: 'Sous-comptes',
-                onTap: () => onSoon('Sous-comptes'),
+                icon: Icons.campaign_outlined,
+                label: 'Sponsoring',
+                onTap: () => context.push(AppRoutes.hoteSponsorship),
               ),
               const SizedBox(height: 12),
               _ToolButton(

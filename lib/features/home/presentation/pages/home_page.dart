@@ -14,6 +14,7 @@ import 'package:opassage/features/home/presentation/widgets/popular_rooms_sectio
 import 'package:opassage/features/home/presentation/widgets/promo_section.dart';
 import 'package:opassage/features/home/presentation/widgets/search_section.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -32,7 +33,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       BiometricSetupDialog.showIfNeeded(context, ref);
+      _checkPendingReview();
     });
+  }
+
+  Future<void> _checkPendingReview() async {
+    try {
+      final pending = await ref.read(pendingReviewProvider.future);
+      if (pending != null && mounted) {
+        context.push(AppRoutes.rateStay, extra: pending);
+      }
+    } catch (_) {
+      // Non bloquant pour l'accueil si l'appel échoue.
+    }
   }
 
   Future<void> _onRefresh() async {

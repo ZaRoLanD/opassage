@@ -53,13 +53,12 @@ class FirebasePhoneAuthService {
   }
 
   String _normalizePhoneNumber(String phoneNumber) {
-    final trimmed = phoneNumber.trim();
-    if (trimmed.startsWith('+')) return trimmed.replaceAll(' ', '');
-    final digits = trimmed.replaceAll(RegExp(r'\D'), '');
-    if (digits.startsWith('00')) return '+${digits.substring(2)}';
-    if (digits.startsWith('0') && digits.length == 10) {
-      return '+225${digits.substring(1)}';
+    final normalized = phoneNumber.replaceAll(RegExp(r'[\s()-]'), '');
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(normalized)) {
+      throw const FormatException(
+        'Le numéro doit inclure un indicatif pays valide',
+      );
     }
-    return '+$digits';
+    return normalized;
   }
 }

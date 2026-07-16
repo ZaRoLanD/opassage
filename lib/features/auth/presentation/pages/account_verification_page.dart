@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
+import 'package:opassage/shared/models/user.dart';
 
 class AccountVerificationPage extends ConsumerStatefulWidget {
   const AccountVerificationPage({super.key});
@@ -19,8 +21,178 @@ class _AccountVerificationPageState
   final _otpController = TextEditingController();
   String? _phoneVerificationId;
   String? _phoneMessage;
+  String? _emailMessage;
   bool _phoneCodeSent = false;
   bool _phoneSending = false;
+
+  Future<void> _editContacts(User user) async {
+    final formKey = GlobalKey<FormState>();
+    final emailController = TextEditingController(text: user.email);
+    String phoneNumber = user.phoneNumber ?? '';
+
+    final result = await showModalBottomSheet<({String email, String phone})>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+        ),
+        child: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Modifier mes coordonnées',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                TextFormField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: _contactInputDecoration('Email'),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isEmpty && phoneNumber.isEmpty) {
+                      return 'Email ou téléphone obligatoire';
+                    }
+                    if (email.isNotEmpty && !email.contains('@')) {
+                      return 'Email invalide';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                IntlPhoneField(
+                  initialValue: phoneNumber.isEmpty ? null : phoneNumber,
+                  initialCountryCode: phoneNumber.isEmpty ? 'CI' : null,
+                  languageCode: 'fr',
+                  disableLengthCheck: true,
+                  decoration: _contactInputDecoration('Téléphone'),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  dropdownTextStyle: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onChanged: (phone) {
+                    phoneNumber =
+                        phone.number.trim().isEmpty ? '' : phone.completeNumber;
+                  },
+                  validator: (_) {
+                    if (emailController.text.trim().isEmpty &&
+                        phoneNumber.isEmpty) {
+                      return 'Email ou téléphone obligatoire';
+                    }
+                    if (phoneNumber.isNotEmpty &&
+                        !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneNumber)) {
+                      return 'Numéro international invalide';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (!(formKey.currentState?.validate() ?? false)) return;
+                      Navigator.of(sheetContext).pop((
+                        email: emailController.text.trim(),
+                        phone: phoneNumber,
+                      ));
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.accent,
+                    ),
+                    child: const Text(
+                      'Enregistrer',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    emailController.dispose();
+    if (result == null || !mounted) return;
+
+    final error = await ref
+        .read(authNotifierProvider.notifier)
+        .updateVerificationContacts(
+          email: result.email,
+          phoneNumber: result.phone,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+      return;
+    }
+
+    setState(() {
+      _phoneVerificationId = null;
+      _phoneCodeSent = false;
+      _phoneMessage = null;
+      _emailMessage = null;
+      _otpController.clear();
+    });
+  }
+
+  InputDecoration _contactInputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+    );
+  }
+
+  Future<void> _leaveVerification() async {
+    await ref.read(authNotifierProvider.notifier).logout();
+    if (mounted) context.go(AppRoutes.login);
+  }
+
+  Future<void> _sendVerificationEmail(String? email) async {
+    if (email == null || email.trim().isEmpty) {
+      setState(() => _emailMessage = 'Aucun email renseigné');
+      return;
+    }
+
+    setState(() => _emailMessage = null);
+    await ref.read(authNotifierProvider.notifier).sendVerificationEmail();
+    if (!mounted) return;
+
+    final error = ref.read(authNotifierProvider).whenOrNull(
+          failure: (message) => message,
+        );
+    setState(() {
+      _emailMessage = error ??
+          'Email envoyé. Ouvre le lien reçu, puis actualise le statut.';
+    });
+  }
 
   @override
   void initState() {
@@ -166,18 +338,55 @@ class _AccountVerificationPageState
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(height: 34),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: user == null || isLoading
+                      ? null
+                      : () => _editContacts(user),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Modifier mes coordonnées'),
+                ),
+              ),
+              const SizedBox(height: 18),
               _VerificationStepCard(
-                title: 'Email Firebase',
+                title: 'Adresse email',
                 subtitle: user?.email.isNotEmpty == true
                     ? user!.email
                     : 'Aucun email renseigné',
                 verified: user?.emailVerified ?? false,
-                actionLabel: 'J’ai vérifié mon email',
+                actionLabel: 'Recevoir l’email',
                 isLoading: isLoading,
-                onPressed: () => ref
-                    .read(authNotifierProvider.notifier)
-                    .confirmFirebaseEmail(),
+                onPressed: () => _sendVerificationEmail(user?.email),
+                child: (user?.emailVerified ?? false)
+                    ? null
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_emailMessage != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _emailMessage!,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: isLoading
+                                ? null
+                                : () => ref
+                                    .read(authNotifierProvider.notifier)
+                                    .refreshVerificationStatus(),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Actualiser le statut'),
+                          ),
+                        ],
+                      ),
               ),
               const SizedBox(height: 18),
               _VerificationStepCard(
@@ -291,6 +500,14 @@ class _AccountVerificationPageState
                   color: AppColors.textSecondary,
                   fontSize: 13,
                   height: 1.3,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: TextButton.icon(
+                  onPressed: isLoading ? null : _leaveVerification,
+                  icon: const Icon(Icons.logout_rounded),
+                  label: const Text('Utiliser un autre compte'),
                 ),
               ),
             ],

@@ -75,6 +75,7 @@ class AuthRepository {
         accessToken: dto.accessToken!,
         refreshToken: dto.refreshToken!,
         user: user,
+        registrationPending: !user.isVerified,
       );
 
       return (session, null);
@@ -165,6 +166,7 @@ class AuthRepository {
         accessToken: dto.accessToken!,
         refreshToken: dto.refreshToken!,
         user: user,
+        registrationPending: !user.isVerified,
       );
 
       return (session, null);
@@ -224,6 +226,7 @@ class AuthRepository {
       accessToken: dto.accessToken!,
       refreshToken: dto.refreshToken!,
       user: user,
+      registrationPending: !user.isVerified,
     );
 
     return (session, null);
@@ -239,6 +242,11 @@ class AuthRepository {
 
   Future<User> confirmFirebaseEmail() async {
     final status = await _datasource.confirmFirebaseEmail();
+    return _applyVerificationStatus(status);
+  }
+
+  Future<User> sendVerificationEmail() async {
+    final status = await _datasource.sendVerificationEmail();
     return _applyVerificationStatus(status);
   }
 
@@ -264,7 +272,7 @@ class AuthRepository {
     return _applyVerificationStatus(status);
   }
 
-  User _applyVerificationStatus(VerificationStatus status) {
+  Future<User> _applyVerificationStatus(VerificationStatus status) async {
     final currentUser = _sessionManager.currentUser;
     if (currentUser == null) {
       throw const AuthFailure();
@@ -275,6 +283,9 @@ class AuthRepository {
       phoneVerified: status.phoneVerified,
     );
     _sessionManager.setCurrentUser(updatedUser);
+    if (updatedUser.isVerified) {
+      await _sessionManager.completeRegistration();
+    }
     return updatedUser;
   }
   // ── Logout ───────────────────────────────────────
