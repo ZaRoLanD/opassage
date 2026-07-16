@@ -1,7 +1,7 @@
 /// Résultat d'un processDeposit passé par une passerelle différée :
-/// Wave (session Checkout + webhook) ou Djamo (lien manuel + montant
-/// attendu + déclaration). Null côté repository quand le paiement a
-/// été confirmé immédiatement (simulation / promo seul).
+/// Wave ou Djamo Business (passerelle + webhook), ou Djamo manuel
+/// (lien + montant attendu + déclaration). Null côté repository quand
+/// le paiement a été confirmé immédiatement (simulation / promo seul).
 class DepositInitiation {
   final String paymentId;
   final String provider;
@@ -24,4 +24,6 @@ class DepositInitiation {
   });
 
   bool get isDjamo => provider == 'DJAMO';
+
+  bool get isManualDjamo => isDjamo && expectedAmount != null;
 }

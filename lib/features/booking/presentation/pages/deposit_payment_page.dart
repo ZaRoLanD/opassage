@@ -301,7 +301,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
               );
       if (!mounted) return;
 
-      if (initiation != null && initiation.isDjamo) {
+      if (initiation != null && initiation.isManualDjamo) {
         // Lien Djamo manuel : montant attendu + déclaration.
         _djamoPhoneController.text = _phoneNumber;
         setState(() => _djamoInit = initiation);
