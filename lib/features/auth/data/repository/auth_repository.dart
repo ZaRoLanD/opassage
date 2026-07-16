@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/auth/auth_session.dart';
 import 'package:opassage/core/auth/session_manager.dart';
@@ -80,7 +81,7 @@ class AuthRepository {
 
       return (session, null);
     } on DioException catch (e) {
-      return (null, _mapDioError(e));
+      return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
     }
@@ -99,7 +100,7 @@ class AuthRepository {
         fallbackMessage: 'Connexion Google impossible',
       );
     } on DioException catch (e) {
-      return (null, _mapDioError(e));
+      return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
     }
@@ -171,7 +172,7 @@ class AuthRepository {
 
       return (session, null);
     } on DioException catch (e) {
-      return (null, _mapDioError(e));
+      return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
     }
@@ -241,35 +242,43 @@ class AuthRepository {
   }
 
   Future<User> confirmFirebaseEmail() async {
-    final status = await _datasource.confirmFirebaseEmail();
-    return _applyVerificationStatus(status);
+    return _runVerificationRequest(_datasource.confirmFirebaseEmail);
   }
 
   Future<User> sendVerificationEmail() async {
-    final status = await _datasource.sendVerificationEmail();
-    return _applyVerificationStatus(status);
+    return _runVerificationRequest(_datasource.sendVerificationEmail);
   }
 
   Future<User> confirmFirebasePhone(String firebaseIdToken) async {
-    final status = await _datasource.confirmFirebasePhone(
-      firebaseIdToken: firebaseIdToken,
+    return _runVerificationRequest(
+      () => _datasource.confirmFirebasePhone(
+        firebaseIdToken: firebaseIdToken,
+      ),
     );
-    return _applyVerificationStatus(status);
   }
 
   Future<User> sendWhatsappOtp() async {
-    final status = await _datasource.sendWhatsappOtp();
-    return _applyVerificationStatus(status);
+    return _runVerificationRequest(_datasource.sendWhatsappOtp);
   }
 
   Future<User> verifyWhatsappOtp(String code) async {
-    final status = await _datasource.verifyWhatsappOtp(code);
-    return _applyVerificationStatus(status);
+    return _runVerificationRequest(() => _datasource.verifyWhatsappOtp(code));
   }
 
   Future<User> refreshVerificationStatus() async {
-    final status = await _datasource.getVerificationStatus();
-    return _applyVerificationStatus(status);
+    return _runVerificationRequest(_datasource.getVerificationStatus);
+  }
+
+  Future<User> _runVerificationRequest(
+    Future<VerificationStatus> Function() request,
+  ) async {
+    try {
+      final status = await request();
+      return _applyVerificationStatus(status);
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
   }
 
   Future<User> _applyVerificationStatus(VerificationStatus status) async {
@@ -312,12 +321,17 @@ class AuthRepository {
     String? phoneNumber,
     String? email,
   }) async {
-    await _datasource.updateProfile(
-      fullName: fullName,
-      phoneNumber: phoneNumber,
-      email: email,
-    );
-    return getCurrentUser();
+    try {
+      await _datasource.updateProfile(
+        fullName: fullName,
+        phoneNumber: phoneNumber,
+        email: email,
+      );
+      return getCurrentUser();
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
   }
 
   Future<void> changePassword({
@@ -371,13 +385,25 @@ class AuthRepository {
 
   // ── Mapping erreurs ──────────────────────────────
 
-  Failure _mapDioError(DioException e) {
-    // Erreurs réseau — pas de réponse du serveur
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.connectionTimeout ||
+  Future<Failure> _mapDioError(DioException e) async {
+    if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout ||
         e.type == DioExceptionType.sendTimeout) {
-      return const NetworkFailure();
+      return const TimeoutFailure();
+    }
+
+    if (e.type == DioExceptionType.connectionError) {
+      try {
+        final connections = await Connectivity().checkConnectivity();
+        final isOffline = connections.isEmpty ||
+            connections.every((result) => result == ConnectivityResult.none);
+        if (isOffline) return const NetworkFailure();
+      } catch (_) {
+        // En cas d'echec du diagnostic local, l'erreur Dio reste prioritaire.
+      }
+      return const ServerFailure(
+        'Impossible de joindre le serveur O’Passage. Réessaie dans quelques instants.',
+      );
     }
 
     // ApiException enrichie par AuthInterceptor

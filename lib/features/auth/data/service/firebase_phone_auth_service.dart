@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:opassage/features/auth/data/service/firebase_error_mapper.dart';
 
 class FirebasePhoneAuthService {
   final FirebaseAuth _firebaseAuth;
@@ -13,43 +14,55 @@ class FirebasePhoneAuthService {
     required void Function(String message) onError,
     void Function(String firebaseIdToken)? onAutoVerified,
   }) async {
-    await _firebaseAuth.verifyPhoneNumber(
-      phoneNumber: _normalizePhoneNumber(phoneNumber),
-      verificationCompleted: (credential) async {
-        final userCredential = await _firebaseAuth.signInWithCredential(
-          credential,
-        );
-        final token = await userCredential.user?.getIdToken(true);
-        if (token != null && token.isNotEmpty) {
-          onAutoVerified?.call(token);
-        }
-      },
-      verificationFailed: (exception) {
-        onError(exception.message ?? 'Verification SMS impossible');
-      },
-      codeSent: (verificationId, _) {
-        onCodeSent(verificationId);
-      },
-      codeAutoRetrievalTimeout: (_) {},
-    );
+    try {
+      await _firebaseAuth.verifyPhoneNumber(
+        phoneNumber: _normalizePhoneNumber(phoneNumber),
+        verificationCompleted: (credential) async {
+          try {
+            final userCredential = await _firebaseAuth.signInWithCredential(
+              credential,
+            );
+            final token = await userCredential.user?.getIdToken(true);
+            if (token != null && token.isNotEmpty) {
+              onAutoVerified?.call(token);
+            }
+          } catch (error) {
+            onError(firebaseErrorMessage(error));
+          }
+        },
+        verificationFailed: (exception) {
+          onError(firebaseErrorMessage(exception));
+        },
+        codeSent: (verificationId, _) {
+          onCodeSent(verificationId);
+        },
+        codeAutoRetrievalTimeout: (_) {},
+      );
+    } catch (error) {
+      throw Exception(firebaseErrorMessage(error));
+    }
   }
 
   Future<String> verifyCode({
     required String verificationId,
     required String smsCode,
   }) async {
-    final credential = PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: smsCode,
-    );
-    final userCredential = await _firebaseAuth.signInWithCredential(
-      credential,
-    );
-    final token = await userCredential.user?.getIdToken(true);
-    if (token == null || token.isEmpty) {
-      throw Exception('Token Firebase indisponible');
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: smsCode,
+      );
+      final userCredential = await _firebaseAuth.signInWithCredential(
+        credential,
+      );
+      final token = await userCredential.user?.getIdToken(true);
+      if (token == null || token.isEmpty) {
+        throw Exception('La vérification SMS n’a pas pu être finalisée.');
+      }
+      return token;
+    } on FirebaseAuthException catch (error) {
+      throw Exception(firebaseErrorMessage(error));
     }
-    return token;
   }
 
   String _normalizePhoneNumber(String phoneNumber) {

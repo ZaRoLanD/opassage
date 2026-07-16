@@ -310,7 +310,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             width: 24,
                             child: CircularProgressIndicator(
                               strokeWidth: 3,
-                              color: Colors.white,
+                              color: AppColors.accent,
                             ),
                           ),
                           orElse: () => const Text(

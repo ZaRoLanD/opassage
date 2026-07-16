@@ -5,17 +5,27 @@ abstract class Failure {
   const Failure(this.message);
 }
 
-/// Erreur reseau (pas de connexion, timeout)
+/// Le telephone n'a aucun acces reseau actif.
 class NetworkFailure extends Failure {
   const NetworkFailure([
-    super.message = 'Erreur reseau. Verifiez votre connexion.',
+    super.message =
+        'Aucune connexion internet. Vérifie le réseau du téléphone.',
+  ]);
+}
+
+/// Le serveur n'a pas repondu dans le delai imparti.
+class TimeoutFailure extends Failure {
+  const TimeoutFailure([
+    super.message =
+        'Le serveur met trop de temps à répondre. Réessaie dans quelques instants.',
   ]);
 }
 
 /// Erreur serveur (5xx)
 class ServerFailure extends Failure {
   const ServerFailure([
-    super.message = 'Erreur serveur. Reessayez plus tard.',
+    super.message =
+        'Le serveur O’Passage est temporairement indisponible. Réessaie plus tard.',
   ]);
 }
 
