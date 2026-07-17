@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -18,11 +21,13 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppConfig.validateForCurrentEnvironment();
+  unawaited(_wakeBackend());
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  AppConfig.validateForCurrentEnvironment();
   await initializeDateFormatting('fr_FR');
 
   runApp(
@@ -30,6 +35,25 @@ Future<void> main() async {
       child: OPassageApp(),
     ),
   );
+}
+
+Future<void> _wakeBackend() async {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 90),
+    ),
+  );
+
+  try {
+    await dio.get<void>(
+      '${AppConfig.serverRoot}/actuator/health/liveness',
+    );
+  } catch (_) {
+    // Le vrai appel API affichera une erreur utile si le backend reste absent.
+  } finally {
+    dio.close(force: true);
+  }
 }
 
 class OPassageApp extends ConsumerWidget {
