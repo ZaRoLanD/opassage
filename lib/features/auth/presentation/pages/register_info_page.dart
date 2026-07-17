@@ -247,7 +247,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                         controller: _emailController,
                         label: 'Email',
                         keyboardType: TextInputType.emailAddress,
-                        validator: _emailOrPhoneValidator,
+                        validator: _emailValidator,
                       ),
                       const SizedBox(height: 16),
                       IntlPhoneField(
@@ -270,7 +270,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                               ? ''
                               : phone.completeNumber;
                         },
-                        validator: (_) => _emailOrPhoneValidator(null),
+                        validator: (_) => _phoneValidator(),
                       ),
                       const SizedBox(height: 16),
                       _InputField(
@@ -455,14 +455,20 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     return value == null || value.trim().isEmpty ? message : null;
   }
 
-  String? _emailOrPhoneValidator(String? _) {
-    final hasEmail = _emailController.text.trim().isNotEmpty;
-    final hasPhone = _phoneController.text.trim().isNotEmpty;
-    if (!hasEmail && !hasPhone) return 'Email ou téléphone obligatoire';
-    final email = _emailController.text.trim();
-    if (email.isNotEmpty && !email.contains('@')) return 'Email invalide';
-    if (hasPhone &&
-        !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+  String? _emailValidator(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'L’email est obligatoire';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return 'Email invalide';
+    }
+    return null;
+  }
+
+  String? _phoneValidator() {
+    if (_phoneController.text.trim().isEmpty || _completePhoneNumber.isEmpty) {
+      return 'Le téléphone est obligatoire';
+    }
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
       return 'Numéro international invalide';
     }
     return null;

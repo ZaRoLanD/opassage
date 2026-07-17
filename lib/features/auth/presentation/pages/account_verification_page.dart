@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
+import 'package:intl_phone_field/countries.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -26,112 +27,12 @@ class _AccountVerificationPageState
   bool _phoneSending = false;
 
   Future<void> _editContacts(User user) async {
-    final formKey = GlobalKey<FormState>();
-    final emailController = TextEditingController(text: user.email);
-    String phoneNumber = user.phoneNumber ?? '';
-
     final result = await showModalBottomSheet<({String email, String phone})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
-        ),
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Modifier mes coordonnées',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TextFormField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: _contactInputDecoration('Email'),
-                  validator: (value) {
-                    final email = value?.trim() ?? '';
-                    if (email.isEmpty && phoneNumber.isEmpty) {
-                      return 'Email ou téléphone obligatoire';
-                    }
-                    if (email.isNotEmpty && !email.contains('@')) {
-                      return 'Email invalide';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                IntlPhoneField(
-                  initialValue: phoneNumber.isEmpty ? null : phoneNumber,
-                  initialCountryCode: phoneNumber.isEmpty ? 'CI' : null,
-                  languageCode: 'fr',
-                  disableLengthCheck: true,
-                  decoration: _contactInputDecoration('Téléphone'),
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  dropdownTextStyle: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  onChanged: (phone) {
-                    phoneNumber =
-                        phone.number.trim().isEmpty ? '' : phone.completeNumber;
-                  },
-                  validator: (_) {
-                    if (emailController.text.trim().isEmpty &&
-                        phoneNumber.isEmpty) {
-                      return 'Email ou téléphone obligatoire';
-                    }
-                    if (phoneNumber.isNotEmpty &&
-                        !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneNumber)) {
-                      return 'Numéro international invalide';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (!(formKey.currentState?.validate() ?? false)) return;
-                      Navigator.of(sheetContext).pop((
-                        email: emailController.text.trim(),
-                        phone: phoneNumber,
-                      ));
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.accent,
-                    ),
-                    child: const Text(
-                      'Enregistrer',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      builder: (_) => _EditContactsSheet(user: user),
     );
-    emailController.dispose();
     if (result == null || !mounted) return;
 
     final error = await ref
@@ -155,19 +56,6 @@ class _AccountVerificationPageState
       _emailMessage = null;
       _otpController.clear();
     });
-  }
-
-  InputDecoration _contactInputDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 2),
-      ),
-    );
   }
 
   Future<void> _leaveVerification() async {
@@ -513,6 +401,192 @@ class _AccountVerificationPageState
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EditContactsSheet extends StatefulWidget {
+  final User user;
+
+  const _EditContactsSheet({required this.user});
+
+  @override
+  State<_EditContactsSheet> createState() => _EditContactsSheetState();
+}
+
+class _EditContactsSheetState extends State<_EditContactsSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _emailController;
+  late String _phoneNumber;
+  late String _nationalNumber;
+  late String _countryCode;
+  late String _countryIsoCode;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(text: widget.user.email);
+    _phoneNumber = widget.user.phoneNumber ?? '';
+    _initializePhoneNumber(_phoneNumber);
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Modifier mes coordonnées',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 18),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: _inputDecoration('Email'),
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty) return 'L’email est obligatoire';
+                  if (email.isNotEmpty && !email.contains('@')) {
+                    return 'Email invalide';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              IntlPhoneField(
+                initialValue: _nationalNumber.isEmpty ? null : _nationalNumber,
+                initialCountryCode: _countryIsoCode,
+                languageCode: 'fr',
+                disableLengthCheck: true,
+                decoration: _inputDecoration('Téléphone'),
+                style: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+                dropdownTextStyle: const TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+                onChanged: (phone) {
+                  _nationalNumber = phone.number.trim();
+                  _countryCode = phone.countryCode;
+                  _rebuildPhoneNumber();
+                },
+                onCountryChanged: (country) {
+                  _countryCode = '+${country.fullCountryCode}';
+                  _countryIsoCode = country.code;
+                  _rebuildPhoneNumber();
+                },
+                validator: (_) {
+                  if (_nationalNumber.isEmpty) {
+                    return 'Le téléphone est obligatoire';
+                  }
+                  if (_phoneNumber.isNotEmpty &&
+                      !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_phoneNumber)) {
+                    return 'Numéro international invalide';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () {
+                    if (!(_formKey.currentState?.validate() ?? false)) return;
+                    Navigator.of(context).pop((
+                      email: _emailController.text.trim(),
+                      phone: _phoneNumber,
+                    ));
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.accent,
+                  ),
+                  child: const Text(
+                    'Enregistrer',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _rebuildPhoneNumber() {
+    _phoneNumber = _nationalNumber.isEmpty
+        ? ''
+        : '$_countryCode$_nationalNumber'.replaceAll(' ', '');
+  }
+
+  void _initializePhoneNumber(String rawPhoneNumber) {
+    _countryCode = '+225';
+    _countryIsoCode = 'CI';
+    _nationalNumber = '';
+    if (rawPhoneNumber.trim().isEmpty) return;
+
+    var digits = rawPhoneNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('00')) digits = digits.substring(2);
+
+    if (rawPhoneNumber.trim().startsWith('+') ||
+        rawPhoneNumber.trim().startsWith('00')) {
+      final matchingCountries = countries
+          .where((country) => digits.startsWith(country.fullCountryCode))
+          .toList()
+        ..sort(
+          (first, second) => second.fullCountryCode.length
+              .compareTo(first.fullCountryCode.length),
+        );
+      if (matchingCountries.isNotEmpty) {
+        final country = matchingCountries.first;
+        _countryCode = '+${country.fullCountryCode}';
+        _countryIsoCode = country.code;
+        _nationalNumber = digits.substring(country.fullCountryCode.length);
+        _rebuildPhoneNumber();
+        return;
+      }
+    }
+
+    _nationalNumber = digits;
+    _rebuildPhoneNumber();
+  }
+
+  InputDecoration _inputDecoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
       ),
     );
   }
