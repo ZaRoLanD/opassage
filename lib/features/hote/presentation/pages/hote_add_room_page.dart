@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -478,17 +479,28 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           'pricings': pricings,
         },
       );
-      await ref.read(hoteRepositoryProvider).uploadRoomPhotos(
-            room.id,
-            _photos.map((photo) => photo.path).toList(growable: false),
-          );
+      final incompleteSteps = <String>[];
+      try {
+        await ref.read(hoteRepositoryProvider).uploadRoomPhotos(
+              room.id,
+              _photos.map((photo) => photo.path).toList(growable: false),
+            );
+      } catch (_) {
+        incompleteSteps.add('photos');
+      }
+
       final features = _buildRoomFeaturePayload();
       if (features.isNotEmpty) {
-        await ref.read(hoteRepositoryProvider).updateRoomFeatures(
-              room.id,
-              features,
-            );
+        try {
+          await ref.read(hoteRepositoryProvider).updateRoomFeatures(
+                room.id,
+                features,
+              );
+        } catch (_) {
+          incompleteSteps.add('équipements');
+        }
       }
+
       ref.invalidate(hoteRoomsProvider);
       ref.invalidate(hoteRoomsPagerProvider);
       ref.invalidate(hoteEstablishmentDetailProvider(establishment.id));
@@ -496,8 +508,16 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       ref.invalidate(hoteEstablishmentsPagerProvider);
       ref.invalidate(hoteDashboardProvider);
       if (!mounted) return;
-      ToastService.success(context, 'Chambre creee.');
-      context.goBack(AppRoutes.hoteEstablishmentDetail);
+      if (incompleteSteps.isEmpty) {
+        ToastService.success(context, 'Chambre créée.');
+      } else {
+        ToastService.info(
+          context,
+          'Chambre créée. Enregistrement à reprendre : '
+          '${incompleteSteps.join(' et ')}.',
+        );
+      }
+      context.go(AppRoutes.hoteRooms);
     } catch (error) {
       if (!mounted) return;
       ToastService.error(

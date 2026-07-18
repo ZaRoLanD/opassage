@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -46,9 +47,9 @@ class _HoteAddEstablishmentPageState
   // ── Étape 2 ──
   final List<XFile> _photos = [];
   bool _submitting = false;
-  // Conservé pour le futur flux d'ajout de chambres a cet etablissement.
-  // ignore: unused_field
   String? _createdId;
+  bool _featuresSaved = false;
+  bool _photosUploaded = false;
 
   @override
   void dispose() {
@@ -121,7 +122,7 @@ class _HoteAddEstablishmentPageState
     setState(() => _submitting = true);
     final repo = ref.read(hoteRepositoryProvider);
     try {
-      final id = await repo.createEstablishment({
+      final payload = <String, dynamic>{
         'name': _name.text.trim(),
         'establishmentType': _type,
         'description':
@@ -138,15 +139,42 @@ class _HoteAddEstablishmentPageState
         'totalRooms': _totalRooms,
         'latitude': _latitude,
         'longitude': _longitude,
-      });
+      };
 
-      if (_selectedFeatures.isNotEmpty) {
+      var id = _createdId;
+      if (id == null) {
+        try {
+          id = await repo.createEstablishment(payload);
+        } catch (error) {
+          if (!_mayHaveCreatedEstablishment(error)) rethrow;
+
+          id = await repo.findMyEstablishmentIdByName(_name.text);
+          if (id == null) rethrow;
+        }
+
+        if (!mounted) return;
+        setState(() => _createdId = id);
+      }
+
+      if (!_featuresSaved && _selectedFeatures.isNotEmpty) {
         await repo.setEstablishmentFeatures(id, _selectedFeatures.toList());
       }
-      if (_photos.isNotEmpty) {
-        await repo.uploadEstablishmentPhotos(
-            id, _photos.map((p) => p.path).toList());
+      _featuresSaved = true;
+
+      if (!_photosUploaded && _photos.isNotEmpty) {
+        try {
+          await repo.uploadEstablishmentPhotos(
+              id, _photos.map((p) => p.path).toList());
+          _photosUploaded = true;
+        } catch (error) {
+          if (_isAmbiguousNetworkFailure(error)) {
+            final establishment = await repo.getEstablishment(id);
+            _photosUploaded = establishment.photoUrls.length >= _photos.length;
+          }
+          if (!_photosUploaded) rethrow;
+        }
       }
+      _photosUploaded = true;
 
       ref.invalidate(hoteEstablishmentsProvider);
       ref.invalidate(hoteEstablishmentsPagerProvider);
@@ -160,8 +188,13 @@ class _HoteAddEstablishmentPageState
       });
     } catch (e) {
       if (mounted) {
+        final prefix = _createdId == null
+            ? ''
+            : 'Ton espace est cree. Reessaie pour terminer les informations. ';
         ToastService.error(
-            context, hoteFriendlyError(e, fallback: 'Creation impossible'));
+          context,
+          '$prefix${hoteFriendlyError(e, fallback: 'Creation impossible')}',
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -188,7 +221,25 @@ class _HoteAddEstablishmentPageState
       _selectedFeatures.clear();
       _photos.clear();
       _createdId = null;
+      _featuresSaved = false;
+      _photosUploaded = false;
     });
+  }
+
+  bool _mayHaveCreatedEstablishment(Object error) {
+    if (error is! DioException) return false;
+    final status = error.response?.statusCode;
+    return status == 409 ||
+        (status != null && status >= 500) ||
+        _isAmbiguousNetworkFailure(error);
+  }
+
+  bool _isAmbiguousNetworkFailure(Object error) {
+    if (error is! DioException) return false;
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError;
   }
 
   @override

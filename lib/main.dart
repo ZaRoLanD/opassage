@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:opassage/core/config/app_config.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/notifications/data/service/foreground_notification_service.dart';
 import 'package:opassage/firebase_options.dart';
 
 @pragma('vm:entry-point')
@@ -28,6 +29,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  await ForegroundNotificationService.initialize();
   await initializeDateFormatting('fr_FR');
 
   runApp(

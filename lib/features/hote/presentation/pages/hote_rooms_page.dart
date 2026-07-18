@@ -285,7 +285,7 @@ class _RoomCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ImageUrl.resolve(room.coverPhotoUrl);
-    final pricing = room.mainPricing;
+    final displayPricings = room.displayPricings;
     final location =
         [room.neighborhood, room.city].whereType<String>().join(', ');
 
@@ -369,24 +369,29 @@ class _RoomCard extends ConsumerWidget {
                       ],
                     ),
                   const SizedBox(height: 4),
-                  if (pricing != null)
-                    Text.rich(
-                      TextSpan(
-                        text: '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 17,
-                        ),
-                        children: [
+                  if (displayPricings.isNotEmpty)
+                    ...displayPricings.map(
+                      (pricing) => Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text.rich(
                           TextSpan(
-                            text: pricing.unitLabel,
+                            text: '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
                             style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
                             ),
+                            children: [
+                              TextSpan(
+                                text: pricing.unitLabel,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   const SizedBox(height: 8),
@@ -431,7 +436,7 @@ class _RoomCard extends ConsumerWidget {
                     children: [
                       TextButton.icon(
                         onPressed: () =>
-                            context.push(AppRoutes.roomDetailPath(room.id)),
+                            context.push(AppRoutes.hoteRoomDetailPath(room.id)),
                         icon: const Icon(Icons.help_outline, size: 16),
                         label: const Text('Détails'),
                         style: TextButton.styleFrom(

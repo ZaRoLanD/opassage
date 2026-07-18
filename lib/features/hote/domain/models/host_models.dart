@@ -378,24 +378,44 @@ class HostRoom {
     );
   }
 
-  /// Tarif mis en avant : séjour nuit de préférence, sinon le premier.
+  /// Tarif mis en avant. Une chambre est normalement créée avec un seul type
+  /// de tarification ; l'ordre sert de repli pour les anciennes données.
   HostRoomPricing? get mainPricing {
-    for (final type in ['SHORT_STAY', 'LONG_STAY', 'REPOS', 'HALF_DAY']) {
-      for (final p in pricings) {
-        if (p.pricingType == type) return p;
-      }
+    for (final type in ['REPOS', 'HALF_DAY', 'SHORT_STAY', 'LONG_STAY']) {
+      final matching = pricings.where((p) => p.pricingType == type).toList()
+        ..sort(HostRoomPricing.compareDisplayOrder);
+      if (matching.isNotEmpty) return matching.first;
     }
     return pricings.isNotEmpty ? pricings.first : null;
+  }
+
+  List<HostRoomPricing> get displayPricings {
+    final primary = mainPricing;
+    if (primary == null) return const [];
+
+    final matching = pricings
+        .where((pricing) => pricing.pricingType == primary.pricingType)
+        .toList()
+      ..sort(HostRoomPricing.compareDisplayOrder);
+
+    if (primary.pricingType == 'HALF_DAY') return matching;
+    return [matching.first];
   }
 }
 
 class HostRoomPricing {
   final String pricingType;
+  final int durationValue;
+  final String? startTime;
+  final String? endTime;
   final double weekdayPrice;
   final double weekendPrice;
 
   const HostRoomPricing({
     required this.pricingType,
+    this.durationValue = 1,
+    this.startTime,
+    this.endTime,
     required this.weekdayPrice,
     required this.weekendPrice,
   });
@@ -403,15 +423,38 @@ class HostRoomPricing {
   factory HostRoomPricing.fromJson(Map<String, dynamic> json) =>
       HostRoomPricing(
         pricingType: json['pricingType'] as String? ?? '',
+        durationValue: (json['durationValue'] as num?)?.toInt() ?? 1,
+        startTime: json['startTime'] as String?,
+        endTime: json['endTime'] as String?,
         weekdayPrice: (json['weekdayPrice'] as num?)?.toDouble() ?? 0,
         weekendPrice: (json['weekendPrice'] as num?)?.toDouble() ?? 0,
       );
 
   String get unitLabel => switch (pricingType) {
-        'REPOS' => '/ repos',
-        'HALF_DAY' => '/ demi-journée',
+        'REPOS' => '/ heure',
+        'HALF_DAY' => '/ ${timeRangeLabel ?? 'créneau'}',
+        'LONG_STAY' => '/ $durationValue nuits',
         _ => '/ nuit',
       };
+
+  String? get timeRangeLabel {
+    if (startTime == null || endTime == null) return null;
+    return '${_shortTime(startTime!)}-${_shortTime(endTime!)}';
+  }
+
+  static int compareDisplayOrder(HostRoomPricing a, HostRoomPricing b) {
+    final startCompare = (a.startTime ?? '').compareTo(b.startTime ?? '');
+    if (startCompare != 0) return startCompare;
+    return a.durationValue.compareTo(b.durationValue);
+  }
+
+  static String _shortTime(String value) {
+    final parts = value.split(':');
+    if (parts.length < 2) return value;
+    final hour = parts[0].padLeft(2, '0');
+    final minute = parts[1].padLeft(2, '0');
+    return minute == '00' ? '${hour}h' : '${hour}h$minute';
+  }
 }
 
 /// Équipement sélectionnable pour un établissement (module features).

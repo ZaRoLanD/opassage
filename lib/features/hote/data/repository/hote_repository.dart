@@ -19,6 +19,20 @@ class HoteRepository {
   Future<String> createEstablishment(Map<String, dynamic> payload) =>
       _datasource.createEstablishment(payload);
 
+  Future<String?> findMyEstablishmentIdByName(String name) async {
+    final normalizedName = name.trim().toLowerCase();
+    final establishments =
+        await _datasource.getMyEstablishments(page: 0, size: 100);
+
+    for (final establishment in establishments) {
+      final candidate = establishment['name']?.toString().trim().toLowerCase();
+      if (candidate == normalizedName) {
+        return establishment['id']?.toString();
+      }
+    }
+    return null;
+  }
+
   Future<void> setEstablishmentFeatures(
           String establishmentId, List<String> featureIds) =>
       _datasource.setEstablishmentFeatures(establishmentId, featureIds);

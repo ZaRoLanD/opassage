@@ -115,6 +115,7 @@ abstract class AppRoutes {
   static const hoteHelpAccount = '/hote/aide-compte';
   static const hoteScanner = '/hote/scanner';
   static const hoteRooms = '/hote/espaces';
+  static const hoteRoomDetail = '/hote/espaces/chambres/:roomId';
   static const hoteEstablishments = '/hote/etablissements';
   static const hoteEstablishmentDetail = '/hote/espaces/detail';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
@@ -129,6 +130,8 @@ abstract class AppRoutes {
   static const hoteSponsorship = '/hote/sponsoring';
 
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
+  static String hoteRoomDetailPath(String roomId) =>
+      '/hote/espaces/chambres/$roomId';
   static String ordersFilteredPath(String status) => '/orders?status=$status';
   static String orderDetailPath(String reservationId) =>
       '/orders/$reservationId';
@@ -593,6 +596,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const HoteRoomsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteRoomDetail,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: RoomDetailPage(
+            roomId: state.pathParameters['roomId']!,
+            hostView: true,
+          ),
         ),
       ),
       GoRoute(

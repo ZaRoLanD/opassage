@@ -16,8 +16,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 class RoomDetailPage extends ConsumerStatefulWidget {
   final String roomId;
+  final bool hostView;
 
-  const RoomDetailPage({super.key, required this.roomId});
+  const RoomDetailPage({
+    super.key,
+    required this.roomId,
+    this.hostView = false,
+  });
 
   @override
   ConsumerState<RoomDetailPage> createState() => _RoomDetailPageState();
@@ -56,9 +61,11 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
   @override
   Widget build(BuildContext context) {
     final asyncRoom = ref.watch(roomDetailProvider(widget.roomId));
-    final isFavorite = _favoriteOverride ??
-        ref.watch(isFavoriteProvider(widget.roomId)).value ??
-        false;
+    final isFavorite = widget.hostView
+        ? false
+        : _favoriteOverride ??
+            ref.watch(isFavoriteProvider(widget.roomId)).value ??
+            false;
 
     return Scaffold(
       backgroundColor: AppColors.white,
@@ -66,6 +73,11 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
         loading: () => const _LoadingView(),
         error: (e, _) => _ErrorView(
           onRetry: () => ref.refresh(roomDetailProvider(widget.roomId)),
+          fallbackRoute: widget.hostView
+              ? AppRoutes.hoteRooms
+              : homeRouteFor(
+                  ref.read(sessionManagerProvider).currentUser,
+                ),
         ),
         data: (room) => _RoomContent(
           room: room,
@@ -75,14 +87,16 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
           onToggleFavorite: () => _toggleFavorite(isFavorite),
           onPhotoChanged: (i) => setState(() => _currentPhoto = i),
           onReserve: () => context.push(AppRoutes.booking, extra: room),
+          hostView: widget.hostView,
           // Un hôte consulte ses propres chambres : le bouton
           // Réserver (parcours opasseur) n'a pas de sens pour lui.
-          showReserve: !(ref
-                  .read(sessionManagerProvider)
-                  .currentUser
-                  ?.roles
-                  .contains(UserRole.hote) ??
-              false),
+          showReserve: !widget.hostView &&
+              !(ref
+                      .read(sessionManagerProvider)
+                      .currentUser
+                      ?.roles
+                      .contains(UserRole.hote) ??
+                  false),
         ),
       ),
     );
@@ -98,6 +112,7 @@ class _RoomContent extends StatelessWidget {
   final ValueChanged<int> onPhotoChanged;
   final VoidCallback onReserve;
   final bool showReserve;
+  final bool hostView;
 
   const _RoomContent({
     required this.room,
@@ -108,6 +123,7 @@ class _RoomContent extends StatelessWidget {
     required this.onPhotoChanged,
     required this.onReserve,
     this.showReserve = true,
+    this.hostView = false,
   });
 
   @override
@@ -124,6 +140,7 @@ class _RoomContent extends StatelessWidget {
                 isFavorite: isFavorite,
                 onToggleFavorite: onToggleFavorite,
                 onPhotoChanged: onPhotoChanged,
+                hostView: hostView,
               ),
             ),
             SliverToBoxAdapter(child: _InfoSection(room: room)),
@@ -136,8 +153,7 @@ class _RoomContent extends StatelessWidget {
               SliverToBoxAdapter(
                 child: _PricingSection(pricings: room.sortedPricings),
               ),
-            SliverToBoxAdapter(
-                child: SizedBox(height: showReserve ? 104 : 24)),
+            SliverToBoxAdapter(child: SizedBox(height: showReserve ? 104 : 24)),
           ],
         ),
         if (showReserve)
@@ -159,6 +175,7 @@ class _PhotoCarousel extends ConsumerWidget {
   final bool isFavorite;
   final VoidCallback onToggleFavorite;
   final ValueChanged<int> onPhotoChanged;
+  final bool hostView;
 
   const _PhotoCarousel({
     required this.room,
@@ -167,6 +184,7 @@ class _PhotoCarousel extends ConsumerWidget {
     required this.isFavorite,
     required this.onToggleFavorite,
     required this.onPhotoChanged,
+    this.hostView = false,
   });
 
   @override
@@ -196,17 +214,22 @@ class _PhotoCarousel extends ConsumerWidget {
           left: 16,
           child: _CircleButton(
             icon: Icons.arrow_back,
-            onTap: () => context.goBack(homeRouteFor(
-              ref.read(sessionManagerProvider).currentUser)),
+            onTap: () => context.goBack(
+              hostView
+                  ? AppRoutes.hoteRooms
+                  : homeRouteFor(
+                      ref.read(sessionManagerProvider).currentUser,
+                    ),
+            ),
           ),
         ),
         Positioned(
           top: topPadding + 10,
           left: 70,
           right: 70,
-          child: const Center(
+          child: Center(
             child: Text(
-              'Résultat de recherche',
+              hostView ? 'Détails de la chambre' : 'Résultat de recherche',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -218,15 +241,16 @@ class _PhotoCarousel extends ConsumerWidget {
             ),
           ),
         ),
-        Positioned(
-          top: topPadding + 8,
-          right: 16,
-          child: _CircleButton(
-            icon: isFavorite ? Icons.favorite : Icons.favorite_border,
-            color: isFavorite ? AppColors.accent : AppColors.white,
-            onTap: onToggleFavorite,
+        if (!hostView)
+          Positioned(
+            top: topPadding + 8,
+            right: 16,
+            child: _CircleButton(
+              icon: isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: isFavorite ? AppColors.accent : AppColors.white,
+              onTap: onToggleFavorite,
+            ),
           ),
-        ),
         if (room.isExpress)
           Positioned(
             top: topPadding + 52,
@@ -1469,21 +1493,24 @@ class _LoadingView extends StatelessWidget {
   }
 }
 
-class _ErrorView extends ConsumerWidget {
+class _ErrorView extends StatelessWidget {
   final VoidCallback onRetry;
+  final String fallbackRoute;
 
-  const _ErrorView({required this.onRetry});
+  const _ErrorView({
+    required this.onRetry,
+    required this.fallbackRoute,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         leading: BackButton(
           color: AppColors.white,
-          onPressed: () => context.goBack(homeRouteFor(
-              ref.read(sessionManagerProvider).currentUser)),
+          onPressed: () => context.goBack(fallbackRoute),
         ),
       ),
       body: Center(
