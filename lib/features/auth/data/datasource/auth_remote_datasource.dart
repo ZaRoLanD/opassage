@@ -13,9 +13,13 @@ class AuthRemoteDatasource {
   Future<ApiResponse<AuthResponseDto>> login({
     required String identifier,
     required String password,
+    Duration? receiveTimeout,
   }) async {
     final response = await _dio.post(
       '/auth/login',
+      options: receiveTimeout == null
+          ? null
+          : Options(receiveTimeout: receiveTimeout),
       data: {
         'identifier': identifier,
         'password': password,
@@ -55,6 +59,7 @@ class AuthRemoteDatasource {
   }) async {
     final response = await _dio.post(
       '/auth/register',
+      options: Options(receiveTimeout: const Duration(seconds: 150)),
       data: {
         'firstName': firstName,
         'lastName': lastName,
@@ -72,8 +77,13 @@ class AuthRemoteDatasource {
     );
   }
 
-  Future<User> getCurrentUser() async {
-    final response = await _dio.get('/auth/me');
+  Future<User> getCurrentUser({Duration? receiveTimeout}) async {
+    final response = await _dio.get(
+      '/auth/me',
+      options: receiveTimeout == null
+          ? null
+          : Options(receiveTimeout: receiveTimeout),
+    );
 
     final apiResponse = ApiResponse<AuthResponseDto>.fromJson(
       response.data as Map<String, dynamic>,

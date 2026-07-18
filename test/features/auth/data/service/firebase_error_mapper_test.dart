@@ -29,4 +29,13 @@ void main() {
 
     expect(firebaseErrorMessage(error), contains('connexion internet'));
   });
+
+  test('explique lorsque Firebase Phone Auth est desactive', () {
+    final error = FirebaseAuthException(code: 'operation-not-allowed');
+
+    expect(
+      firebaseErrorMessage(error),
+      'L’envoi de SMS Firebase n’est pas activé pour cette application.',
+    );
+  });
 }

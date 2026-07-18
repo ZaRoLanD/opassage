@@ -87,6 +87,55 @@ class AuthRepository {
     }
   }
 
+  bool _isAmbiguousWriteFailure(DioException error) {
+    final apiStatus = error.error is ApiException
+        ? (error.error as ApiException).statusCode
+        : null;
+    final statusCode = error.response?.statusCode ?? apiStatus;
+
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        statusCode == 409 ||
+        (statusCode != null && statusCode >= 500);
+  }
+
+  Future<(AuthSession?, Failure?)?> _recoverRegistration({
+    required String identifier,
+    required String password,
+  }) async {
+    if (identifier.isEmpty) return null;
+
+    const retryDelays = [
+      Duration.zero,
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+    ];
+
+    for (final delay in retryDelays) {
+      if (delay != Duration.zero) await Future<void>.delayed(delay);
+      try {
+        final response = await _datasource.login(
+          identifier: identifier,
+          password: password,
+          receiveTimeout: const Duration(seconds: 20),
+        );
+        final result = await _openSessionFromAuthResponse(
+          response,
+          fallbackMessage: 'Reprise de l’inscription impossible',
+        );
+        if (result.$1 != null) return result;
+        return null;
+      } on DioException {
+        // Le commit backend peut terminer entre deux tentatives.
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   Future<(AuthSession?, Failure?)> loginWithGoogle({
     required String firebaseIdToken,
   }) async {
@@ -172,6 +221,16 @@ class AuthRepository {
 
       return (session, null);
     } on DioException catch (e) {
+      if (_isAmbiguousWriteFailure(e)) {
+        final identifier = email?.trim().isNotEmpty == true
+            ? email!.trim()
+            : phoneNumber?.trim() ?? '';
+        final recovered = await _recoverRegistration(
+          identifier: identifier,
+          password: password,
+        );
+        if (recovered != null) return recovered;
+      }
       return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
@@ -281,6 +340,39 @@ class AuthRepository {
     }
   }
 
+  Future<User?> _recoverProfileUpdate({
+    String? email,
+    String? phoneNumber,
+  }) async {
+    const retryDelays = [
+      Duration.zero,
+      Duration(seconds: 1),
+      Duration(seconds: 2),
+    ];
+    final expectedEmail = email?.trim().toLowerCase();
+    final expectedPhone = phoneNumber?.trim();
+
+    for (final delay in retryDelays) {
+      if (delay != Duration.zero) await Future<void>.delayed(delay);
+      try {
+        final user = await _datasource.getCurrentUser(
+          receiveTimeout: const Duration(seconds: 20),
+        );
+        _sessionManager.setCurrentUser(user);
+        final emailMatches = expectedEmail == null ||
+            user.email.trim().toLowerCase() == expectedEmail;
+        final phoneMatches =
+            expectedPhone == null || user.phoneNumber?.trim() == expectedPhone;
+        if (emailMatches && phoneMatches) return user;
+      } on DioException {
+        // La mise à jour peut devenir visible entre deux lectures.
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   Future<User> _applyVerificationStatus(VerificationStatus status) async {
     final currentUser = _sessionManager.currentUser;
     if (currentUser == null) {
@@ -329,6 +421,13 @@ class AuthRepository {
       );
       return getCurrentUser();
     } on DioException catch (error) {
+      if (_isAmbiguousWriteFailure(error)) {
+        final recovered = await _recoverProfileUpdate(
+          email: email,
+          phoneNumber: phoneNumber,
+        );
+        if (recovered != null) return recovered;
+      }
       final failure = await _mapDioError(error);
       throw Exception(failure.message);
     }

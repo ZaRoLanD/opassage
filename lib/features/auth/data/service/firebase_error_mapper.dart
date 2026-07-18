@@ -5,9 +5,6 @@ String firebaseErrorMessage(Object error) {
   if (error is FormatException) {
     return error.message;
   }
-  if (error is FormatException) {
-    return error.message;
-  }
   if (error is FirebaseAuthException) {
     return _firebaseAuthCodeMessage(error.code);
   }
@@ -38,7 +35,7 @@ String _firebaseAuthCodeMessage(String code) {
     case 'credential-already-in-use':
       return 'Ce numéro est déjà associé à un autre compte.';
     case 'operation-not-allowed':
-      return 'Ce mode de connexion n’est pas encore disponible.';
+      return 'L’envoi de SMS Firebase n’est pas activé pour cette application.';
     case 'invalid-credential':
       return 'La vérification a échoué. Recommence la procédure.';
     default:

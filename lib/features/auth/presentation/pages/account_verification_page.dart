@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/countries.dart';
+import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -25,6 +28,10 @@ class _AccountVerificationPageState
   String? _emailMessage;
   bool _phoneCodeSent = false;
   bool _phoneSending = false;
+  bool _emailSending = false;
+  bool _contactsSaving = false;
+  bool _statusRefreshing = false;
+  bool _isLeaving = false;
 
   Future<void> _editContacts(User user) async {
     final result = await showModalBottomSheet<({String email, String phone})>(
@@ -35,6 +42,7 @@ class _AccountVerificationPageState
     );
     if (result == null || !mounted) return;
 
+    setState(() => _contactsSaving = true);
     final error = await ref
         .read(authNotifierProvider.notifier)
         .updateVerificationContacts(
@@ -42,6 +50,7 @@ class _AccountVerificationPageState
           phoneNumber: result.phone,
         );
     if (!mounted) return;
+    setState(() => _contactsSaving = false);
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error)),
@@ -59,8 +68,14 @@ class _AccountVerificationPageState
   }
 
   Future<void> _leaveVerification() async {
-    await ref.read(authNotifierProvider.notifier).logout();
-    if (mounted) context.go(AppRoutes.login);
+    if (_isLeaving) return;
+    setState(() => _isLeaving = true);
+    try {
+      await ref.read(authNotifierProvider.notifier).logout();
+      if (mounted) context.go(AppRoutes.login);
+    } finally {
+      if (mounted) setState(() => _isLeaving = false);
+    }
   }
 
   Future<void> _sendVerificationEmail(String? email) async {
@@ -69,25 +84,40 @@ class _AccountVerificationPageState
       return;
     }
 
-    setState(() => _emailMessage = null);
-    await ref.read(authNotifierProvider.notifier).sendVerificationEmail();
-    if (!mounted) return;
-
-    final error = ref.read(authNotifierProvider).whenOrNull(
-          failure: (message) => message,
-        );
     setState(() {
-      _emailMessage = error ??
-          'Email envoyé. Ouvre le lien reçu, puis actualise le statut.';
+      _emailSending = true;
+      _emailMessage = null;
     });
+    try {
+      await ref.read(authNotifierProvider.notifier).sendVerificationEmail();
+      if (!mounted) return;
+
+      final error = ref.read(authNotifierProvider).whenOrNull(
+            failure: (message) => message,
+          );
+      setState(() {
+        _emailMessage = error ??
+            'Email envoyé. Ouvre le lien reçu, puis actualise le statut.';
+      });
+    } finally {
+      if (mounted) setState(() => _emailSending = false);
+    }
+  }
+
+  Future<void> _refreshStatus() async {
+    if (_statusRefreshing) return;
+    setState(() => _statusRefreshing = true);
+    try {
+      await ref.read(authNotifierProvider.notifier).refreshVerificationStatus();
+    } finally {
+      if (mounted) setState(() => _statusRefreshing = false);
+    }
   }
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(authNotifierProvider.notifier).refreshVerificationStatus(),
-    );
+    Future.microtask(_refreshStatus);
   }
 
   @override
@@ -120,9 +150,7 @@ class _AccountVerificationPageState
               });
             },
             onAutoVerified: (firebaseIdToken) {
-              ref
-                  .read(authNotifierProvider.notifier)
-                  .confirmFirebasePhone(firebaseIdToken);
+              unawaited(_confirmAutoVerifiedPhone(firebaseIdToken));
             },
             onError: (message) {
               if (!mounted) return;
@@ -139,6 +167,20 @@ class _AccountVerificationPageState
         _phoneMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  Future<void> _confirmAutoVerifiedPhone(String firebaseIdToken) async {
+    await ref
+        .read(authNotifierProvider.notifier)
+        .confirmFirebasePhone(firebaseIdToken);
+    if (!mounted) return;
+    final error = ref.read(authNotifierProvider).whenOrNull(
+          failure: (message) => message,
+        );
+    setState(() {
+      _phoneSending = false;
+      _phoneMessage = error ?? 'Numéro vérifié automatiquement';
+    });
   }
 
   Future<void> _verifyFirebasePhoneCode() async {
@@ -167,6 +209,14 @@ class _AccountVerificationPageState
       await ref
           .read(authNotifierProvider.notifier)
           .confirmFirebasePhone(firebaseIdToken);
+      if (!mounted) return;
+      final error = ref.read(authNotifierProvider).whenOrNull(
+            failure: (message) => message,
+          );
+      setState(() {
+        _phoneSending = false;
+        _phoneMessage = error ?? 'Numéro vérifié';
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -179,9 +229,8 @@ class _AccountVerificationPageState
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
-    final user = authState.whenOrNull(authenticated: (user) => user);
-    final isLoading =
-        authState.maybeWhen(loading: () => true, orElse: () => false);
+    final stateUser = authState.whenOrNull(authenticated: (user) => user);
+    final user = stateUser ?? ref.read(sessionManagerProvider).currentUser;
     final failure = authState.whenOrNull(failure: (message) => message);
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
@@ -230,11 +279,20 @@ class _AccountVerificationPageState
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: user == null || isLoading
+                  onPressed: user == null || _contactsSaving
                       ? null
                       : () => _editContacts(user),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Modifier mes coordonnées'),
+                  icon: _contactsSaving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.edit_outlined),
+                  label: Text(
+                    _contactsSaving
+                        ? 'Enregistrement...'
+                        : 'Modifier mes coordonnées',
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -245,7 +303,7 @@ class _AccountVerificationPageState
                     : 'Aucun email renseigné',
                 verified: user?.emailVerified ?? false,
                 actionLabel: 'Recevoir l’email',
-                isLoading: isLoading,
+                isLoading: _emailSending,
                 onPressed: () => _sendVerificationEmail(user?.email),
                 child: (user?.emailVerified ?? false)
                     ? null
@@ -265,13 +323,21 @@ class _AccountVerificationPageState
                           ],
                           const SizedBox(height: 8),
                           TextButton.icon(
-                            onPressed: isLoading
-                                ? null
-                                : () => ref
-                                    .read(authNotifierProvider.notifier)
-                                    .refreshVerificationStatus(),
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Actualiser le statut'),
+                            onPressed:
+                                _statusRefreshing ? null : _refreshStatus,
+                            icon: _statusRefreshing
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.refresh_rounded),
+                            label: Text(
+                              _statusRefreshing
+                                  ? 'Actualisation...'
+                                  : 'Actualiser le statut',
+                            ),
                           ),
                         ],
                       ),
@@ -285,7 +351,7 @@ class _AccountVerificationPageState
                 verified: user?.phoneVerified ?? false,
                 actionLabel:
                     _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS',
-                isLoading: isLoading || _phoneSending,
+                isLoading: _phoneSending,
                 onPressed: () => _sendFirebasePhoneCode(user?.phoneNumber),
                 child: (user?.phoneVerified ?? false)
                     ? null
@@ -318,8 +384,9 @@ class _AccountVerificationPageState
                             width: double.infinity,
                             height: 48,
                             child: ElevatedButton(
-                              onPressed:
-                                  isLoading ? null : _verifyFirebasePhoneCode,
+                              onPressed: _phoneSending
+                                  ? null
+                                  : _verifyFirebasePhoneCode,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: AppColors.accent,
@@ -327,10 +394,20 @@ class _AccountVerificationPageState
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
-                              child: const Text(
-                                'Valider le SMS',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
+                              child: _phoneSending
+                                  ? const SizedBox.square(
+                                      dimension: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.accent,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Valider le SMS',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
                             ),
                           ),
                           if (_phoneMessage != null) ...[
@@ -393,9 +470,16 @@ class _AccountVerificationPageState
               const SizedBox(height: 12),
               Center(
                 child: TextButton.icon(
-                  onPressed: isLoading ? null : _leaveVerification,
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Utiliser un autre compte'),
+                  onPressed: _isLeaving ? null : _leaveVerification,
+                  icon: _isLeaving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.logout_rounded),
+                  label: Text(
+                    _isLeaving ? 'Déconnexion...' : 'Utiliser un autre compte',
+                  ),
                 ),
               ),
             ],
@@ -672,10 +756,18 @@ class _VerificationStepCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: Text(
-                  actionLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
+                child: isLoading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : Text(
+                        actionLabel,
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
               ),
             ),
           ],
