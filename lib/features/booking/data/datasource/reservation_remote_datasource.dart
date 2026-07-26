@@ -137,6 +137,18 @@ class ReservationRemoteDatasource {
     }
   }
 
+  Future<void> refreshDjamoPayment(String paymentId) async {
+    final response = await _dio.post(
+      '/payments/$paymentId/djamo/refresh',
+    );
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(
+        data['message']?.toString() ?? 'Verification Djamo impossible',
+      );
+    }
+  }
+
   /// Annule une réservation CONFIRMED avec choix du mode de
   /// remboursement : PROMO_CREDIT (crédit O'Passage) ou CASH_REFUND
   /// (Mobile Money sous 72h).

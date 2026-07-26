@@ -300,8 +300,18 @@ class AuthRepository {
     return user;
   }
 
-  Future<User> confirmFirebaseEmail() async {
-    return _runVerificationRequest(_datasource.confirmFirebaseEmail);
+  Future<String> createFirebaseSession({String? firebaseIdToken}) {
+    return _datasource.createFirebaseSession(
+      firebaseIdToken: firebaseIdToken,
+    );
+  }
+
+  Future<User> confirmFirebaseEmail(String firebaseIdToken) async {
+    return _runVerificationRequest(
+      () => _datasource.confirmFirebaseEmail(
+        firebaseIdToken: firebaseIdToken,
+      ),
+    );
   }
 
   Future<User> sendVerificationEmail() async {

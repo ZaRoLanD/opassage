@@ -13,10 +13,12 @@ import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart
 
 class HoteProfileMenuPage extends ConsumerStatefulWidget {
   final bool wrapBackHandler;
+  final ValueChanged<String?>? onOpenReservations;
 
   const HoteProfileMenuPage({
     super.key,
     this.wrapBackHandler = true,
+    this.onOpenReservations,
   });
 
   @override
@@ -50,6 +52,15 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
 
   void _soon(String feature) {
     ToastService.info(context, '$feature - bientot disponible');
+  }
+
+  void _openReservations(String filter) {
+    final callback = widget.onOpenReservations;
+    if (callback != null) {
+      callback(filter);
+      return;
+    }
+    context.go(AppRoutes.hoteReservationsFilteredPath(filter));
   }
 
   Future<void> _confirmLogout() async {
@@ -95,8 +106,7 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                 _MenuEntry(
                   icon: Icons.assignment_turned_in_outlined,
                   label: 'Mes reservations confirmees',
-                  onTap: () => context
-                      .go(AppRoutes.hoteReservationsFilteredPath('UPCOMING')),
+                  onTap: () => _openReservations('CONFIRMED'),
                 ),
                 _MenuEntry(
                   icon: Icons.account_balance_wallet_outlined,
@@ -128,8 +138,7 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                 _MenuEntry(
                   icon: Icons.notifications_none,
                   label: 'Mes nouvelles commandes',
-                  onTap: () => context
-                      .go(AppRoutes.hoteReservationsFilteredPath('PENDING')),
+                  onTap: () => _openReservations('PENDING'),
                 ),
                 _MenuEntry(
                   icon: Icons.access_time,
@@ -139,8 +148,7 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                 _MenuEntry(
                   icon: Icons.event_available_outlined,
                   label: 'Mes reservations fournies',
-                  onTap: () => context
-                      .go(AppRoutes.hoteReservationsFilteredPath('FULFILLED')),
+                  onTap: () => _openReservations('FULFILLED'),
                 ),
                 _MenuEntry(
                   icon: Icons.logout,

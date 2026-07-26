@@ -30,6 +30,7 @@ class HoteShellPage extends StatefulWidget {
 class _HoteShellPageState extends State<HoteShellPage> {
   late int _index = widget.initialIndex;
   late String? _reservationsFilter = widget.initialFilter;
+  int _reservationsRequest = 0;
   DateTime? _lastBackPress;
 
   @override
@@ -38,15 +39,27 @@ class _HoteShellPageState extends State<HoteShellPage> {
     if (oldWidget.initialIndex != widget.initialIndex) {
       _index = widget.initialIndex;
     }
-    if (widget.initialFilter != null &&
-        widget.initialFilter != oldWidget.initialFilter) {
+    if (widget.initialFilter != oldWidget.initialFilter) {
       _reservationsFilter = widget.initialFilter;
+      _reservationsRequest++;
     }
+  }
+
+  void _openReservations(String? filter) {
+    setState(() {
+      _index = 1;
+      _reservationsFilter = filter;
+      _reservationsRequest++;
+    });
   }
 
   void _onTap(int index) {
     if (index == 2) {
       context.push(AppRoutes.hoteScanner);
+      return;
+    }
+    if (index == 1) {
+      _openReservations(null);
       return;
     }
     if (index == 4) {
@@ -93,13 +106,19 @@ class _HoteShellPageState extends State<HoteShellPage> {
         body: IndexedStack(
           index: _index > 2 ? _index - 1 : _index,
           children: [
-            const HoteHomePage(),
+            HoteHomePage(onOpenReservations: _openReservations),
             HoteReservationsPage(
+              key: ValueKey(
+                'reservations-${_reservationsFilter ?? 'ALL'}-$_reservationsRequest',
+              ),
               onBackToHome: _goHomeTab,
               initialFilter: _reservationsFilter,
             ),
             HoteWalletPage(onBackToHome: _goHomeTab),
-            const HoteProfileMenuPage(wrapBackHandler: false),
+            HoteProfileMenuPage(
+              wrapBackHandler: false,
+              onOpenReservations: _openReservations,
+            ),
           ],
         ),
         bottomNavigationBar: HoteBottomNavBar(

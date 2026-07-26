@@ -7,7 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 class ForegroundNotificationService {
   ForegroundNotificationService._();
 
-  static const channelId = 'opassage_high_importance';
+  static const channelId = 'opassage_high_importance_v2';
   static const _channel = AndroidNotificationChannel(
     channelId,
     "Notifications O'Passage",
@@ -57,6 +57,17 @@ class ForegroundNotificationService {
     );
   }
 
+  static Future<bool> requestSystemPermission() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return true;
+    }
+    return await _plugin
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission() ??
+        true;
+  }
+
   static Future<void> _showForegroundNotification(
     RemoteMessage message,
   ) async {
@@ -81,6 +92,8 @@ class ForegroundNotificationService {
               'Reservations, paiements et informations importantes',
           importance: Importance.max,
           priority: Priority.high,
+          visibility: NotificationVisibility.public,
+          category: AndroidNotificationCategory.message,
           playSound: true,
           enableVibration: true,
         ),

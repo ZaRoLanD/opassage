@@ -3,6 +3,8 @@ import 'package:opassage/features/auth/data/service/firebase_error_mapper.dart';
 
 class FirebasePhoneAuthService {
   final FirebaseAuth _firebaseAuth;
+  int? _resendToken;
+  String? _lastPhoneNumber;
 
   FirebasePhoneAuthService({
     FirebaseAuth? firebaseAuth,
@@ -15,14 +17,18 @@ class FirebasePhoneAuthService {
     void Function(String firebaseIdToken)? onAutoVerified,
   }) async {
     try {
+      final normalizedPhone = _normalizePhoneNumber(phoneNumber);
+      if (_lastPhoneNumber != normalizedPhone) {
+        _resendToken = null;
+        _lastPhoneNumber = normalizedPhone;
+      }
       await _firebaseAuth.verifyPhoneNumber(
-        phoneNumber: _normalizePhoneNumber(phoneNumber),
+        phoneNumber: normalizedPhone,
+        forceResendingToken: _resendToken,
         verificationCompleted: (credential) async {
           try {
-            final userCredential = await _firebaseAuth.signInWithCredential(
-              credential,
-            );
-            final token = await userCredential.user?.getIdToken(true);
+            final user = await _linkPhoneCredential(credential);
+            final token = await user.getIdToken(true);
             if (token != null && token.isNotEmpty) {
               onAutoVerified?.call(token);
             }
@@ -33,7 +39,8 @@ class FirebasePhoneAuthService {
         verificationFailed: (exception) {
           onError(firebaseErrorMessage(exception));
         },
-        codeSent: (verificationId, _) {
+        codeSent: (verificationId, resendToken) {
+          _resendToken = resendToken;
           onCodeSent(verificationId);
         },
         codeAutoRetrievalTimeout: (_) {},
@@ -52,10 +59,8 @@ class FirebasePhoneAuthService {
         verificationId: verificationId,
         smsCode: smsCode,
       );
-      final userCredential = await _firebaseAuth.signInWithCredential(
-        credential,
-      );
-      final token = await userCredential.user?.getIdToken(true);
+      final user = await _linkPhoneCredential(credential);
+      final token = await user.getIdToken(true);
       if (token == null || token.isEmpty) {
         throw Exception('La vérification SMS n’a pas pu être finalisée.');
       }
@@ -73,5 +78,26 @@ class FirebasePhoneAuthService {
       );
     }
     return normalized;
+  }
+
+  Future<User> _linkPhoneCredential(PhoneAuthCredential credential) async {
+    var user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw Exception(
+        'La session du compte est introuvable. Reessaie la connexion.',
+      );
+    }
+
+    if (user.providerData.any((provider) => provider.providerId == 'phone')) {
+      await user.updatePhoneNumber(credential);
+      await user.reload();
+      return _firebaseAuth.currentUser ?? user;
+    }
+    final linked = await user.linkWithCredential(credential);
+    final linkedUser = linked.user;
+    if (linkedUser == null) {
+      throw Exception('La verification SMS n\'a pas pu etre finalisee.');
+    }
+    return linkedUser;
   }
 }

@@ -75,6 +75,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   // Attente de la confirmation passerelle (webhook Wave) après
   // ouverture de l'URL de paiement.
   bool _awaitingGateway = false;
+  DepositInitiation? _gatewayInitiation;
   int _pollGeneration = 0;
 
   // Flux Djamo manuel : lien statique + montant attendu unique +
@@ -249,7 +250,10 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
       // Quitter l'attente n'annule pas le paiement Wave en cours :
       // s'il aboutit, le webhook confirmera la réservation quand même.
       _pollGeneration++;
-      setState(() => _awaitingGateway = false);
+      setState(() {
+        _gatewayInitiation = null;
+        _awaitingGateway = false;
+      });
     } else if (_step == 1) {
       setState(() => _step = 0);
     } else {
@@ -309,7 +313,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
       }
 
       if (initiation?.paymentUrl != null) {
-        // Passerelle réelle : ouvrir Wave puis attendre le webhook.
+        // Passerelle réelle : ouvrir le paiement puis attendre le webhook.
         final launched = await launchUrl(
           Uri.parse(initiation!.paymentUrl!),
           mode: LaunchMode.externalApplication,
@@ -323,7 +327,10 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
           );
           return;
         }
-        setState(() => _awaitingGateway = true);
+        setState(() {
+          _gatewayInitiation = initiation;
+          _awaitingGateway = true;
+        });
         _startGatewayPolling();
         return;
       }
@@ -388,6 +395,17 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   /// (le dialog de succès a alors été affiché et la page fermée).
   Future<bool> _checkGatewayStatus() async {
     try {
+      final gateway = _gatewayInitiation;
+      if (gateway != null && gateway.provider == 'DJAMO') {
+        try {
+          await ref
+              .read(reservationRepositoryProvider)
+              .refreshDjamoPayment(gateway.paymentId);
+        } catch (_) {
+          // Le webhook peut déjà avoir confirmé la réservation même si
+          // la relecture Djamo ponctuelle est indisponible.
+        }
+      }
       final reservation = await ref
           .read(reservationRepositoryProvider)
           .getReservationById(widget.reservation.id);
@@ -418,8 +436,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
           children: [
             const CircularProgressIndicator(color: AppColors.primary),
             const SizedBox(height: 28),
-            const Text(
-              'Paiement Wave en cours…',
+            Text(
+              'Paiement ${_gatewayInitiation?.provider == 'DJAMO' ? 'Djamo' : 'Wave'} en cours…',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.primary,
@@ -428,9 +446,10 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Termine le paiement dans l\'application Wave puis '
-              'reviens ici — la confirmation est automatique.',
+            Text(
+              _gatewayInitiation?.provider == 'DJAMO'
+                  ? 'Termine le paiement sur la page Djamo puis reviens ici — la confirmation est automatique.'
+                  : 'Termine le paiement dans l\'application Wave puis reviens ici — la confirmation est automatique.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.textSecondary,
@@ -549,8 +568,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
 
   Widget _buildDjamoStep() {
     final initiation = _djamoInit!;
-    final expected =
-        initiation.expectedAmount ?? _remaining;
+    final expected = initiation.expectedAmount ?? _remaining;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -567,8 +585,8 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                     onPressed: _goBack,
                     style: OutlinedButton.styleFrom(
                       padding: EdgeInsets.zero,
-                      side: const BorderSide(
-                          color: AppColors.primary, width: 2),
+                      side:
+                          const BorderSide(color: AppColors.primary, width: 2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -1550,9 +1568,8 @@ class _PromoCodesSheet extends ConsumerWidget {
                   ),
                 ),
                 data: (codes) {
-                  final usable = codes
-                      .where((c) => c.isUsable)
-                      .toList(growable: false);
+                  final usable =
+                      codes.where((c) => c.isUsable).toList(growable: false);
 
                   if (usable.isEmpty) {
                     return const Padding(
@@ -1572,8 +1589,7 @@ class _PromoCodesSheet extends ConsumerWidget {
                     physics: const ClampingScrollPhysics(),
                     itemCount: usable.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) =>
-                        _PromoCodeTile(promoCode: usable[i]),
+                    itemBuilder: (_, i) => _PromoCodeTile(promoCode: usable[i]),
                   );
                 },
               ),

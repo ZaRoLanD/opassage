@@ -225,6 +225,10 @@ String? _roleRedirect(Ref ref, GoRouterState state) {
   final path = state.uri.path;
   final isHost = user.roles.contains(UserRole.hote);
 
+  if (path == AppRoutes.profile && isHost) {
+    return AppRoutes.hoteProfileTab;
+  }
+
   if (_isHostRoute(path) && !isHost) {
     return AppRoutes.home;
   }
@@ -791,7 +795,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Image.asset(
-                  'assets/images/logo_jaune.png',
+                  'assets/images/small_logo.png',
                   width: 320,
                   fit: BoxFit.contain,
                 ),

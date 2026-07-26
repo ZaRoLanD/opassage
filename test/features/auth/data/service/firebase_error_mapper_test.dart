@@ -35,7 +35,7 @@ void main() {
 
     expect(
       firebaseErrorMessage(error),
-      'L’envoi de SMS Firebase n’est pas activé pour cette application.',
+      'Cette méthode de vérification est temporairement indisponible.',
     );
   });
 }

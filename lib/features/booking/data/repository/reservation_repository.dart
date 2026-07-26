@@ -94,6 +94,10 @@ class ReservationRepository {
     );
   }
 
+  Future<void> refreshDjamoPayment(String paymentId) {
+    return _datasource.refreshDjamoPayment(paymentId);
+  }
+
   Future<void> refundReservation({
     required String reservationId,
     required String refundChoice,

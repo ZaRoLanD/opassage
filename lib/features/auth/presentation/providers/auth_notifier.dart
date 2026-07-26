@@ -4,10 +4,12 @@ import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/features/auth/data/datasource/auth_remote_datasource.dart';
 import 'package:opassage/features/auth/data/repository/auth_repository.dart';
 import 'package:opassage/features/auth/data/service/firebase_phone_auth_service.dart';
+import 'package:opassage/features/auth/data/service/firebase_identity_service.dart';
 import 'package:opassage/features/auth/data/service/google_auth_service.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/notifications/data/service/push_notification_service.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/shared/failures/failures.dart';
 
 // ── Providers ────────────────────────────────────
 
@@ -31,12 +33,18 @@ final firebasePhoneAuthServiceProvider =
   return FirebasePhoneAuthService();
 });
 
+final firebaseIdentityServiceProvider =
+    Provider<FirebaseIdentityService>((ref) {
+  return FirebaseIdentityService();
+});
+
 final authNotifierProvider =
     StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   return AuthNotifier(
     repository: ref.watch(authRepositoryProvider),
     sessionManager: ref.watch(sessionManagerProvider),
     googleAuthService: ref.watch(googleAuthServiceProvider),
+    firebaseIdentityService: ref.watch(firebaseIdentityServiceProvider),
     pushNotifications: ref.watch(pushNotificationServiceProvider),
   );
 });
@@ -47,16 +55,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _repository;
   final SessionManager _sessionManager;
   final GoogleAuthService _googleAuthService;
+  final FirebaseIdentityService _firebaseIdentityService;
   final PushNotificationService _pushNotifications;
 
   AuthNotifier({
     required AuthRepository repository,
     required SessionManager sessionManager,
     required GoogleAuthService googleAuthService,
+    required FirebaseIdentityService firebaseIdentityService,
     required PushNotificationService pushNotifications,
   })  : _repository = repository,
         _sessionManager = sessionManager,
         _googleAuthService = googleAuthService,
+        _firebaseIdentityService = firebaseIdentityService,
         _pushNotifications = pushNotifications,
         super(const AuthState.initial());
 
@@ -67,10 +78,34 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState.loading();
 
     // 1. POST /auth/login → tokens sauvegardés
-    final (session, failure) = await _repository.login(
+    var (session, failure) = await _repository.login(
       identifier: identifier,
       password: password,
     );
+
+    if (failure is AuthFailure && identifier.trim().contains('@')) {
+      try {
+        final normalizedEmail = identifier.trim().toLowerCase();
+        final firebaseIdToken =
+            await _firebaseIdentityService.signInAfterPasswordReset(
+          email: normalizedEmail,
+          password: password,
+        );
+        await _repository.resetPassword(
+          identifier: normalizedEmail,
+          channel: 'EMAIL_FIREBASE',
+          code: '',
+          firebaseIdToken: firebaseIdToken,
+          newPassword: password,
+        );
+        (session, failure) = await _repository.login(
+          identifier: normalizedEmail,
+          password: password,
+        );
+      } catch (_) {
+        // Les identifiants invalides d'origine restent le message de reference.
+      }
+    }
 
     if (failure != null) {
       state = AuthState.failure(failure.message);
@@ -85,6 +120,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {
       // /auth/me a échoué — fallback sur le user du login
       state = AuthState.authenticated(session!.user);
+    }
+    if (!(session?.user.emailVerified ?? false)) {
+      try {
+        await _prepareFirebaseSession();
+      } catch (_) {
+        // La connexion O'Passage reste valide. L'ecran de verification
+        // permettra de retenter Firebase avec un message explicite.
+      }
     }
     await _pushNotifications.registerCurrentDevice();
   }
@@ -143,15 +186,43 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     state = AuthState.authenticated(session!.user);
+    try {
+      await _prepareFirebaseSession();
+      await _firebaseIdentityService.sendEmailVerification(
+        session.user.email,
+      );
+    } catch (_) {
+      // L'inscription O'Passage est conservee. L'utilisateur peut relancer
+      // l'envoi depuis l'ecran de verification.
+    }
     await _pushNotifications.registerCurrentDevice();
   }
 
   Future<void> confirmFirebaseEmail() async {
-    await _runVerificationUpdate(_repository.confirmFirebaseEmail);
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser == null) return;
+    await _runVerificationUpdate(() async {
+      await _prepareFirebaseSession();
+      final token = await _firebaseIdentityService.verifiedEmailIdToken(
+        currentUser.email,
+      );
+      return _repository.confirmFirebaseEmail(token);
+    });
   }
 
   Future<void> sendVerificationEmail() async {
-    await _runVerificationUpdate(_repository.sendVerificationEmail);
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser == null) return;
+    state = const AuthState.loading();
+    try {
+      await _prepareFirebaseSession();
+      await _firebaseIdentityService.sendEmailVerification(currentUser.email);
+      state = AuthState.authenticated(currentUser);
+    } catch (error) {
+      state = AuthState.failure(
+        error.toString().replaceFirst('Exception: ', ''),
+      );
+    }
   }
 
   Future<void> confirmFirebasePhone(String firebaseIdToken) async {
@@ -169,7 +240,39 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> refreshVerificationStatus() async {
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser != null && !currentUser.emailVerified) {
+      try {
+        await _prepareFirebaseSession();
+        final token = await _firebaseIdentityService.verifiedEmailIdToken(
+          currentUser.email,
+        );
+        await _runVerificationUpdate(
+          () => _repository.confirmFirebaseEmail(token),
+        );
+        return;
+      } catch (_) {
+        // Le lien n'est peut-etre pas encore ouvert. Le statut backend reste
+        // tout de meme actualise pour la verification du telephone.
+      }
+    }
     await _runVerificationUpdate(_repository.refreshVerificationStatus);
+  }
+
+  Future<void> ensureFirebaseSession() => _prepareFirebaseSession();
+
+  Future<void> _prepareFirebaseSession() async {
+    final currentUser = _sessionManager.currentUser;
+    if (currentUser == null) {
+      throw Exception('Session utilisateur introuvable');
+    }
+    final currentToken = await _firebaseIdentityService.currentIdToken(
+      currentUser.email,
+    );
+    final customToken = await _repository.createFirebaseSession(
+      firebaseIdToken: currentToken,
+    );
+    await _firebaseIdentityService.openSession(customToken);
   }
 
   Future<String?> updateVerificationContacts({
@@ -208,6 +311,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _pushNotifications.unregisterCurrentDevice();
     try {
       await _googleAuthService.signOut();
+      await _firebaseIdentityService.signOut();
     } catch (_) {
       // La session O'Passage doit rester fermable même si Google est indisponible.
     }

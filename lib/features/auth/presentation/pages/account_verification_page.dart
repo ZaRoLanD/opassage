@@ -138,6 +138,7 @@ class _AccountVerificationPageState
     });
 
     try {
+      await ref.read(authNotifierProvider.notifier).ensureFirebaseSession();
       await ref.read(firebasePhoneAuthServiceProvider).sendCode(
             phoneNumber: phoneNumber,
             onCodeSent: (verificationId) {
@@ -267,7 +268,7 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 10),
               const Text(
-                'Confirme ton email et ton numéro par SMS Firebase pour finaliser ton accès.',
+                'Confirme ton email et ton numéro par SMS pour finaliser ton accès.',
                 style: TextStyle(
                   color: AppColors.primary,
                   fontSize: 17,
@@ -344,7 +345,7 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 18),
               _VerificationStepCard(
-                title: 'SMS Firebase',
+                title: 'Vérification par SMS',
                 subtitle: user?.phoneNumber?.isNotEmpty == true
                     ? user!.phoneNumber!
                     : 'Aucun numéro renseigné',
@@ -460,7 +461,7 @@ class _AccountVerificationPageState
               ),
               const SizedBox(height: 12),
               const Text(
-                'Firebase enverra un SMS au numéro associé à ton compte.',
+                'Un SMS sera envoyé au numéro associé à ton compte.',
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 13,

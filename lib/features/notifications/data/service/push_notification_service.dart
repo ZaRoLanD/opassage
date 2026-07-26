@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:opassage/features/notifications/data/repository/notification_repository.dart';
+import 'package:opassage/features/notifications/data/service/foreground_notification_service.dart';
 
 class PushNotificationService {
   final NotificationRepository _repository;
@@ -19,11 +20,19 @@ class PushNotificationService {
     if (kIsWeb) return;
 
     try {
-      await _messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final granted =
+            await ForegroundNotificationService.requestSystemPermission();
+        if (!granted) {
+          debugPrint('Notifications systeme Android refusees');
+        }
+      } else {
+        await _messaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
 
       final token = await _messaging.getToken();
       if (token != null && token.isNotEmpty) {

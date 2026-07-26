@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -17,7 +18,10 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _identifierController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  _LoginMethod _loginMethod = _LoginMethod.email;
+  String _completePhoneNumber = '';
   bool _obscurePassword = true;
   String? _identifierError;
   String? _passwordError;
@@ -36,14 +40,26 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   void dispose() {
     _identifierController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   bool _validate() {
     bool valid = true;
-    if (_identifierController.text.trim().isEmpty) {
-      setState(() => _identifierError = 'Ce champ est obligatoire');
+    if (_loginMethod == _LoginMethod.email) {
+      final email = _identifierController.text.trim();
+      if (email.isEmpty) {
+        setState(() => _identifierError = 'Ce champ est obligatoire');
+        valid = false;
+      } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+        setState(() => _identifierError = 'Adresse email invalide');
+        valid = false;
+      } else {
+        setState(() => _identifierError = null);
+      }
+    } else if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+      setState(() => _identifierError = 'Numéro de téléphone invalide');
       valid = false;
     } else {
       setState(() => _identifierError = null);
@@ -62,10 +78,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _submit() async {
     if (!_validate()) return;
+    final identifier = _loginMethod == _LoginMethod.email
+        ? _identifierController.text.trim().toLowerCase()
+        : _completePhoneNumber;
     await ref.read(authNotifierProvider.notifier).login(
-          identifier: _identifierController.text.trim(),
+          identifier: identifier,
           password: _passwordController.text,
         );
+  }
+
+  void _selectLoginMethod(_LoginMethod method) {
+    if (_loginMethod == method) return;
+    setState(() {
+      _loginMethod = method;
+      _identifierError = null;
+    });
   }
 
   // Style commun pour les labels et liens
@@ -202,22 +229,124 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: 16),
 
                     // ── Identifiant ───────────────────
-                    const Text(
-                      'Email ou numéro de téléphone*',
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<_LoginMethod>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _LoginMethod.email,
+                            label: Text('Email'),
+                            icon: Icon(Icons.email_outlined),
+                          ),
+                          ButtonSegment(
+                            value: _LoginMethod.phone,
+                            label: Text('Téléphone'),
+                            icon: Icon(Icons.phone_outlined),
+                          ),
+                        ],
+                        selected: {_loginMethod},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (selection) {
+                          _selectLoginMethod(selection.first);
+                        },
+                        style: ButtonStyle(
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? AppColors.white
+                                : AppColors.primary,
+                          ),
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? AppColors.primary
+                                : AppColors.white,
+                          ),
+                          side: WidgetStateProperty.all(
+                            const BorderSide(color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _loginMethod == _LoginMethod.email
+                          ? 'Adresse email*'
+                          : 'Numéro de téléphone*',
                       style: _labelStyle,
                     ),
                     const SizedBox(height: 6),
-                    _InputField(
-                      controller: _identifierController,
-                      hintText: 'jeanclaude@gmail.com ou 07 07 07 07 07',
-                      keyboardType: TextInputType.emailAddress,
-                      errorText: _identifierError,
-                      onChanged: (_) {
-                        if (_identifierError != null) {
-                          setState(() => _identifierError = null);
-                        }
-                      },
-                    ),
+                    if (_loginMethod == _LoginMethod.email)
+                      _InputField(
+                        controller: _identifierController,
+                        hintText: 'jeanclaude@gmail.com',
+                        keyboardType: TextInputType.emailAddress,
+                        errorText: _identifierError,
+                        onChanged: (_) {
+                          if (_identifierError != null) {
+                            setState(() => _identifierError = null);
+                          }
+                        },
+                      )
+                    else
+                      IntlPhoneField(
+                        controller: _phoneController,
+                        initialCountryCode: 'CI',
+                        languageCode: 'fr',
+                        disableLengthCheck: true,
+                        keyboardType: TextInputType.phone,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: '07 07 07 07 07',
+                          hintStyle: const TextStyle(
+                            color: AppColors.grey,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          errorText: _identifierError,
+                          filled: true,
+                          fillColor: AppColors.white,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.2,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primary,
+                              width: 1.6,
+                            ),
+                          ),
+                          errorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.red),
+                          ),
+                          focusedErrorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Colors.red),
+                          ),
+                        ),
+                        onChanged: (phone) {
+                          _completePhoneNumber = phone.number.trim().isEmpty
+                              ? ''
+                              : phone.completeNumber.replaceAll(
+                                  RegExp(r'[\s().-]'),
+                                  '',
+                                );
+                          if (_identifierError != null) {
+                            setState(() => _identifierError = null);
+                          }
+                        },
+                      ),
 
                     const SizedBox(height: 12),
 
@@ -507,3 +636,5 @@ class _SocialButton extends StatelessWidget {
     );
   }
 }
+
+enum _LoginMethod { email, phone }

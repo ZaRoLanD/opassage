@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -10,26 +11,14 @@ class ForgotPasswordPage extends ConsumerStatefulWidget {
   const ForgotPasswordPage({super.key});
 
   @override
-  ConsumerState<ForgotPasswordPage> createState() =>
-      _ForgotPasswordPageState();
+  ConsumerState<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }
 
 class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
-  final _identifierController = TextEditingController();
-  final _codeController = TextEditingController();
-  final _firebaseTokenController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-
-  _ResetChannel _channel = _ResetChannel.phoneOtp;
-  bool _codeSent = false;
+  final _emailController = TextEditingController();
   bool _loading = false;
-  bool _obscurePassword = true;
-  bool _obscureConfirmPassword = true;
-  String? _identifierError;
-  String? _codeError;
-  String? _passwordError;
-  String? _confirmPasswordError;
+  bool _emailSent = false;
+  String? _emailError;
 
   @override
   void initState() {
@@ -44,105 +33,53 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
   @override
   void dispose() {
-    _identifierController.dispose();
-    _codeController.dispose();
-    _firebaseTokenController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
-  Future<void> _requestCode() async {
-    final identifier = _identifierController.text.trim();
-    if (identifier.isEmpty) {
-      setState(() => _identifierError = 'Ce champ est obligatoire');
+  Future<void> _sendResetLink() async {
+    final email = _emailController.text.trim().toLowerCase();
+    if (!_looksLikeEmail(email)) {
+      setState(() => _emailError = 'Entre une adresse email valide');
       return;
     }
 
     setState(() {
       _loading = true;
-      _identifierError = null;
+      _emailError = null;
     });
 
     try {
       await ref
-          .read(authRepositoryProvider)
-          .requestPasswordReset(identifier: identifier, channel: _channel.apiValue);
+          .read(firebaseIdentityServiceProvider)
+          .sendPasswordResetEmail(email);
       if (!mounted) return;
-      setState(() => _codeSent = true);
+      setState(() => _emailSent = true);
       ToastService.success(
         context,
-        _channel == _ResetChannel.phoneOtp
-            ? 'Si le compte existe, un code a ete envoye'
-            : 'Verifie ton email avec Firebase pour continuer',
+        'Si un compte correspond, un lien vient d\'etre envoye.',
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ToastService.error(context, 'Demande impossible pour le moment');
+      ToastService.error(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _resetPassword() async {
-    if (!_validateReset()) return;
-
-    setState(() => _loading = true);
-    try {
-      await ref.read(authRepositoryProvider).resetPassword(
-            identifier: _identifierController.text.trim(),
-            channel: _channel.apiValue,
-            code: _codeController.text.trim(),
-            firebaseIdToken: _firebaseTokenController.text.trim(),
-            newPassword: _passwordController.text,
-          );
-      if (!mounted) return;
-      ToastService.success(context, 'Mot de passe reinitialise');
-      context.pop();
-    } catch (_) {
-      if (!mounted) return;
-      ToastService.error(context, 'Code invalide ou expire');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  bool _validateReset() {
-    var valid = true;
-    setState(() {
-      _codeError = null;
-      _passwordError = null;
-      _confirmPasswordError = null;
-    });
-
-    if (_channel == _ResetChannel.phoneOtp &&
-        _codeController.text.trim().isEmpty) {
-      setState(() => _codeError = 'Code obligatoire');
-      valid = false;
-    }
-    if (_channel == _ResetChannel.emailFirebase &&
-        _firebaseTokenController.text.trim().isEmpty) {
-      setState(() => _codeError = 'Verification Firebase obligatoire');
-      valid = false;
-    }
-    if (_passwordController.text.length < 6) {
-      setState(() => _passwordError = 'Minimum 6 caracteres');
-      valid = false;
-    }
-    if (_confirmPasswordController.text != _passwordController.text) {
-      setState(() => _confirmPasswordError = 'Les mots de passe differents');
-      valid = false;
-    }
-    return valid;
+  bool _looksLikeEmail(String value) {
+    return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F7FF),
-      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned(
@@ -176,7 +113,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             ),
           ),
           Positioned(
-            top: MediaQuery.of(context).padding.top + 10,
+            top: MediaQuery.paddingOf(context).top + 10,
             left: 12,
             child: IconButton(
               onPressed: () => context.pop(),
@@ -184,7 +121,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             ),
           ),
           Positioned(
-            top: MediaQuery.of(context).padding.top + 64,
+            top: MediaQuery.paddingOf(context).top + 64,
             left: -8,
             child: Image.asset(
               'assets/images/logo_violet.png',
@@ -227,155 +164,50 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 ),
               ),
               child: SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  left: 24,
-                  right: 24,
-                  top: 28,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  28,
+                  24,
+                  MediaQuery.viewInsetsOf(context).bottom + 24,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _codeSent
-                          ? 'Entre le code recu\net choisis un nouveau mot de passe'
-                          : 'Mot de passe oublie,\nentre ton identifiant',
+                      _emailSent
+                          ? 'Consulte ta boite mail'
+                          : 'Mot de passe oublie ?',
                       style: AppTextStyles.welcomeTitle,
                     ),
-                    const SizedBox(height: 16),
-                    const Text('Email ou numero de telephone*',
-                        style: _labelStyle),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ChannelButton(
-                            label: 'Telephone',
-                            selected: _channel == _ResetChannel.phoneOtp,
-                            onTap: _codeSent
-                                ? null
-                                : () => setState(
-                                      () => _channel = _ResetChannel.phoneOtp,
-                                    ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _ChannelButton(
-                            label: 'Email',
-                            selected: _channel == _ResetChannel.emailFirebase,
-                            onTap: _codeSent
-                                ? null
-                                : () => setState(
-                                      () =>
-                                          _channel = _ResetChannel.emailFirebase,
-                                    ),
-                          ),
-                        ),
-                      ],
-                    ),
                     const SizedBox(height: 12),
-                    _InputField(
-                      controller: _identifierController,
-                      hintText: _channel == _ResetChannel.phoneOtp
-                          ? '07 07 07 07 07'
-                          : 'jeanclaude@gmail.com',
-                      keyboardType: TextInputType.emailAddress,
-                      errorText: _identifierError,
-                      enabled: !_codeSent,
+                    Text(
+                      _emailSent
+                          ? 'Ouvre le lien recu pour choisir un nouveau mot de passe, puis reviens te connecter.'
+                          : 'Entre l\'adresse email associee a ton compte. Nous t\'enverrons un lien de reinitialisation.',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('Adresse email*', style: _labelStyle),
+                    const SizedBox(height: 6),
+                    _EmailField(
+                      controller: _emailController,
+                      errorText: _emailError,
                       onChanged: (_) {
-                        if (_identifierError != null) {
-                          setState(() => _identifierError = null);
+                        if (_emailError != null) {
+                          setState(() => _emailError = null);
                         }
                       },
                     ),
-                    if (_codeSent) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _channel == _ResetChannel.phoneOtp
-                            ? 'Code de verification*'
-                            : 'Token Firebase email*',
-                        style: _labelStyle,
-                      ),
-                      const SizedBox(height: 6),
-                      _InputField(
-                        controller: _channel == _ResetChannel.phoneOtp
-                            ? _codeController
-                            : _firebaseTokenController,
-                        hintText: _channel == _ResetChannel.phoneOtp
-                            ? '123456'
-                            : 'Token Firebase verifie',
-                        keyboardType: _channel == _ResetChannel.phoneOtp
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        errorText: _codeError,
-                        onChanged: (_) {
-                          if (_codeError != null) {
-                            setState(() => _codeError = null);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      const Text('Nouveau mot de passe*', style: _labelStyle),
-                      const SizedBox(height: 6),
-                      _InputField(
-                        controller: _passwordController,
-                        hintText: '••••••••',
-                        obscureText: _obscurePassword,
-                        errorText: _passwordError,
-                        onChanged: (_) {
-                          if (_passwordError != null) {
-                            setState(() => _passwordError = null);
-                          }
-                        },
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: AppColors.grey,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text('Confirmer le mot de passe*',
-                          style: _labelStyle),
-                      const SizedBox(height: 6),
-                      _InputField(
-                        controller: _confirmPasswordController,
-                        hintText: '••••••••',
-                        obscureText: _obscureConfirmPassword,
-                        errorText: _confirmPasswordError,
-                        onChanged: (_) {
-                          if (_confirmPasswordError != null) {
-                            setState(() => _confirmPasswordError = null);
-                          }
-                        },
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscureConfirmPassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: AppColors.grey,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscureConfirmPassword =
-                                !_obscureConfirmPassword,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton(
-                        onPressed: _loading
-                            ? null
-                            : (_codeSent ? _resetPassword : _requestCode),
+                        onPressed: _loading ? null : _sendResetLink,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: AppColors.accent,
@@ -390,35 +222,34 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                                 width: 24,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 3,
-                                  color: Colors.white,
+                                  color: AppColors.accent,
                                 ),
                               )
                             : Text(
-                                _codeSent ? 'Reinitialiser' : 'Recevoir le code',
+                                _emailSent
+                                    ? 'Renvoyer le lien'
+                                    : 'Envoyer le lien',
                                 style: AppTextStyles.buttonText,
                               ),
                       ),
                     ),
-                    if (_codeSent) ...[
-                      const SizedBox(height: 8),
-                      Center(
-                        child: TextButton(
-                          onPressed: _loading ? null : _requestCode,
-                          child: Text(
-                              _channel == _ResetChannel.phoneOtp
-                                  ? 'Renvoyer le code'
-                                  : 'Relancer la verification',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
-                              decorationColor: AppColors.primary,
-                            ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton(
+                        onPressed:
+                            _loading ? null : () => context.go(AppRoutes.login),
+                        child: const Text(
+                          'Retour a la connexion',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppColors.primary,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
@@ -430,25 +261,15 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   }
 }
 
-class _InputField extends StatelessWidget {
+class _EmailField extends StatelessWidget {
   final TextEditingController controller;
-  final String hintText;
-  final bool obscureText;
-  final bool enabled;
-  final TextInputType keyboardType;
-  final Widget? suffixIcon;
   final String? errorText;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String> onChanged;
 
-  const _InputField({
+  const _EmailField({
     required this.controller,
-    required this.hintText,
-    this.obscureText = false,
-    this.enabled = true,
-    this.keyboardType = TextInputType.text,
-    this.suffixIcon,
-    this.errorText,
-    this.onChanged,
+    required this.errorText,
+    required this.onChanged,
   });
 
   @override
@@ -458,7 +279,7 @@ class _InputField extends StatelessWidget {
       children: [
         Container(
           decoration: BoxDecoration(
-            color: enabled ? AppColors.white : AppColors.white.withValues(alpha: 0.65),
+            color: AppColors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: errorText != null ? Colors.red : AppColors.primary,
@@ -467,28 +288,28 @@ class _InputField extends StatelessWidget {
           ),
           child: TextField(
             controller: controller,
-            enabled: enabled,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autocorrect: false,
             onChanged: onChanged,
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
+              contentPadding: EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 14,
               ),
-              hintText: hintText,
-              hintStyle: const TextStyle(
+              hintText: 'jeanclaude@gmail.com',
+              hintStyle: TextStyle(
                 color: AppColors.grey,
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
               ),
-              suffixIcon: suffixIcon,
             ),
           ),
         ),
@@ -510,41 +331,3 @@ const _labelStyle = TextStyle(
   fontWeight: FontWeight.w700,
   color: AppColors.textPrimary,
 );
-
-enum _ResetChannel {
-  phoneOtp('PHONE_OTP'),
-  emailFirebase('EMAIL_FIREBASE');
-
-  const _ResetChannel(this.apiValue);
-
-  final String apiValue;
-}
-
-class _ChannelButton extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  const _ChannelButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: selected ? AppColors.primary : AppColors.white,
-        foregroundColor: selected ? AppColors.accent : AppColors.primary,
-        side: const BorderSide(color: AppColors.primary, width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(fontWeight: FontWeight.w900),
-      ),
-    );
-  }
-}

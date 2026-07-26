@@ -20,6 +20,13 @@ String _firebaseAuthCodeMessage(String code) {
       return 'Aucune connexion internet. Vérifie le réseau du téléphone.';
     case 'invalid-phone-number':
       return 'Ce numéro est invalide. Vérifie le pays et le numéro.';
+    case 'invalid-email':
+      return 'Cette adresse email est invalide.';
+    case 'wrong-password':
+    case 'invalid-login-credentials':
+      return 'Email ou mot de passe incorrect.';
+    case 'user-not-found':
+      return 'Email ou mot de passe incorrect.';
     case 'invalid-verification-code':
       return 'Le code SMS saisi est incorrect.';
     case 'session-expired':
@@ -35,11 +42,11 @@ String _firebaseAuthCodeMessage(String code) {
     case 'credential-already-in-use':
       return 'Ce numéro est déjà associé à un autre compte.';
     case 'operation-not-allowed':
-      return 'L’envoi de SMS Firebase n’est pas activé pour cette application.';
+      return 'Cette méthode de vérification est temporairement indisponible.';
     case 'invalid-credential':
       return 'La vérification a échoué. Recommence la procédure.';
     default:
-      return 'La vérification Firebase a échoué. Réessaie dans quelques instants.';
+      return 'La vérification a échoué. Réessaie dans quelques instants.';
   }
 }
 

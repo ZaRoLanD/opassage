@@ -123,6 +123,25 @@ class AuthRemoteDatasource {
     return apiResponse.data!;
   }
 
+  Future<String> createFirebaseSession({String? firebaseIdToken}) async {
+    final response = await _dio.post(
+      '/auth/firebase/session',
+      data: {
+        if (firebaseIdToken != null && firebaseIdToken.isNotEmpty)
+          'firebaseIdToken': firebaseIdToken,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    final payload = data['data'] as Map<String, dynamic>?;
+    final customToken = payload?['customToken']?.toString();
+    if (data['success'] != true || customToken == null || customToken.isEmpty) {
+      throw Exception(
+        data['message']?.toString() ?? 'Session temporairement indisponible',
+      );
+    }
+    return customToken;
+  }
+
   Future<VerificationStatus> sendVerificationEmail() async {
     final response = await _dio.post('/auth/verification/email/send');
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
@@ -165,10 +184,15 @@ class AuthRemoteDatasource {
     return apiResponse.data!;
   }
 
-  Future<VerificationStatus> confirmFirebaseEmail() async {
+  Future<VerificationStatus> confirmFirebaseEmail({
+    required String firebaseIdToken,
+  }) async {
     final response = await _dio.post(
       '/auth/verification/email/firebase',
-      data: {'firebaseEmailVerified': true},
+      data: {
+        'firebaseEmailVerified': true,
+        'firebaseIdToken': firebaseIdToken,
+      },
     );
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
       response.data as Map<String, dynamic>,

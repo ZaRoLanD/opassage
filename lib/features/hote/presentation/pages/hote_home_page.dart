@@ -25,7 +25,12 @@ const _grey = Color(0xFFB5B5B5); // gris (commandes acceptées)
 /// statistiques en camembert, actions rapides, carrousel
 /// d'établissements, grille Outils.
 class HoteHomePage extends ConsumerStatefulWidget {
-  const HoteHomePage({super.key});
+  final ValueChanged<String?>? onOpenReservations;
+
+  const HoteHomePage({
+    super.key,
+    this.onOpenReservations,
+  });
 
   @override
   ConsumerState<HoteHomePage> createState() => _HoteHomePageState();
@@ -53,6 +58,15 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
 
   void _soon(String feature) =>
       ToastService.info(context, '$feature — bientôt disponible');
+
+  void _openReservations() {
+    final callback = widget.onOpenReservations;
+    if (callback != null) {
+      callback(null);
+      return;
+    }
+    context.go(AppRoutes.hoteReservationsTab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +114,10 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
                 const SizedBox(height: 20),
                 const _SectionTitle('Actions rapides'),
                 const SizedBox(height: 8),
-                _QuickActions(onSoon: _soon),
+                _QuickActions(
+                  onOpenReservations: _openReservations,
+                  onSoon: _soon,
+                ),
                 const SizedBox(height: 20),
                 _EstablishmentsCarousel(
                   establishments: establishments,
@@ -605,9 +622,13 @@ class _LegendItem extends StatelessWidget {
 // ── Actions rapides ───────────────────────────────
 
 class _QuickActions extends StatelessWidget {
+  final VoidCallback onOpenReservations;
   final void Function(String) onSoon;
 
-  const _QuickActions({required this.onSoon});
+  const _QuickActions({
+    required this.onOpenReservations,
+    required this.onSoon,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +638,7 @@ class _QuickActions extends StatelessWidget {
           child: _ActionTile(
             icon: Icons.calendar_month,
             label: 'Voir mes réservations',
-            onTap: () => context.go(AppRoutes.hoteReservationsTab),
+            onTap: onOpenReservations,
           ),
         ),
         const SizedBox(width: 10),
