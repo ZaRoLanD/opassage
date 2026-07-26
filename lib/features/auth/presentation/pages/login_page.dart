@@ -468,15 +468,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _SocialButton(
-                          onTap: () {},
-                          child: const Icon(
-                            Icons.facebook,
-                            color: Color(0xFF1877F2),
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        _SocialButton(
                           onTap: authState.maybeWhen(
                             loading: () => () {},
                             orElse: () => () {
