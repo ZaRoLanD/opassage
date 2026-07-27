@@ -47,7 +47,10 @@ class HoteRemoteDatasource {
 
   /// Équipements applicables aux établissements (ESTABLISHMENT + BOTH).
   Future<List<Map<String, dynamic>>> getEstablishmentFeatures() async {
-    final response = await _dio.get('/features');
+    final response = await _dio.get(
+      '/features',
+      queryParameters: {'applicableTo': 'ESTABLISHMENT'},
+    );
     final apiResponse = ApiResponse<List<dynamic>>.fromJson(
       response.data as Map<String, dynamic>,
       (json) => json as List<dynamic>,
@@ -57,8 +60,6 @@ class HoteRemoteDatasource {
     }
     return apiResponse.data!
         .whereType<Map<String, dynamic>>()
-        .where((f) =>
-            f['applicableTo'] == 'ESTABLISHMENT' || f['applicableTo'] == 'BOTH')
         .toList(growable: false);
   }
 
@@ -88,10 +89,10 @@ class HoteRemoteDatasource {
   }
 
   Future<void> setEstablishmentFeatures(
-      String establishmentId, List<String> featureIds) async {
+      String establishmentId, List<Map<String, dynamic>> payload) async {
     final response = await _dio.put(
       '/establishments/$establishmentId/features',
-      data: featureIds.map((id) => {'featureId': id}).toList(),
+      data: payload,
     );
     _unwrap(response, 'Échec de l\'enregistrement des équipements');
   }

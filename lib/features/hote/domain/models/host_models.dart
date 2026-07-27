@@ -460,20 +460,33 @@ class HostRoomPricing {
 /// Équipement sélectionnable pour un établissement (module features).
 class EstablishmentFeatureOption {
   final String id;
+  final String categoryId;
   final String name;
-  final String? categoryName;
+  final String categoryName;
+  final String valueType;
+  final List<RoomFeatureChoice> options;
 
   const EstablishmentFeatureOption({
     required this.id,
+    required this.categoryId,
     required this.name,
-    this.categoryName,
+    required this.categoryName,
+    required this.valueType,
+    required this.options,
   });
 
   factory EstablishmentFeatureOption.fromJson(Map<String, dynamic> json) =>
       EstablishmentFeatureOption(
         id: json['id'] as String,
+        categoryId: json['categoryId'] as String? ?? '',
         name: json['name'] as String? ?? '—',
-        categoryName: json['categoryName'] as String?,
+        categoryName: json['categoryName'] as String? ?? 'Équipements',
+        valueType: json['valueType'] as String? ?? 'BOOLEAN',
+        options: (json['options'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(RoomFeatureChoice.fromJson)
+                .toList(growable: false) ??
+            const [],
       );
 }
 

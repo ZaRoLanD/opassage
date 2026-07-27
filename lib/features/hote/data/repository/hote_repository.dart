@@ -34,8 +34,8 @@ class HoteRepository {
   }
 
   Future<void> setEstablishmentFeatures(
-          String establishmentId, List<String> featureIds) =>
-      _datasource.setEstablishmentFeatures(establishmentId, featureIds);
+          String establishmentId, List<Map<String, dynamic>> payload) =>
+      _datasource.setEstablishmentFeatures(establishmentId, payload);
 
   Future<void> uploadEstablishmentPhotos(
           String establishmentId, List<String> filePaths) =>

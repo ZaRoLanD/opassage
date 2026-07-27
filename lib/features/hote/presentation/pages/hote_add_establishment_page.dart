@@ -42,7 +42,9 @@ class _HoteAddEstablishmentPageState
   double? _latitude;
   double? _longitude;
   bool _locating = false;
-  final Set<String> _selectedFeatures = {};
+  final Map<String, bool> _booleanFeatureValues = {};
+  final Map<String, String> _selectedOptionIds = {};
+  final Map<String, TextEditingController> _customFeatureValues = {};
 
   // ── Étape 2 ──
   final List<XFile> _photos = [];
@@ -62,6 +64,9 @@ class _HoteAddEstablishmentPageState
       _phone
     ]) {
       c.dispose();
+    }
+    for (final controller in _customFeatureValues.values) {
+      controller.dispose();
     }
     super.dispose();
   }
@@ -156,8 +161,9 @@ class _HoteAddEstablishmentPageState
         setState(() => _createdId = id);
       }
 
-      if (!_featuresSaved && _selectedFeatures.isNotEmpty) {
-        await repo.setEstablishmentFeatures(id, _selectedFeatures.toList());
+      final featurePayload = _buildFeaturePayload();
+      if (!_featuresSaved && featurePayload.isNotEmpty) {
+        await repo.setEstablishmentFeatures(id, featurePayload);
       }
       _featuresSaved = true;
 
@@ -218,7 +224,12 @@ class _HoteAddEstablishmentPageState
       _totalRooms = 1;
       _latitude = null;
       _longitude = null;
-      _selectedFeatures.clear();
+      _booleanFeatureValues.clear();
+      _selectedOptionIds.clear();
+      for (final controller in _customFeatureValues.values) {
+        controller.dispose();
+      }
+      _customFeatureValues.clear();
       _photos.clear();
       _createdId = null;
       _featuresSaved = false;
@@ -232,6 +243,35 @@ class _HoteAddEstablishmentPageState
     return status == 409 ||
         (status != null && status >= 500) ||
         _isAmbiguousNetworkFailure(error);
+  }
+
+  List<Map<String, dynamic>> _buildFeaturePayload() {
+    final payload = <Map<String, dynamic>>[];
+
+    for (final entry in _booleanFeatureValues.entries) {
+      if (entry.value) {
+        payload.add({'featureId': entry.key});
+      }
+    }
+    for (final entry in _selectedOptionIds.entries) {
+      if (entry.value.isNotEmpty) {
+        payload.add({
+          'featureId': entry.key,
+          'featureOptionId': entry.value,
+        });
+      }
+    }
+    for (final entry in _customFeatureValues.entries) {
+      final value = entry.value.text.trim();
+      if (value.isNotEmpty) {
+        payload.add({
+          'featureId': entry.key,
+          'customValue': value,
+        });
+      }
+    }
+
+    return payload;
   }
 
   bool _isAmbiguousNetworkFailure(Object error) {
@@ -488,12 +528,10 @@ class _HoteAddEstablishmentPageState
           ),
           data: (list) => _FeaturesChecklist(
             features: list,
-            selected: _selectedFeatures,
-            onToggle: (id) => setState(() {
-              _selectedFeatures.contains(id)
-                  ? _selectedFeatures.remove(id)
-                  : _selectedFeatures.add(id);
-            }),
+            booleanValues: _booleanFeatureValues,
+            selectedOptionIds: _selectedOptionIds,
+            customValues: _customFeatureValues,
+            onChanged: () => setState(() {}),
           ),
         ),
         const SizedBox(height: 24),
@@ -781,13 +819,17 @@ class _RoomStepper extends StatelessWidget {
 
 class _FeaturesChecklist extends StatelessWidget {
   final List<EstablishmentFeatureOption> features;
-  final Set<String> selected;
-  final ValueChanged<String> onToggle;
+  final Map<String, bool> booleanValues;
+  final Map<String, String> selectedOptionIds;
+  final Map<String, TextEditingController> customValues;
+  final VoidCallback onChanged;
 
   const _FeaturesChecklist({
     required this.features,
-    required this.selected,
-    required this.onToggle,
+    required this.booleanValues,
+    required this.selectedOptionIds,
+    required this.customValues,
+    required this.onChanged,
   });
 
   @override
@@ -799,10 +841,9 @@ class _FeaturesChecklist extends StatelessWidget {
       );
     }
 
-    // Groupement par catégorie (ex. « Loisirs & détente »)
     final byCategory = <String, List<EstablishmentFeatureOption>>{};
     for (final f in features) {
-      byCategory.putIfAbsent(f.categoryName ?? 'Autres', () => []).add(f);
+      byCategory.putIfAbsent(f.categoryName, () => []).add(f);
     }
 
     return Column(
@@ -822,48 +863,125 @@ class _FeaturesChecklist extends StatelessWidget {
                 ),
               ),
             ),
-            ...List.generate((entry.value.length + 1) ~/ 2, (row) {
-              final left = entry.value[row * 2];
-              final right = row * 2 + 1 < entry.value.length
-                  ? entry.value[row * 2 + 1]
-                  : null;
-              return Row(
-                children: [
-                  Expanded(child: _check(left)),
-                  Expanded(
-                      child: right != null ? _check(right) : const SizedBox()),
-                ],
-              );
-            }),
+            for (final feature in entry.value) ...[
+              _EstablishmentFeatureField(
+                feature: feature,
+                booleanValues: booleanValues,
+                selectedOptionIds: selectedOptionIds,
+                customValues: customValues,
+                onChanged: onChanged,
+              ),
+              const SizedBox(height: 12),
+            ],
           ],
         );
       }).toList(),
     );
   }
+}
 
-  Widget _check(EstablishmentFeatureOption f) {
-    return InkWell(
-      onTap: () => onToggle(f.id),
-      child: Row(
-        children: [
-          Checkbox(
-            value: selected.contains(f.id),
-            onChanged: (_) => onToggle(f.id),
-            activeColor: AppColors.primary,
-            visualDensity: VisualDensity.compact,
+class _EstablishmentFeatureField extends StatelessWidget {
+  final EstablishmentFeatureOption feature;
+  final Map<String, bool> booleanValues;
+  final Map<String, String> selectedOptionIds;
+  final Map<String, TextEditingController> customValues;
+  final VoidCallback onChanged;
+
+  const _EstablishmentFeatureField({
+    required this.feature,
+    required this.booleanValues,
+    required this.selectedOptionIds,
+    required this.customValues,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final valueType = feature.valueType.toUpperCase();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          feature.name,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
           ),
-          Expanded(
-            child: Text(
-              f.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13),
+        ),
+        const SizedBox(height: 6),
+        switch (valueType) {
+          'SELECT' => DropdownButtonFormField<String>(
+              initialValue: selectedOptionIds[feature.id],
+              items: feature.options
+                  .map(
+                    (option) => DropdownMenuItem(
+                      value: option.id,
+                      child: Text(option.value),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: (value) {
+                if (value == null) {
+                  selectedOptionIds.remove(feature.id);
+                } else {
+                  selectedOptionIds[feature.id] = value;
+                }
+                onChanged();
+              },
+              decoration: _featureInputDecoration('Sélectionner'),
+              isExpanded: true,
             ),
-          ),
-        ],
-      ),
+          'TEXT' || 'NUMBER' => TextField(
+              controller: customValues.putIfAbsent(
+                feature.id,
+                TextEditingController.new,
+              ),
+              keyboardType: valueType == 'NUMBER'
+                  ? TextInputType.number
+                  : TextInputType.text,
+              onChanged: (_) => onChanged(),
+              decoration: _featureInputDecoration(
+                valueType == 'NUMBER' ? 'Saisir une valeur' : 'Préciser',
+              ),
+            ),
+          _ => CheckboxListTile(
+              value: booleanValues[feature.id] ?? false,
+              onChanged: (value) {
+                booleanValues[feature.id] = value ?? false;
+                onChanged();
+              },
+              activeColor: AppColors.primary,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              title: const Text('Disponible'),
+            ),
+        },
+      ],
     );
   }
+}
+
+InputDecoration _featureInputDecoration(String hint) {
+  return InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: AppColors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.greyLight),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.greyLight),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: AppColors.primary),
+    ),
+  );
 }
 
 /// Écran de succès (maquette « Super ») : badge, message, et les
