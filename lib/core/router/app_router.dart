@@ -10,6 +10,7 @@ import 'package:opassage/features/auth/presentation/pages/login_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_info_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_role_page.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
@@ -743,6 +744,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
       _setStatus('Connexion à votre espace...');
       final user = await repository.getCurrentUser();
       sessionManager.setCurrentUser(user);
+      await ref.read(pushNotificationServiceProvider).registerCurrentDevice();
       if (!mounted) return;
 
       // Une inscription inachevee ne restaure pas une session persistante.

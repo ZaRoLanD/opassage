@@ -308,7 +308,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    await _pushNotifications.unregisterCurrentDevice();
     try {
       await _googleAuthService.signOut();
       await _firebaseIdentityService.signOut();

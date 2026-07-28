@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:opassage/features/notifications/data/repository/notification_repository.dart';
@@ -10,6 +11,9 @@ class PushNotificationService {
   final FirebaseMessaging _messaging;
 
   StreamSubscription<String>? _tokenRefreshSubscription;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  bool _registrationPending = false;
+  bool _registrationInProgress = false;
 
   PushNotificationService(
     this._repository, {
@@ -17,7 +21,9 @@ class PushNotificationService {
   }) : _messaging = messaging ?? FirebaseMessaging.instance;
 
   Future<void> registerCurrentDevice() async {
-    if (kIsWeb) return;
+    if (kIsWeb || _registrationInProgress) return;
+    _registrationInProgress = true;
+    _listenForConnectivityRecovery();
 
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
@@ -36,27 +42,50 @@ class PushNotificationService {
 
       final token = await _messaging.getToken();
       if (token != null && token.isNotEmpty) {
-        await _repository.registerDeviceToken(
-          token: token,
-          platform: _platformName,
-        );
+        await _registerToken(token);
       }
 
       _tokenRefreshSubscription ??= _messaging.onTokenRefresh.listen(
         (token) async {
-          await _repository.registerDeviceToken(
-            token: token,
-            platform: _platformName,
-          );
+          await _registerToken(token);
         },
         onError: (Object error, StackTrace stackTrace) {
           debugPrint('FCM token refresh failed: $error');
         },
       );
     } catch (error, stackTrace) {
+      _registrationPending = true;
       debugPrint('FCM registration skipped: $error');
       debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _registrationInProgress = false;
     }
+  }
+
+  Future<void> _registerToken(String token) async {
+    try {
+      await _repository.registerDeviceToken(
+        token: token,
+        platform: _platformName,
+      );
+      _registrationPending = false;
+    } catch (error, stackTrace) {
+      _registrationPending = true;
+      debugPrint('FCM token registration deferred: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  void _listenForConnectivityRecovery() {
+    _connectivitySubscription ??=
+        Connectivity().onConnectivityChanged.listen((results) {
+      final online = results.any(
+        (result) => result != ConnectivityResult.none,
+      );
+      if (online && _registrationPending) {
+        unawaited(registerCurrentDevice());
+      }
+    });
   }
 
   Future<void> unregisterCurrentDevice() async {
@@ -76,6 +105,8 @@ class PushNotificationService {
   Future<void> dispose() async {
     await _tokenRefreshSubscription?.cancel();
     _tokenRefreshSubscription = null;
+    await _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
   }
 
   String get _platformName => switch (defaultTargetPlatform) {
