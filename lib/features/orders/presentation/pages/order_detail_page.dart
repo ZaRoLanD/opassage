@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
@@ -16,6 +17,7 @@ import 'package:opassage/features/booking/domain/models/reservation_payment.dart
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 final reservationDetailProvider = FutureProvider.autoDispose
     .family<_OrderDetailData, String>((ref, id) async {
@@ -550,7 +552,7 @@ class _OrderDetailContent extends StatelessWidget {
               _QrCard(reservation: reservation),
               const SizedBox(height: 24),
               _ActionRow(
-                enabled: reservation.status == 'CONFIRMED',
+                reservation: reservation,
                 onOrient: () => _openDirections(context, reservation),
               ),
               const SizedBox(height: 24),
@@ -1016,14 +1018,26 @@ class _QrCard extends StatelessWidget {
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  final bool enabled;
+class _ActionRow extends ConsumerStatefulWidget {
+  final Reservation reservation;
   final VoidCallback onOrient;
 
-  const _ActionRow({required this.enabled, required this.onOrient});
+  const _ActionRow({
+    required this.reservation,
+    required this.onOrient,
+  });
+
+  @override
+  ConsumerState<_ActionRow> createState() => _ActionRowState();
+}
+
+class _ActionRowState extends ConsumerState<_ActionRow> {
+  bool _notifyingHost = false;
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.reservation.status == 'CONFIRMED';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -1031,20 +1045,75 @@ class _ActionRow extends StatelessWidget {
           icon: Icons.directions_car_outlined,
           label: 'Je suis en route',
           enabled: enabled,
+          loading: _notifyingHost,
+          onTap: _notifyHost,
         ),
         _RoundAction(
           icon: Icons.call_outlined,
           label: "J'appelle l'hôte",
           enabled: enabled,
+          onTap: _callHost,
         ),
         _RoundAction(
           icon: Icons.navigation_outlined,
           label: "Je m'oriente",
           enabled: enabled,
-          onTap: onOrient,
+          onTap: widget.onOrient,
         ),
       ],
     );
+  }
+
+  Future<void> _notifyHost() async {
+    if (_notifyingHost) return;
+    setState(() => _notifyingHost = true);
+    try {
+      await ref
+          .read(reservationRepositoryProvider)
+          .notifyHostOnTheWay(widget.reservation.id);
+      if (!mounted) return;
+      ToastService.success(context, "L'hote a ete prevenu.");
+    } catch (error) {
+      if (!mounted) return;
+      ToastService.error(context, bookingErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _notifyingHost = false);
+    }
+  }
+
+  Future<void> _callHost() async {
+    final phone = widget.reservation.hostPhoneNumber?.trim();
+    if (phone == null || phone.isEmpty) {
+      ToastService.error(
+        context,
+        "Le numero de l'hote n'est pas disponible.",
+      );
+      return;
+    }
+
+    final normalized = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    if (normalized.isEmpty) {
+      ToastService.error(context, "Le numero de l'hote n'est pas valide.");
+      return;
+    }
+
+    try {
+      final launched = await launchUrl(
+        Uri(scheme: 'tel', path: normalized),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted || launched) return;
+      ToastService.error(
+        context,
+        "Impossible d'ouvrir l'application telephone.",
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ToastService.error(
+        context,
+        "Impossible d'ouvrir l'application telephone.",
+      );
+    }
   }
 }
 
@@ -1053,12 +1122,14 @@ class _RoundAction extends StatelessWidget {
   final String label;
   final bool enabled;
   final VoidCallback? onTap;
+  final bool loading;
 
   const _RoundAction({
     required this.icon,
     required this.label,
     required this.enabled,
     this.onTap,
+    this.loading = false,
   });
 
   @override
@@ -1072,7 +1143,7 @@ class _RoundAction extends StatelessWidget {
       child: Opacity(
         opacity: enabled ? 1 : 0.72,
         child: GestureDetector(
-          onTap: enabled ? onTap : null,
+          onTap: enabled && !loading ? onTap : null,
           child: Column(
             children: [
               Container(
@@ -1082,7 +1153,15 @@ class _RoundAction extends StatelessWidget {
                   color: background,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: foreground, size: 30),
+                child: loading
+                    ? const Padding(
+                        padding: EdgeInsets.all(21),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: AppColors.accent,
+                        ),
+                      )
+                    : Icon(icon, color: foreground, size: 30),
               ),
               const SizedBox(height: 8),
               Text(

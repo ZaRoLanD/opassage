@@ -10,7 +10,6 @@ import 'package:opassage/features/booking/presentation/providers/booking_notifie
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
-import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class HistoryPage extends ConsumerStatefulWidget {
@@ -34,7 +33,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   final Set<String> _hiddenReservationIds = {};
   String _query = '';
   DateTimeRange? _dateRangeFilter;
-  String? _selectedReservationId;
 
   @override
   void initState() {
@@ -106,8 +104,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = ref.watch(pendingReviewProvider).valueOrNull;
-
     return MenuBackHandler(
       child: Scaffold(
         backgroundColor: _pageBackground,
@@ -190,8 +186,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                                     _hideReservation(reservation),
                                 child: _ReservationHistoryCard(
                                   reservation: reservation,
-                                  isSelected:
-                                      _selectedReservationId == reservation.id,
                                   onTap: () => context.go(
                                     AppRoutes.historyDetailPath(reservation.id),
                                   ),
@@ -225,9 +219,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   void _hideReservation(Reservation reservation) {
     setState(() {
       _hiddenReservationIds.add(reservation.id);
-      if (_selectedReservationId == reservation.id) {
-        _selectedReservationId = null;
-      }
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -269,7 +260,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   bool _withinRange(DateTime date, DateTimeRange range) {
     final day = DateTime(date.year, date.month, date.day);
-    final start = DateTime(range.start.year, range.start.month, range.start.day);
+    final start =
+        DateTime(range.start.year, range.start.month, range.start.day);
     final end = DateTime(range.end.year, range.end.month, range.end.day);
     return !day.isBefore(start) && !day.isAfter(end);
   }
@@ -427,42 +419,36 @@ class _HistorySearchBar extends StatelessWidget {
 
 class _ReservationHistoryCard extends StatelessWidget {
   final Reservation reservation;
-  final bool isSelected;
   final VoidCallback onTap;
 
   const _ReservationHistoryCard({
     required this.reservation,
-    required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final style = _ReservationCardStyle.fromStatus(reservation.status);
-    final selected = isSelected || style.isPrimary;
-
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : style.background,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E1EA)),
+          border: Border.all(color: AppColors.primary),
           boxShadow: [
-            if (selected)
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.22),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
           ],
         ),
         padding: const EdgeInsets.fromLTRB(20, 28, 18, 18),
         child: _ReservationCardContent(
           reservation: reservation,
           style: style,
-          selected: selected,
         ),
       ),
     );
@@ -472,20 +458,18 @@ class _ReservationHistoryCard extends StatelessWidget {
 class _ReservationCardContent extends StatelessWidget {
   final Reservation reservation;
   final _ReservationCardStyle style;
-  final bool selected;
 
   const _ReservationCardContent({
     required this.reservation,
     required this.style,
-    required this.selected,
   });
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = selected ? AppColors.accent : AppColors.primary;
-    final labelColor = selected ? AppColors.white : AppColors.black;
-    final valueColor = selected ? AppColors.white : AppColors.primary;
-    final dividerColor = selected ? AppColors.white : AppColors.primary;
+    const titleColor = AppColors.accent;
+    const labelColor = AppColors.white;
+    const valueColor = AppColors.white;
+    final dividerColor = AppColors.white.withValues(alpha: 0.72);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,8 +504,8 @@ class _ReservationCardContent extends StatelessWidget {
             _StatusPill(
               label: style.label,
               icon: style.icon,
-              background: style.pillBackground,
-              foreground: style.pillForeground,
+              background: AppColors.accent,
+              foreground: AppColors.primary,
             ),
           ],
         ),

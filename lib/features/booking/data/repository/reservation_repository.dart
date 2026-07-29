@@ -110,6 +110,10 @@ class ReservationRepository {
     );
   }
 
+  Future<void> notifyHostOnTheWay(String reservationId) {
+    return _datasource.notifyHostOnTheWay(reservationId);
+  }
+
   Future<List<Reservation>> getMyReservations() async {
     final data = await _datasource.getMyReservations();
     return data.map(_fromJson).toList(growable: false);
@@ -130,6 +134,7 @@ class ReservationRepository {
       establishmentCity: j['establishmentCity']?.toString(),
       establishmentLatitude: _toNullableDouble(j['establishmentLatitude']),
       establishmentLongitude: _toNullableDouble(j['establishmentLongitude']),
+      hostPhoneNumber: j['hostPhoneNumber']?.toString(),
       pricingType: j['pricingType']?.toString() ?? '',
       durationValue: (j['durationValue'] as num?)?.toInt() ?? 1,
       checkInAt: _parseDateTime(j['checkInAt']),

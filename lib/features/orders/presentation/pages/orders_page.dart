@@ -362,94 +362,131 @@ class _StatusFilterBar extends StatelessWidget {
   }
 }
 
-class _OrderCard extends StatefulWidget {
+class _OrderCard extends StatelessWidget {
   final Reservation reservation;
   final VoidCallback onTap;
 
   const _OrderCard({required this.reservation, required this.onTap});
 
   @override
-  State<_OrderCard> createState() => _OrderCardState();
-}
-
-class _OrderCardState extends State<_OrderCard> {
-  bool _isHeld = false;
-
-  @override
   Widget build(BuildContext context) {
-    final baseStyle = _OrderStatusStyle.fromStatus(widget.reservation.status);
-    final style = _isHeld ? baseStyle.held() : baseStyle;
-    final reservation = widget.reservation;
+    final style = _OrderStatusStyle.fromStatus(reservation.status).held();
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     return Material(
       color: Colors.transparent,
-      child: GestureDetector(
-        onLongPressStart: (_) => setState(() => _isHeld = true),
-        onLongPressEnd: (_) => setState(() => _isHeld = false),
-        onLongPressCancel: () => setState(() => _isHeld = false),
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            decoration: BoxDecoration(
-              color: style.background,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: style.borderColor),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            color: style.background,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: style.borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reservation.roomName,
+                          style: TextStyle(
+                            color: style.titleColor,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          reservation.establishmentName ?? 'établissement',
+                          style: TextStyle(
+                            color: style.textColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _StatusPill(style: style),
+                ],
+              ),
+              if (reservation.status == 'REJECTED') ...[
+                const SizedBox(height: 14),
+                _RejectionNotice(
+                  message: reservation.rejectionMessage,
+                  onSearchAgain: () => context.push(AppRoutes.search),
                 ),
               ],
-            ),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            reservation.roomName,
-                            style: TextStyle(
-                              color: style.titleColor,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            reservation.establishmentName ?? 'établissement',
-                            style: TextStyle(
-                              color: style.textColor,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
+              const SizedBox(height: 14),
+              Divider(color: style.dividerColor, height: 1),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _OrderInfo(
+                      icon: Icons.confirmation_number_outlined,
+                      label: 'Commande',
+                      value: reservation.reservationNumber.isEmpty
+                          ? reservation.id
+                          : reservation.reservationNumber,
+                      color: style.textColor,
                     ),
-                    _StatusPill(style: style),
-                  ],
-                ),
-                if (reservation.status == 'REJECTED') ...[
-                  const SizedBox(height: 14),
-                  _RejectionNotice(
-                    message: reservation.rejectionMessage,
-                    onSearchAgain: () => context.push(AppRoutes.search),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _OrderInfo(
+                      icon: Icons.payments_outlined,
+                      label: 'Tarif',
+                      value: reservation.totalLabel,
+                      color: style.textColor,
+                    ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _OrderInfo(
+                      icon: Icons.event_available_outlined,
+                      label: 'Arrivée',
+                      value: dateFormat.format(reservation.checkInAt),
+                      color: style.textColor,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _OrderInfo(
+                      icon: Icons.schedule_outlined,
+                      label: 'émission',
+                      value: DateFormat('dd/MM/yyyy')
+                          .format(reservation.createdAt),
+                      color: style.textColor,
+                    ),
+                  ),
+                ],
+              ),
+              if (reservation.status == 'COMPLETED') ...[
                 const SizedBox(height: 14),
                 Divider(color: style.dividerColor, height: 1),
                 const SizedBox(height: 14),
@@ -457,120 +494,69 @@ class _OrderCardState extends State<_OrderCard> {
                   children: [
                     Expanded(
                       child: _OrderInfo(
-                        icon: Icons.confirmation_number_outlined,
-                        label: 'Commande',
-                        value: reservation.reservationNumber.isEmpty
-                            ? reservation.id
-                            : reservation.reservationNumber,
+                        icon: Icons.check_circle_outline,
+                        label: 'Acompte payé',
+                        value: reservation.confirmedDepositLabel,
                         color: style.textColor,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _OrderInfo(
-                        icon: Icons.payments_outlined,
-                        label: 'Tarif',
-                        value: reservation.totalLabel,
+                        icon: Icons.access_time,
+                        label: 'Date de paiement',
+                        value: reservation.paidAt != null
+                            ? DateFormat('dd/MM/yyyy HH:mm')
+                                .format(reservation.paidAt!)
+                            : '—',
                         color: style.textColor,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _OrderInfo(
-                        icon: Icons.event_available_outlined,
-                        label: 'Arrivée',
-                        value: dateFormat.format(reservation.checkInAt),
-                        color: style.textColor,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _OrderInfo(
-                        icon: Icons.schedule_outlined,
-                        label: 'émission',
-                        value: DateFormat('dd/MM/yyyy')
-                            .format(reservation.createdAt),
-                        color: style.textColor,
-                      ),
-                    ),
-                  ],
-                ),
-                if (reservation.status == 'COMPLETED') ...[
-                  const SizedBox(height: 14),
-                  Divider(color: style.dividerColor, height: 1),
+                if (reservation.paymentProviderLabel != null) ...[
                   const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
                         child: _OrderInfo(
-                          icon: Icons.check_circle_outline,
-                          label: 'Acompte payé',
-                          value: reservation.confirmedDepositLabel,
+                          icon: Icons.payment_outlined,
+                          label: 'Moyen de paiement',
+                          value: reservation.paymentProviderLabel!,
                           color: style.textColor,
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: _OrderInfo(
-                          icon: Icons.access_time,
-                          label: 'Date de paiement',
-                          value: reservation.paidAt != null
-                              ? DateFormat('dd/MM/yyyy HH:mm')
-                                  .format(reservation.paidAt!)
-                              : '—',
+                          icon: Icons.tag_outlined,
+                          label: 'Référence',
+                          value: reservation.paymentReference ?? '—',
                           color: style.textColor,
                         ),
                       ),
                     ],
                   ),
-                  if (reservation.paymentProviderLabel != null) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _OrderInfo(
-                            icon: Icons.payment_outlined,
-                            label: 'Moyen de paiement',
-                            value: reservation.paymentProviderLabel!,
-                            color: style.textColor,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _OrderInfo(
-                            icon: Icons.tag_outlined,
-                            label: 'Référence',
-                            value: reservation.paymentReference ?? '—',
-                            color: style.textColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
-                const SizedBox(height: 14),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Détails',
-                        style: TextStyle(
-                          color: style.detailsColor,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: style.detailsColor),
-                    ],
-                  ),
-                ),
               ],
-            ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Détails',
+                      style: TextStyle(
+                        color: style.detailsColor,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: style.detailsColor),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

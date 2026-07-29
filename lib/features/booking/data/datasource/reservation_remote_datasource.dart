@@ -171,6 +171,18 @@ class ReservationRemoteDatasource {
     }
   }
 
+  Future<void> notifyHostOnTheWay(String reservationId) async {
+    final response = await _dio.post(
+      '/reservations/$reservationId/on-the-way',
+    );
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(
+        data['message']?.toString() ?? "L'hote n'a pas pu etre prevenu",
+      );
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getReservationHistory(
     String reservationId,
   ) async {

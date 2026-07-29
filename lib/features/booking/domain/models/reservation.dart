@@ -8,6 +8,7 @@ class Reservation {
   final String? establishmentCity;
   final double? establishmentLatitude;
   final double? establishmentLongitude;
+  final String? hostPhoneNumber;
   final String pricingType;
   final int durationValue;
   final DateTime checkInAt;
@@ -42,6 +43,7 @@ class Reservation {
     this.establishmentCity,
     this.establishmentLatitude,
     this.establishmentLongitude,
+    this.hostPhoneNumber,
     required this.pricingType,
     required this.durationValue,
     required this.checkInAt,

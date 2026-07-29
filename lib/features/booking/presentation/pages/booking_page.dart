@@ -23,6 +23,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
   int _guestCount = 1;
   final _specialRequestsController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  String? _dateTimeError;
 
   @override
   void initState() {
@@ -32,6 +33,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
       _selectedPricing = widget.room.sortedPricings.first;
       _applyPricingStartTime(_selectedPricing!);
     }
+    _dateTimeError = _checkInValidationMessage();
   }
 
   @override
@@ -102,6 +104,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
         if (pricing != null) {
           _applyPricingStartTime(pricing);
         }
+        _dateTimeError = _checkInValidationMessage();
       });
     }
   }
@@ -120,15 +123,23 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: _checkInAt.hour, minute: _checkInAt.minute),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(
-            primary: AppColors.primary,
-            onPrimary: Colors.white,
-            onSurface: AppColors.textPrimary,
+      initialEntryMode: TimePickerEntryMode.inputOnly,
+      helpText: "Saisis l'heure d'arrivee",
+      hourLabelText: 'Heure',
+      minuteLabelText: 'Minute',
+      errorInvalidText: 'Saisis une heure valide entre 00:00 et 23:59',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: AppColors.primary,
+              onPrimary: Colors.white,
+              onSurface: AppColors.textPrimary,
+            ),
           ),
+          child: child!,
         ),
-        child: child!,
       ),
     );
     if (picked != null) {
@@ -140,6 +151,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
           picked.hour,
           picked.minute,
         );
+        _dateTimeError = _checkInValidationMessage();
       });
     }
   }
@@ -154,6 +166,19 @@ class _BookingPageState extends ConsumerState<BookingPage> {
       return;
     }
     final checkInAt = _checkInForPricing(_selectedPricing!);
+    final dateTimeError = _checkInValidationMessage(checkInAt: checkInAt);
+    if (dateTimeError != null) {
+      setState(() => _dateTimeError = dateTimeError);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(dateTimeError),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
     ref.read(bookingNotifierProvider.notifier).confirm(
           roomId: widget.room.id,
           roomPricingId: _selectedPricing!.id,
@@ -167,6 +192,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     setState(() {
       _selectedPricing = pricing;
       _applyPricingStartTime(pricing);
+      _dateTimeError = _checkInValidationMessage();
     });
   }
 
@@ -184,6 +210,27 @@ class _BookingPageState extends ConsumerState<BookingPage> {
 
   void _applyPricingStartTime(RoomPricing pricing) {
     _checkInAt = _checkInForPricing(pricing);
+  }
+
+  String? _checkInValidationMessage({DateTime? checkInAt}) {
+    final pricing = _selectedPricing;
+    final effectiveCheckIn = checkInAt ??
+        (pricing == null ? _checkInAt : _checkInForPricing(pricing));
+    final now = DateTime.now();
+    if (effectiveCheckIn.isAfter(now)) return null;
+
+    final today = DateUtils.isSameDay(effectiveCheckIn, now);
+    if (pricing?.isHalfDay == true && pricing?.startTime != null) {
+      return today
+          ? 'Ce creneau est deja passe aujourd’hui. Choisis une autre date.'
+          : 'Ce creneau est deja passe. Choisis une date a venir.';
+    }
+    if (today) {
+      final nextMinute = now.add(const Duration(minutes: 1));
+      return 'Cette heure est deja passee. Pour aujourd’hui, saisis une heure '
+          'apres ${_formatTime(nextMinute)}.';
+    }
+    return 'La date et l’heure d’arrivee doivent etre dans le futur.';
   }
 
   TimeOfDay? _parseTime(String? value) {
@@ -285,25 +332,58 @@ class _BookingPageState extends ConsumerState<BookingPage> {
                 title: 'Date et heure d\'arrivée',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _PickerButton(
-                          icon: Icons.calendar_today_outlined,
-                          label: 'Date',
-                          value: _formatDate(_checkInAt),
-                          onTap: _pickDate,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PickerButton(
+                              icon: Icons.calendar_today_outlined,
+                              label: 'Date',
+                              value: _formatDate(_checkInAt),
+                              onTap: _pickDate,
+                              hasError: _dateTimeError != null,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _PickerButton(
+                              icon: Icons.keyboard_alt_outlined,
+                              label: _selectedPricing?.isHalfDay == true
+                                  ? 'Heure fixe'
+                                  : 'Saisir l’heure',
+                              value: _formatTime(_checkInAt),
+                              onTap: _pickTime,
+                              hasError: _dateTimeError != null,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _PickerButton(
-                          icon: Icons.access_time,
-                          label: 'Heure',
-                          value: _formatTime(_checkInAt),
-                          onTap: _pickTime,
+                      if (_dateTimeError != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 17,
+                              color: Colors.red.shade700,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _dateTimeError!,
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -689,12 +769,14 @@ class _PickerButton extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback onTap;
+  final bool hasError;
 
   const _PickerButton({
     required this.icon,
     required this.label,
     required this.value,
     required this.onTap,
+    this.hasError = false,
   });
 
   @override
@@ -706,7 +788,10 @@ class _PickerButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.greyLight),
+          border: Border.all(
+            color: hasError ? Colors.red.shade400 : AppColors.greyLight,
+            width: hasError ? 1.5 : 1,
+          ),
         ),
         child: Row(
           children: [

@@ -384,7 +384,6 @@ class _ReservationCard extends StatelessWidget {
     final r = reservation;
     final photo = ImageUrl.resolve(r.roomCoverPhotoUrl);
     final pricing = pricingLabels[r.pricingType];
-    final color = statusColor(r.status);
 
     return GestureDetector(
       onTap: () => context.push(
@@ -394,8 +393,16 @@ class _ReservationCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.white,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.primary),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.2),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,7 +437,7 @@ class _ReservationCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: AppColors.primary,
+                                color: AppColors.accent,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
                               ),
@@ -471,7 +478,10 @@ class _ReservationCard extends StatelessWidget {
                 ),
               ],
             ),
-            const Divider(height: 20),
+            Divider(
+              height: 20,
+              color: AppColors.white.withValues(alpha: 0.72),
+            ),
             Row(
               children: [
                 Expanded(
@@ -483,18 +493,23 @@ class _ReservationCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
+                          color: AppColors.accent,
                         ),
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.schedule,
-                              size: 12, color: AppColors.textSecondary),
+                          const Icon(
+                            Icons.schedule,
+                            size: 12,
+                            color: AppColors.white,
+                          ),
                           const SizedBox(width: 3),
                           Text(
                             emittedAgo(r.createdAt),
                             style: const TextStyle(
-                                fontSize: 11.5, color: AppColors.textSecondary),
+                              fontSize: 11.5,
+                              color: AppColors.white,
+                            ),
                           ),
                         ],
                       ),
@@ -507,14 +522,16 @@ class _ReservationCard extends StatelessWidget {
                           height: 26,
                           width: 26,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: AppColors.primary),
+                            strokeWidth: 2.5,
+                            color: AppColors.accent,
+                          ),
                         )
                       : Row(
                           children: [
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: AppColors.accent,
+                                backgroundColor: AppColors.accent,
+                                foregroundColor: AppColors.primary,
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 12),
                               ),
@@ -526,7 +543,7 @@ class _ReservationCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.accent,
+                                backgroundColor: AppColors.white,
                                 foregroundColor: AppColors.primary,
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 12),
@@ -543,15 +560,15 @@ class _ReservationCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
+                      color: AppColors.accent,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       r.status == 'APPROVED'
                           ? 'En attente de paiement / confirmation'
                           : statusLabels[r.status] ?? r.status,
-                      style: TextStyle(
-                        color: color,
+                      style: const TextStyle(
+                        color: AppColors.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
@@ -578,16 +595,22 @@ class _Bullet extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('·  ',
-              style: TextStyle(
-                  color: AppColors.textSecondary, fontWeight: FontWeight.w900)),
+          const Text(
+            '·  ',
+            style: TextStyle(
+              color: AppColors.white,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style:
-                  const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.white,
+              ),
             ),
           ),
         ],
