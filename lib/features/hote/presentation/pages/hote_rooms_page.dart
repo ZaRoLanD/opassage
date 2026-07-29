@@ -445,8 +445,8 @@ class _RoomCard extends ConsumerWidget {
                         ),
                       ),
                       TextButton.icon(
-                        onPressed: () => ToastService.info(context,
-                            'Modification des espaces — bientôt disponible'),
+                        onPressed: () =>
+                            context.push(AppRoutes.hoteEditRoomPath(room.id)),
                         icon: const Icon(Icons.edit_note, size: 18),
                         label: const Text('Modifier'),
                         style: TextButton.styleFrom(

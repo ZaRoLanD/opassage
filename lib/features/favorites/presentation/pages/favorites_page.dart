@@ -10,10 +10,16 @@ import 'package:opassage/features/favorites/presentation/providers/favorite_prov
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 
-class FavoritesPage extends ConsumerWidget {
+class FavoritesPage extends ConsumerStatefulWidget {
   const FavoritesPage({super.key});
 
+  @override
+  ConsumerState<FavoritesPage> createState() => _FavoritesPageState();
+}
+
+class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   static const _background = Color(0xFFF8F7FC);
+  final Set<String> _removedRoomIds = {};
 
   void _handleBottomNavTap(BuildContext context, int index) {
     if (index == 0) {
@@ -37,7 +43,6 @@ class FavoritesPage extends ConsumerWidget {
 
   Future<bool> _confirmAndRemove(
     BuildContext context,
-    WidgetRef ref,
     HomeRoom room,
   ) async {
     final confirmed = await showConfirmDialog(
@@ -63,7 +68,7 @@ class FavoritesPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final favoritesAsync = ref.watch(favoritesListProvider);
 
     return MenuBackHandler(
@@ -77,6 +82,9 @@ class FavoritesPage extends ConsumerWidget {
                 onRefresh: () async {
                   ref.invalidate(favoritesListProvider);
                   await ref.read(favoritesListProvider.future);
+                  if (mounted) {
+                    setState(_removedRoomIds.clear);
+                  }
                 },
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -108,7 +116,12 @@ class FavoritesPage extends ConsumerWidget {
                         ),
                       ),
                       data: (rooms) {
-                        if (rooms.isEmpty) {
+                        final visibleRooms = rooms
+                            .where(
+                              (room) => !_removedRoomIds.contains(room.roomId),
+                            )
+                            .toList(growable: false);
+                        if (visibleRooms.isEmpty) {
                           return const SliverToBoxAdapter(
                             child: _FavoritesMessage(
                               icon: Icons.favorite_border,
@@ -122,19 +135,25 @@ class FavoritesPage extends ConsumerWidget {
                         return SliverPadding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           sliver: SliverList.separated(
-                            itemCount: rooms.length,
+                            itemCount: visibleRooms.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 18),
                             itemBuilder: (_, index) {
-                              final room = rooms[index];
+                              final room = visibleRooms[index];
                               return Dismissible(
                                 key: ValueKey(room.roomId),
                                 direction: DismissDirection.endToStart,
                                 background: const _DeleteSwipeBackground(),
                                 confirmDismiss: (_) =>
-                                    _confirmAndRemove(context, ref, room),
-                                onDismissed: (_) =>
-                                    ref.invalidate(favoritesListProvider),
+                                    _confirmAndRemove(context, room),
+                                onDismissed: (_) {
+                                  setState(
+                                    () => _removedRoomIds.add(room.roomId),
+                                  );
+                                  ref.invalidate(
+                                    isFavoriteProvider(room.roomId),
+                                  );
+                                },
                                 child: _FavoriteCard(room: room),
                               );
                             },

@@ -234,9 +234,12 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   void _hideOrder(Reservation reservation) {
     setState(() => _hiddenOrderIds.add(reservation.id));
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
       SnackBar(
         content: const Text('Commande retirée de la liste'),
+        duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Annuler',
           onPressed: () => setState(
@@ -244,6 +247,10 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
           ),
         ),
       ),
+    );
+    Future<void>.delayed(
+      const Duration(seconds: 4),
+      controller.close,
     );
   }
 }

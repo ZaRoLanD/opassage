@@ -48,6 +48,8 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
       } else {
         await repository.addFavorite(widget.roomId);
       }
+      ref.invalidate(isFavoriteProvider(widget.roomId));
+      ref.invalidate(favoritesListProvider);
     } catch (_) {
       if (!mounted) return;
       setState(() => _favoriteOverride = current);
@@ -241,7 +243,16 @@ class _PhotoCarousel extends ConsumerWidget {
             ),
           ),
         ),
-        if (!hostView)
+        if (hostView)
+          Positioned(
+            top: topPadding + 8,
+            right: 16,
+            child: _CircleButton(
+              icon: Icons.edit_outlined,
+              onTap: () => context.push(AppRoutes.hoteEditRoomPath(room.id)),
+            ),
+          )
+        else
           Positioned(
             top: topPadding + 8,
             right: 16,
@@ -321,7 +332,25 @@ class _CircleButton extends StatelessWidget {
         child: SizedBox(
           width: 40,
           height: 40,
-          child: Icon(icon, color: color, size: 22),
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              switchInCurve: Curves.elasticOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) {
+                return ScaleTransition(
+                  scale: animation,
+                  child: FadeTransition(opacity: animation, child: child),
+                );
+              },
+              child: Icon(
+                icon,
+                key: ValueKey(icon),
+                color: color,
+                size: 22,
+              ),
+            ),
+          ),
         ),
       ),
     );

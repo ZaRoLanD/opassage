@@ -12,6 +12,7 @@ class RoomDetail {
   final String name;
   final String? description;
   final int capacity;
+  final int quantity;
   final bool isExpress;
   final bool isAvailable;
   final int accessBeforeMinutes;
@@ -31,6 +32,7 @@ class RoomDetail {
     required this.name,
     this.description,
     this.capacity = 1,
+    this.quantity = 1,
     this.isExpress = false,
     this.isAvailable = true,
     this.accessBeforeMinutes = 0,

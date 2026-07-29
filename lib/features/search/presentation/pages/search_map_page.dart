@@ -251,6 +251,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     );
   }
 
+  // ignore: unused_element
   void _openRadiusSheet() {
     final searchState = ref.read(searchNotifierProvider);
     showModalBottomSheet<void>(
@@ -295,197 +296,198 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
         ? 300.0
         : (hasResults ? 72.0 : 80.0);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Stack(
-        children: [
-          // ── Carte ─────────────────────────────
-          if (_isInitialized)
-            FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _center,
-                initialZoom: _zoom,
-                onTap: (_, __) => ref
-                    .read(searchNotifierProvider.notifier)
-                    .clearEstablishment(),
-                onMapEvent: (event) async {
-                  if (event is MapEventMoveEnd) {
-                    setState(() {
-                      _center = event.camera.center;
-                      _zoom = event.camera.zoom;
-                    });
-                    await _locationService.saveLastLocation(
-                      event.camera.center,
-                      event.camera.zoom,
-                    );
-                  }
-                },
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.opassage.opassage',
-                ),
-                MarkerLayer(
-                  markers: searchState.establishments
-                      .where((e) => e.hasCoordinates)
-                      .map((e) => _buildMarker(
-                          e, searchState.selectedEstablishment?.id == e.id))
-                      .toList(),
-                ),
-              ],
-            )
-          else
-            Container(
-              color: const Color(0xFFE8E8E8),
-              child: const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-            ),
-
-          // ── Bouton Ma position ─────────────────
-          Positioned(
-            right: 16,
-            bottom: bottomOffset,
-            child: FloatingActionButton.small(
-              heroTag: 'my_location',
-              onPressed: _isLocating ? null : _goToMyPosition,
-              backgroundColor: AppColors.white,
-              elevation: 4,
-              child: _isLocating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  : const Icon(Icons.my_location, color: AppColors.primary),
-            ),
-          ),
-
-          Positioned(
-            right: 16,
-            bottom: bottomOffset + 58,
-            child: _RadiusFilterButton(
-              radiusKm: searchState.radiusKm,
-              onTap: _openRadiusSheet,
-            ),
-          ),
-
-          // ── Header ────────────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: _CompactSearchHeader(
-              controller: _searchController,
-              searchState: searchState,
-              onSearchChanged: _onSearchChanged,
-              onClear: () {
-                _searchController.clear();
-                setState(() => _showSuggestions = false);
-                ref.read(searchNotifierProvider.notifier).clearSuggestions();
-              },
-              onBack: () => Navigator.of(context).pop(),
-              onFilterType: (type) =>
-                  ref.read(searchNotifierProvider.notifier).filterByType(type),
-              onFilterPricing: (filter) => ref
-                  .read(searchNotifierProvider.notifier)
-                  .setPricingFilter(filter),
-              onBudgetTap: _openBudgetSheet,
-            ),
-          ),
-
-          // ── Suggestions ───────────────────────
-          if (_showSuggestions && searchState.suggestions.isNotEmpty)
-            Positioned(
-              top: 126,
-              left: 16,
-              right: 16,
-              child: Material(
-                elevation: 8,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  constraints: const BoxConstraints(maxHeight: 220),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    itemCount: searchState.suggestions.length,
-                    separatorBuilder: (_, __) =>
-                        const Divider(height: 1, color: AppColors.greyLight),
-                    itemBuilder: (_, index) {
-                      final loc = searchState.suggestions[index];
-                      return ListTile(
-                        leading: const Icon(Icons.location_on,
-                            color: AppColors.primary, size: 20),
-                        title: Text(
-                          loc.displayName,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        onTap: () => _onLocationSelected(loc),
+    return PopScope(
+      canPop: searchState.selectedEstablishment == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && searchState.selectedEstablishment != null) {
+          ref.read(searchNotifierProvider.notifier).clearEstablishment();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: Stack(
+          children: [
+            // ── Carte ─────────────────────────────
+            if (_isInitialized)
+              FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _center,
+                  initialZoom: _zoom,
+                  onTap: (_, __) => ref
+                      .read(searchNotifierProvider.notifier)
+                      .clearEstablishment(),
+                  onMapEvent: (event) async {
+                    if (event is MapEventMoveEnd) {
+                      setState(() {
+                        _center = event.camera.center;
+                        _zoom = event.camera.zoom;
+                      });
+                      await _locationService.saveLastLocation(
+                        event.camera.center,
+                        event.camera.zoom,
                       );
-                    },
-                  ),
+                    }
+                  },
                 ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.opassage.opassage',
+                  ),
+                  MarkerLayer(
+                    markers: searchState.establishments
+                        .where((e) => e.hasCoordinates)
+                        .map((e) => _buildMarker(
+                            e, searchState.selectedEstablishment?.id == e.id))
+                        .toList(),
+                  ),
+                ],
+              )
+            else
+              Container(
+                color: const Color(0xFFE8E8E8),
+                child: const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              ),
+
+            // ── Bouton Ma position ─────────────────
+            Positioned(
+              right: 16,
+              bottom: bottomOffset,
+              child: FloatingActionButton.small(
+                heroTag: 'my_location',
+                onPressed: _isLocating ? null : _goToMyPosition,
+                backgroundColor: AppColors.white,
+                elevation: 4,
+                child: _isLocating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : const Icon(Icons.my_location, color: AppColors.primary),
               ),
             ),
 
-          // ── Loader suggestions ────────────────
-          if (searchState.isLoadingSuggestions)
-            const Positioned(
-              top: 131,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ),
-
-          // ── Barre résultats ───────────────────
-          if (hasResults && searchState.selectedEstablishment == null)
+            // ── Header ────────────────────────────
             Positioned(
+              top: 0,
               left: 0,
               right: 0,
-              bottom: 0,
-              child: _ResultsBar(searchState: searchState),
-            ),
-
-          // ── Bottom sheet établissement ─────────
-          if (searchState.selectedEstablishment != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _EstablishmentBottomSheet(
-                establishment: searchState.selectedEstablishment!,
-                onClose: () => ref
+              child: _CompactSearchHeader(
+                controller: _searchController,
+                searchState: searchState,
+                onSearchChanged: _onSearchChanged,
+                onClear: () {
+                  _searchController.clear();
+                  setState(() => _showSuggestions = false);
+                  ref.read(searchNotifierProvider.notifier).clearSuggestions();
+                },
+                onBack: () => Navigator.of(context).pop(),
+                onFilterType: (type) => ref
                     .read(searchNotifierProvider.notifier)
-                    .clearEstablishment(),
-                onViewRooms: () => context.push(
-                  AppRoutes.establishmentRooms,
-                  extra: searchState.selectedEstablishment,
-                ),
+                    .filterByType(type),
+                onFilterPricing: (filter) => ref
+                    .read(searchNotifierProvider.notifier)
+                    .setPricingFilter(filter),
+                onBudgetTap: _openBudgetSheet,
               ),
             ),
-        ],
+
+            // ── Suggestions ───────────────────────
+            if (_showSuggestions && searchState.suggestions.isNotEmpty)
+              Positioned(
+                top: 216,
+                left: 16,
+                right: 16,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: searchState.suggestions.length,
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, color: AppColors.greyLight),
+                      itemBuilder: (_, index) {
+                        final loc = searchState.suggestions[index];
+                        return ListTile(
+                          leading: const Icon(Icons.location_on,
+                              color: AppColors.primary, size: 20),
+                          title: Text(
+                            loc.displayName,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          onTap: () => _onLocationSelected(loc),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+
+            // ── Loader suggestions ────────────────
+            if (searchState.isLoadingSuggestions)
+              const Positioned(
+                top: 221,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+
+            // ── Barre résultats ───────────────────
+            if (hasResults && searchState.selectedEstablishment == null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _ResultsBar(searchState: searchState),
+              ),
+
+            // ── Bottom sheet établissement ─────────
+            if (searchState.selectedEstablishment != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _EstablishmentBottomSheet(
+                  establishment: searchState.selectedEstablishment!,
+                  onClose: () => ref
+                      .read(searchNotifierProvider.notifier)
+                      .clearEstablishment(),
+                  onViewRooms: () => context.push(
+                    AppRoutes.establishmentRooms,
+                    extra: searchState.selectedEstablishment,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -511,6 +513,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
 
 // ── Header ─────────────────────────────────────────
 
+// ignore: unused_element
 class _RadiusFilterButton extends StatelessWidget {
   final double? radiusKm;
   final VoidCallback onTap;
@@ -871,47 +874,56 @@ class _CompactSearchHeader extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _HeaderChip(
-                      label: 'Hôtel',
-                      icon: Icons.apartment_outlined,
-                      selected: searchState.selectedType == 'HOTEL',
-                      onTap: () => onFilterType('HOTEL'),
-                    ),
-                    const SizedBox(width: 8),
-                    _HeaderChip(
-                      label: 'Résidence',
-                      icon: Icons.home_work_outlined,
-                      selected: searchState.selectedType == 'RESIDENCE_MEUBLEE',
-                      onTap: () => onFilterType('RESIDENCE_MEUBLEE'),
-                    ),
-                    const SizedBox(width: 8),
-                    ...PricingFilter.values.map(
-                      (filter) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _HeaderChip(
-                          label: switch (filter) {
-                            PricingFilter.repos => 'À l’heure',
-                            PricingFilter.halfDay => 'Demi-journée',
-                            PricingFilter.courtLong => 'Court / long séjour',
-                          },
-                          icon: filter.icon,
-                          selected: searchState.pricingFilter == filter,
-                          onTap: () => onFilterPricing(filter),
-                        ),
+              _MapFilterGroup(
+                label: 'Lieu',
+                children: [
+                  _HeaderChip(
+                    label: 'Hôtel',
+                    icon: Icons.apartment_outlined,
+                    selected: searchState.selectedType == 'HOTEL',
+                    onTap: () => onFilterType('HOTEL'),
+                  ),
+                  const SizedBox(width: 8),
+                  _HeaderChip(
+                    label: 'Résidence',
+                    icon: Icons.home_work_outlined,
+                    selected: searchState.selectedType == 'RESIDENCE_MEUBLEE',
+                    onTap: () => onFilterType('RESIDENCE_MEUBLEE'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _MapFilterGroup(
+                label: 'Séjour',
+                children: [
+                  ...PricingFilter.values.map(
+                    (filter) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _HeaderChip(
+                        label: switch (filter) {
+                          PricingFilter.repos => 'À l’heure',
+                          PricingFilter.halfDay => 'Demi-journée',
+                          PricingFilter.courtLong => 'Court / long séjour',
+                        },
+                        icon: filter.icon,
+                        selected: searchState.pricingFilter == filter,
+                        onTap: () => onFilterPricing(filter),
                       ),
                     ),
-                    _HeaderChip(
-                      label: _budgetLabel,
-                      icon: Icons.payments_outlined,
-                      selected: searchState.hasBudgetFilter,
-                      onTap: onBudgetTap,
-                    ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _MapFilterGroup(
+                label: 'Budget',
+                children: [
+                  _HeaderChip(
+                    label: _budgetLabel,
+                    icon: Icons.payments_outlined,
+                    selected: searchState.hasBudgetFilter,
+                    onTap: onBudgetTap,
+                  ),
+                ],
               ),
             ],
           ),
@@ -1107,6 +1119,41 @@ class _SearchHeader extends StatelessWidget {
   }
 }
 
+class _MapFilterGroup extends StatelessWidget {
+  final String label;
+  final List<Widget> children;
+
+  const _MapFilterGroup({
+    required this.label,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 54,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: AppColors.white.withValues(alpha: 0.72),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: children),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _HeaderChip extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -1130,24 +1177,28 @@ class _HeaderChip extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.accent
-              : Colors.white.withValues(alpha: 0.15),
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? AppColors.accent
+                : AppColors.white.withValues(alpha: 0.35),
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              color: selected ? AppColors.primary : AppColors.white,
+              color: selected ? AppColors.accent : AppColors.white,
               size: 15,
             ),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                color: selected ? AppColors.primary : AppColors.white,
+                color: selected ? AppColors.accent : AppColors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),

@@ -51,6 +51,7 @@ import 'package:opassage/features/hote/presentation/pages/hote_sponsorship_page.
 import 'package:opassage/features/hote/presentation/pages/hote_establishments_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_establishment_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_room_page.dart';
+import 'package:opassage/features/hote/presentation/pages/hote_edit_room_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_establishment_detail_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_help_account_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_reservation_detail_page.dart';
@@ -119,6 +120,7 @@ abstract class AppRoutes {
   static const hoteScanner = '/hote/scanner';
   static const hoteRooms = '/hote/espaces';
   static const hoteRoomDetail = '/hote/espaces/chambres/:roomId';
+  static const hoteEditRoom = '/hote/espaces/chambres/:roomId/modifier';
   static const hoteEstablishments = '/hote/etablissements';
   static const hoteEstablishmentDetail = '/hote/espaces/detail';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
@@ -135,6 +137,8 @@ abstract class AppRoutes {
   static String roomDetailPath(String roomId) => '/rooms/$roomId';
   static String hoteRoomDetailPath(String roomId) =>
       '/hote/espaces/chambres/$roomId';
+  static String hoteEditRoomPath(String roomId) =>
+      '/hote/espaces/chambres/$roomId/modifier';
   static String ordersFilteredPath(String status) => '/orders?status=$status';
   static String orderDetailPath(String reservationId) =>
       '/orders/$reservationId';
@@ -622,6 +626,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: RoomDetailPage(
             roomId: state.pathParameters['roomId']!,
             hostView: true,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteEditRoom,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: HoteEditRoomPage(
+            roomId: state.pathParameters['roomId']!,
           ),
         ),
       ),

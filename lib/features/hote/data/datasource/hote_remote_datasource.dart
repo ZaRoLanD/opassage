@@ -200,6 +200,19 @@ class HoteRemoteDatasource {
     return _unwrap(response, 'Creation de la chambre impossible');
   }
 
+  Future<Map<String, dynamic>> updateRoom(
+    String roomId,
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.put('/rooms/$roomId', data: payload);
+    return _unwrap(response, 'Modification de la chambre impossible');
+  }
+
+  Future<void> toggleRoomAvailability(String roomId) async {
+    final response = await _dio.put('/rooms/$roomId/availability');
+    _unwrapVoid(response, 'Modification de la disponibilite impossible');
+  }
+
   Future<void> deleteRoom(String roomId) async {
     final response = await _dio.delete('/rooms/$roomId');
     _unwrapVoid(response, 'Suppression impossible');

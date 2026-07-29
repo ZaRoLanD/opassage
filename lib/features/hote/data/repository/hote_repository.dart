@@ -104,6 +104,17 @@ class HoteRepository {
         await _datasource.createRoom(establishmentId, payload),
       );
 
+  Future<HostRoom> updateRoom(
+    String roomId,
+    Map<String, dynamic> payload,
+  ) async =>
+      HostRoom.fromJson(
+        await _datasource.updateRoom(roomId, payload),
+      );
+
+  Future<void> toggleRoomAvailability(String roomId) =>
+      _datasource.toggleRoomAvailability(roomId);
+
   Future<void> deleteRoom(String roomId) => _datasource.deleteRoom(roomId);
 
   Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) =>

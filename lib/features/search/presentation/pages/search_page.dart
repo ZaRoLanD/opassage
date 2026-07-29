@@ -39,6 +39,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   double? _maxBudget;
   double _radiusKm = 5;
   bool _isSubmitting = false;
+  bool _destinationSearchRequested = false;
 
   @override
   void initState() {
@@ -63,10 +64,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   void _onDestinationChanged(String value) {
     if (_location?.displayName != value) {
-      setState(() => _location = null);
+      setState(() {
+        _location = null;
+        _destinationSearchRequested = false;
+      });
     }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (value.trim().length >= 2 && mounted) {
+        setState(() => _destinationSearchRequested = true);
+      }
       ref.read(searchNotifierProvider.notifier).searchLocations(value);
     });
   }
@@ -75,6 +82,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     setState(() {
       _location = location;
       _destinationController.text = location.displayName;
+      _destinationSearchRequested = false;
     });
     ref.read(searchNotifierProvider.notifier).clearSuggestions();
     FocusScope.of(context).unfocus();
@@ -206,7 +214,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         : IconButton(
                             onPressed: () {
                               _destinationController.clear();
-                              setState(() => _location = null);
+                              setState(() {
+                                _location = null;
+                                _destinationSearchRequested = false;
+                              });
                               ref
                                   .read(searchNotifierProvider.notifier)
                                   .clearSuggestions();
@@ -254,6 +265,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   },
                 ),
               ),
+            ] else if (_destinationSearchRequested &&
+                !searchState.isLoadingSuggestions &&
+                _location == null) ...[
+              const SizedBox(height: 10),
+              const _EmptyDestinationMessage(),
             ],
           ] else ...[
             const _SectionTitle(
@@ -432,7 +448,7 @@ class _ModeSelector extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEAF2),
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -480,17 +496,12 @@ class _ModeButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         decoration: BoxDecoration(
-          color: selected ? AppColors.white : Colors.transparent,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(6),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ]
-              : null,
+          border: Border.all(
+            color: selected ? AppColors.accent : Colors.transparent,
+            width: 1.5,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -498,7 +509,7 @@ class _ModeButton extends StatelessWidget {
             Icon(
               icon,
               size: 17,
-              color: selected ? AppColors.primary : AppColors.textSecondary,
+              color: selected ? AppColors.accent : AppColors.white,
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -509,7 +520,7 @@ class _ModeButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                  color: selected ? AppColors.accent : AppColors.white,
                 ),
               ),
             ),
@@ -552,6 +563,41 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+class _EmptyDestinationMessage extends StatelessWidget {
+  const _EmptyDestinationMessage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.location_off_outlined, color: AppColors.primary, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Aucune ville ou commune trouvée. Vérifiez l’orthographe.',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ChoiceTile extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -575,10 +621,13 @@ class _ChoiceTile extends StatelessWidget {
         height: 74,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.white,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.greyLight,
+            color: selected
+                ? AppColors.accent
+                : AppColors.white.withValues(alpha: 0.35),
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -586,7 +635,7 @@ class _ChoiceTile extends StatelessWidget {
             Icon(
               icon,
               size: 25,
-              color: selected ? AppColors.accent : AppColors.primary,
+              color: selected ? AppColors.accent : AppColors.white,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -594,7 +643,7 @@ class _ChoiceTile extends StatelessWidget {
                 label,
                 maxLines: 2,
                 style: TextStyle(
-                  color: selected ? AppColors.white : AppColors.textPrimary,
+                  color: selected ? AppColors.accent : AppColors.white,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -636,10 +685,13 @@ class _StayChoice extends StatelessWidget {
         height: 76,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.white,
+          color: AppColors.primary,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? AppColors.primary : AppColors.greyLight,
+            color: selected
+                ? AppColors.accent
+                : AppColors.white.withValues(alpha: 0.35),
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -647,7 +699,7 @@ class _StayChoice extends StatelessWidget {
             Icon(
               icon,
               size: 23,
-              color: selected ? AppColors.accent : AppColors.primary,
+              color: selected ? AppColors.accent : AppColors.white,
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -655,7 +707,7 @@ class _StayChoice extends StatelessWidget {
                 label,
                 maxLines: 2,
                 style: TextStyle(
-                  color: selected ? AppColors.white : AppColors.textPrimary,
+                  color: selected ? AppColors.accent : AppColors.white,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -686,13 +738,16 @@ class _SelectionChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: AppColors.primary,
-      backgroundColor: AppColors.white,
+      backgroundColor: AppColors.primary,
       side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.greyLight,
+        color: selected
+            ? AppColors.accent
+            : AppColors.white.withValues(alpha: 0.35),
+        width: selected ? 1.5 : 1,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
       labelStyle: TextStyle(
-        color: selected ? AppColors.accent : AppColors.textPrimary,
+        color: selected ? AppColors.accent : AppColors.white,
         fontSize: 12,
         fontWeight: FontWeight.w700,
       ),

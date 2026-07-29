@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 
 /// Toast natif Flutter — aucune dépendance externe.
 /// Utilise Overlay pour afficher un message flottant.
 abstract class ToastService {
+  static OverlayEntry? _currentEntry;
+  static Timer? _dismissTimer;
+
   static void success(BuildContext context, String message) {
     _show(
       context,
@@ -42,10 +47,10 @@ abstract class ToastService {
     required IconData icon,
     Duration duration = const Duration(seconds: 3),
   }) {
+    dismiss();
     final overlay = Overlay.of(context);
-    late OverlayEntry entry;
 
-    entry = OverlayEntry(
+    final entry = OverlayEntry(
       builder: (_) => _ToastWidget(
         message: message,
         backgroundColor: backgroundColor,
@@ -54,11 +59,19 @@ abstract class ToastService {
       ),
     );
 
+    _currentEntry = entry;
     overlay.insert(entry);
+    _dismissTimer = Timer(duration, dismiss);
+  }
 
-    Future.delayed(duration, () {
-      entry.remove();
-    });
+  static void dismiss() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    final entry = _currentEntry;
+    _currentEntry = null;
+    if (entry?.mounted ?? false) {
+      entry!.remove();
+    }
   }
 }
 

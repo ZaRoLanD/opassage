@@ -21,6 +21,7 @@ class RoomRepository {
       name: dto.name,
       description: dto.description,
       capacity: dto.capacity,
+      quantity: dto.quantity,
       isExpress: dto.isExpress,
       isAvailable: dto.isAvailable,
       accessBeforeMinutes: dto.accessBeforeMinutes,
