@@ -43,7 +43,8 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
   Future<void> _initPosition() async {
     final searchState = ref.read(searchNotifierProvider);
     final hasPreviousSearch = searchState.establishments.isNotEmpty ||
-        searchState.selectedLocation != null;
+        searchState.selectedLocation != null ||
+        searchState.mapCenter != null;
 
     // Une recherche précédente existe déjà (retour sur l'écran) : on
     // restaure sa position et ses résultats, sans la réinitialiser.
@@ -379,9 +380,8 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
             top: 0,
             left: 0,
             right: 0,
-            child: _SearchHeader(
+            child: _CompactSearchHeader(
               controller: _searchController,
-              showSuggestions: _showSuggestions,
               searchState: searchState,
               onSearchChanged: _onSearchChanged,
               onClear: () {
@@ -402,7 +402,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
           // ── Suggestions ───────────────────────
           if (_showSuggestions && searchState.suggestions.isNotEmpty)
             Positioned(
-              top: 240,
+              top: 126,
               left: 16,
               right: 16,
               child: Material(
@@ -444,7 +444,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
           // ── Loader suggestions ────────────────
           if (searchState.isLoadingSuggestions)
             const Positioned(
-              top: 245,
+              top: 131,
               left: 0,
               right: 0,
               child: Center(
@@ -748,6 +748,181 @@ class _RadiusBottomSheetState extends State<_RadiusBottomSheet> {
   }
 }
 
+class _CompactSearchHeader extends StatelessWidget {
+  final TextEditingController controller;
+  final SearchState searchState;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClear;
+  final VoidCallback onBack;
+  final ValueChanged<String> onFilterType;
+  final ValueChanged<PricingFilter> onFilterPricing;
+  final VoidCallback onBudgetTap;
+
+  const _CompactSearchHeader({
+    required this.controller,
+    required this.searchState,
+    required this.onSearchChanged,
+    required this.onClear,
+    required this.onBack,
+    required this.onFilterType,
+    required this.onFilterPricing,
+    required this.onBudgetTap,
+  });
+
+  String get _budgetLabel {
+    final max = searchState.maxBudget;
+    if (max == null) return 'Budget';
+    final value = max.round().toString();
+    final formatted = StringBuffer();
+    for (var index = 0; index < value.length; index++) {
+      if (index > 0 && (value.length - index) % 3 == 0) {
+        formatted.write(' ');
+      }
+      formatted.write(value[index]);
+    }
+    return '≤ ${formatted.toString()} F';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(18),
+          bottomRight: Radius.circular(18),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: onBack,
+                    tooltip: 'Modifier la recherche',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      foregroundColor: AppColors.white,
+                    ),
+                    icon: const Icon(Icons.arrow_back, size: 20),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: TextField(
+                        controller: controller,
+                        onChanged: onSearchChanged,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 11),
+                          hintText: 'Ville ou commune',
+                          hintStyle: const TextStyle(
+                            color: AppColors.grey,
+                            fontSize: 13,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                          suffixIcon: controller.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: onClear,
+                                  tooltip: 'Effacer',
+                                  icon: const Icon(
+                                    Icons.close,
+                                    color: AppColors.grey,
+                                    size: 18,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: onBack,
+                    tooltip: 'Tous les critères',
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.primary,
+                    ),
+                    icon: const Icon(Icons.tune, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _HeaderChip(
+                      label: 'Hôtel',
+                      icon: Icons.apartment_outlined,
+                      selected: searchState.selectedType == 'HOTEL',
+                      onTap: () => onFilterType('HOTEL'),
+                    ),
+                    const SizedBox(width: 8),
+                    _HeaderChip(
+                      label: 'Résidence',
+                      icon: Icons.home_work_outlined,
+                      selected: searchState.selectedType == 'RESIDENCE_MEUBLEE',
+                      onTap: () => onFilterType('RESIDENCE_MEUBLEE'),
+                    ),
+                    const SizedBox(width: 8),
+                    ...PricingFilter.values.map(
+                      (filter) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _HeaderChip(
+                          label: switch (filter) {
+                            PricingFilter.repos => 'À l’heure',
+                            PricingFilter.halfDay => 'Demi-journée',
+                            PricingFilter.courtLong => 'Court / long séjour',
+                          },
+                          icon: filter.icon,
+                          selected: searchState.pricingFilter == filter,
+                          onTap: () => onFilterPricing(filter),
+                        ),
+                      ),
+                    ),
+                    _HeaderChip(
+                      label: _budgetLabel,
+                      icon: Icons.payments_outlined,
+                      selected: searchState.hasBudgetFilter,
+                      onTap: onBudgetTap,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Conservé pour les composants de filtre historiques utilisés par la carte.
+// ignore: unused_element
 class _SearchHeader extends StatelessWidget {
   final TextEditingController controller;
   final bool showSuggestions;
@@ -812,7 +987,7 @@ class _SearchHeader extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

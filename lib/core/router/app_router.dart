@@ -34,6 +34,7 @@ import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/presentation/pages/search_page.dart';
 import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
 import 'package:opassage/features/establishments/presentation/pages/location_picker_page.dart';
@@ -84,6 +85,7 @@ abstract class AppRoutes {
   static const splash = '/splash';
   static const biometricUnlock = '/biometric-unlock';
   static const search = '/search';
+  static const searchMap = '/search/map';
   static const establishmentRooms = '/search/establishment';
   static const locationPicker = '/establishments/location-picker';
   static const legal = '/legal';
@@ -248,6 +250,7 @@ bool _isHostRoute(String path) {
 bool _isOpasseurRoute(String path) {
   return path == AppRoutes.home ||
       path == AppRoutes.search ||
+      path == AppRoutes.searchMap ||
       path == AppRoutes.establishmentRooms ||
       path == AppRoutes.roomDetail ||
       path.startsWith('/rooms/') ||
@@ -287,6 +290,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.search,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const SearchPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.searchMap,
         pageBuilder: (context, state) => slideTransition(
           context: context,
           state: state,

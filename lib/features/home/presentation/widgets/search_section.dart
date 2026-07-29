@@ -43,7 +43,7 @@ class SearchSection extends StatelessWidget {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Rechercher près de moi',
+                        'Où souhaitez-vous séjourner ?',
                         style: TextStyle(
                           color: AppColors.black,
                           fontSize: 14,

@@ -95,6 +95,7 @@ class SearchState {
     double? radiusKm,
     bool clearSuggestions = false,
     bool clearError = false,
+    bool clearType = false,
     bool clearLocation = false,
     bool clearEstablishment = false,
     bool clearPricingFilter = false,
@@ -107,7 +108,7 @@ class SearchState {
       establishments: establishments ?? this.establishments,
       isLoadingSuggestions: isLoadingSuggestions ?? this.isLoadingSuggestions,
       isLoadingRooms: isLoadingRooms ?? this.isLoadingRooms,
-      selectedType: selectedType ?? this.selectedType,
+      selectedType: clearType ? null : selectedType ?? this.selectedType,
       selectedLocation:
           clearLocation ? null : selectedLocation ?? this.selectedLocation,
       selectedEstablishment: clearEstablishment
@@ -192,6 +193,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
       selectedLocation: location,
       clearSuggestions: true,
       clearEstablishment: true,
+      clearRadius: true,
       isLoadingRooms: true,
       clearError: true,
     );
@@ -210,18 +212,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
     final coords = results[0] as LatLng?;
     final rooms = results[1] as List<HomeRoom>;
 
-    final establishments = _applyFilters(
-      rooms,
-      radiusCenter: coords,
-      radiusKm: state.radiusKm,
-    );
+    final establishments = _applyFilters(rooms, clearRadius: true);
 
     state = state.copyWith(
       allRooms: rooms,
       establishments: establishments,
       isLoadingRooms: false,
       mapCenter: coords,
-      radiusCenter: coords,
     );
   }
 
@@ -269,6 +266,92 @@ class SearchNotifier extends StateNotifier<SearchState> {
     }
   }
 
+  Future<void> searchWithCriteria({
+    Location? location,
+    LatLng? nearMePosition,
+    String? type,
+    PricingFilter? pricingFilter,
+    double? maxBudget,
+    double? radiusKm,
+  }) async {
+    assert(location != null || nearMePosition != null);
+
+    state = SearchState(
+      suggestions: const [],
+      allRooms: state.allRooms,
+      establishments: state.establishments,
+      isLoadingRooms: true,
+      selectedType: type,
+      selectedLocation: location,
+      mapCenter: location?.hasCoordinates == true
+          ? LatLng(location!.latitude!, location.longitude!)
+          : nearMePosition,
+      pricingFilter: pricingFilter,
+      maxBudget: maxBudget,
+      radiusCenter: nearMePosition,
+      radiusKm: nearMePosition == null ? null : radiusKm,
+    );
+
+    try {
+      final LatLng? center;
+      final String city;
+      final String neighborhood;
+
+      if (nearMePosition != null) {
+        final area = await _locationService.reverseGeocode(nearMePosition);
+        if (area == null) {
+          state = state.copyWith(
+            isLoadingRooms: false,
+            error: 'Impossible de détecter votre zone.',
+          );
+          return;
+        }
+        center = nearMePosition;
+        city = area.city;
+        neighborhood = area.neighborhood;
+      } else {
+        center = location!.hasCoordinates
+            ? LatLng(location.latitude!, location.longitude!)
+            : await _locationService.geocodeByName(location.displayName);
+        city = location.city;
+        neighborhood = location.neighborhood;
+      }
+
+      final rooms = await _repository.searchRooms(
+        city: city,
+        neighborhood: neighborhood,
+        type: type,
+      );
+      final establishments = _applyFilters(
+        rooms,
+        pricingFilter: pricingFilter,
+        maxBudget: maxBudget,
+        radiusCenter: nearMePosition,
+        radiusKm: nearMePosition == null ? null : radiusKm,
+        clearRadius: nearMePosition == null,
+      );
+
+      state = SearchState(
+        suggestions: const [],
+        allRooms: rooms,
+        establishments: establishments,
+        isLoadingRooms: false,
+        selectedType: type,
+        selectedLocation: location,
+        mapCenter: center,
+        pricingFilter: pricingFilter,
+        maxBudget: maxBudget,
+        radiusCenter: nearMePosition,
+        radiusKm: nearMePosition == null ? null : radiusKm,
+      );
+    } catch (_) {
+      state = state.copyWith(
+        isLoadingRooms: false,
+        error: 'Impossible de charger les établissements.',
+      );
+    }
+  }
+
   // ── Sélection d'un établissement ─────────────
 
   void selectEstablishment(MapEstablishment establishment) {
@@ -283,8 +366,17 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   Future<void> filterByType(String? type) async {
     final newType = type == state.selectedType ? null : type;
-    state = state.copyWith(selectedType: newType, isLoadingRooms: true);
+    state = state.copyWith(
+      selectedType: newType,
+      clearType: newType == null,
+      isLoadingRooms: true,
+    );
     if (state.selectedLocation == null) {
+      final nearMePosition = state.radiusCenter;
+      if (nearMePosition != null) {
+        await searchNearMe(nearMePosition);
+        return;
+      }
       state = state.copyWith(isLoadingRooms: false);
       return;
     }
