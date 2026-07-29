@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/notifications/domain/models/app_notification.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
@@ -12,8 +13,15 @@ import 'package:opassage/shared/models/user_role.dart';
 
 final _notificationDateFormat = DateFormat('d MMM yyyy · HH:mm', 'fr_FR');
 
-class NotificationsPage extends ConsumerWidget {
+class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
+
+  @override
+  ConsumerState<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends ConsumerState<NotificationsPage> {
+  final Set<String> _hiddenNotificationIds = {};
 
   // Notifications hôte liées à un mouvement d'argent (acompte reçu,
   // remboursement, retrait) — renvoient vers l'historique des
@@ -91,17 +99,25 @@ class NotificationsPage extends ConsumerWidget {
     return confirmed ?? false;
   }
 
-  Future<void> _deleteNotification(WidgetRef ref, String id) async {
-    await ref.read(notificationRepositoryProvider).deleteNotification(id);
-    ref.invalidate(myNotificationsProvider);
-    ref.invalidate(unreadNotificationCountProvider);
+  void _deleteNotification(String id) {
+    setState(() => _hiddenNotificationIds.add(id));
+    ref.read(notificationRepositoryProvider).deleteNotification(id).then((_) {
+      ref.invalidate(myNotificationsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
+    }).catchError((Object error) {
+      if (!mounted) return;
+      setState(() => _hiddenNotificationIds.remove(id));
+      ToastService.error(
+        context,
+        'Suppression impossible. Reessaie dans un instant.',
+      );
+    });
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final notificationsAsync = ref.watch(myNotificationsProvider);
-    final hasUnread =
-        notificationsAsync.value?.any((n) => !n.isRead) ?? false;
+    final hasUnread = notificationsAsync.value?.any((n) => !n.isRead) ?? false;
 
     return DetailBackHandler(
       fallbackRoute: AppRoutes.home,
@@ -178,7 +194,13 @@ class NotificationsPage extends ConsumerWidget {
                       ],
                     ),
                     data: (notifications) {
-                      if (notifications.isEmpty) {
+                      final visibleNotifications = notifications
+                          .where(
+                            (notification) => !_hiddenNotificationIds
+                                .contains(notification.id),
+                          )
+                          .toList(growable: false);
+                      if (visibleNotifications.isEmpty) {
                         return ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           children: const [
@@ -199,10 +221,10 @@ class NotificationsPage extends ConsumerWidget {
                       return ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-                        itemCount: notifications.length,
+                        itemCount: visibleNotifications.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 10),
                         itemBuilder: (context, i) {
-                          final notification = notifications[i];
+                          final notification = visibleNotifications[i];
                           return Dismissible(
                             key: ValueKey('notification-${notification.id}'),
                             direction: DismissDirection.endToStart,
@@ -211,11 +233,11 @@ class NotificationsPage extends ConsumerWidget {
                                 const _NotificationSwipeDeleteBackground(),
                             confirmDismiss: (_) => _confirmDelete(context),
                             onDismissed: (_) =>
-                                _deleteNotification(ref, notification.id),
+                                _deleteNotification(notification.id),
                             child: _NotificationTile(
                               notification: notification,
-                              onTap: () => _openNotification(
-                                  context, ref, notification),
+                              onTap: () =>
+                                  _openNotification(context, ref, notification),
                             ),
                           );
                         },
