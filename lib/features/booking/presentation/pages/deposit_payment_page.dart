@@ -346,10 +346,7 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
       context.pop();
     } catch (e) {
       if (!mounted) return;
-      var message = e.toString();
-      if (message.startsWith('Exception: ')) {
-        message = message.substring('Exception: '.length);
-      }
+      final message = bookingErrorMessage(e);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );

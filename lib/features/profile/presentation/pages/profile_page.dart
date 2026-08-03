@@ -6,6 +6,7 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -485,7 +486,7 @@ class _InfoCardsCarousel extends StatelessWidget {
     (
       icon: Icons.card_giftcard,
       title: 'Parraine tes amis',
-      subtitle: 'Gagne des réductions à chaque invitation acceptée.',
+      subtitle: 'Le programme de parrainage arrive bientôt.',
     ),
     (
       icon: Icons.support_agent,
@@ -493,6 +494,14 @@ class _InfoCardsCarousel extends StatelessWidget {
       subtitle: 'Notre support est disponible 7j/7 pour toi.',
     ),
   ];
+
+  void _openCard(BuildContext context, int index) {
+    if (index == 0) {
+      ToastService.info(context, 'Parrainage bientôt disponible');
+      return;
+    }
+    context.push(AppRoutes.contactUs);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -503,41 +512,57 @@ class _InfoCardsCarousel extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: _cards.length,
         separatorBuilder: (_, __) => const SizedBox(width: 14),
-        itemBuilder: (_, index) {
+        itemBuilder: (context, index) {
           final card = _cards[index];
-          return Container(
+          return SizedBox(
             width: 260,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
+            child: Material(
               color: AppColors.primary,
               borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(card.icon, color: AppColors.accent, size: 26),
-                const SizedBox(height: 10),
-                Text(
-                  card.title,
-                  style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _openCard(context, index),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Icon(card.icon, color: AppColors.accent, size: 26),
+                          const Icon(
+                            Icons.arrow_forward,
+                            color: AppColors.accent,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        card.title,
+                        style: const TextStyle(
+                          color: AppColors.accent,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        card.subtitle,
+                        style: TextStyle(
+                          color: AppColors.white.withValues(alpha: 0.85),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          height: 1.3,
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  card.subtitle,
-                  style: TextStyle(
-                    color: AppColors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1.3,
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              ),
             ),
           );
         },

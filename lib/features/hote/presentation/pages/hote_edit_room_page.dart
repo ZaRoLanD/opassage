@@ -64,6 +64,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   late final TextEditingController _description;
   late final TextEditingController _capacity;
   late final TextEditingController _quantity;
+  late final List<_PricingControllers> _pricings;
   late int _accessBeforeMinutes;
   late int _cancellationBeforeMinutes;
   late bool _isExpress;
@@ -81,6 +82,19 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     _description = TextEditingController(text: room.description ?? '');
     _capacity = TextEditingController(text: room.capacity.toString());
     _quantity = TextEditingController(text: room.quantity.toString());
+    _pricings = room.sortedPricings
+        .map(
+          (pricing) => _PricingControllers(
+            pricing: pricing,
+            weekdayPrice: TextEditingController(
+              text: _priceText(pricing.weekdayPrice),
+            ),
+            weekendPrice: TextEditingController(
+              text: _priceText(pricing.weekendPrice),
+            ),
+          ),
+        )
+        .toList(growable: false);
     _accessBeforeMinutes =
         _supportedValue(room.accessBeforeMinutes, _accessValues);
     _cancellationBeforeMinutes =
@@ -95,6 +109,9 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     _description.dispose();
     _capacity.dispose();
     _quantity.dispose();
+    for (final pricing in _pricings) {
+      pricing.dispose();
+    }
     super.dispose();
   }
 
@@ -140,6 +157,32 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                   ),
                 ],
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _Section(
+            title: 'Tarifs',
+            children: [
+              const Text(
+                'Les nouveaux prix s’appliqueront uniquement aux prochaines '
+                'réservations.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (_pricings.isEmpty)
+                const Text(
+                  'Aucun tarif disponible pour cette chambre.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                )
+              else
+                for (var index = 0; index < _pricings.length; index++) ...[
+                  _PricingEditor(pricing: _pricings[index]),
+                  if (index != _pricings.length - 1) const Divider(height: 28),
+                ],
             ],
           ),
           const SizedBox(height: 16),
@@ -251,7 +294,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     setState(() => _saving = true);
 
     try {
-      await ref.read(hoteRepositoryProvider).updateRoom(widget.room.id, {
+      final payload = <String, dynamic>{
         'name': _name.text.trim(),
         'description': _emptyToNull(_description.text),
         'capacity': capacity,
@@ -259,7 +302,25 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
         'isExpress': _isExpress,
         'accessBeforeMinutes': _accessBeforeMinutes,
         'cancellationBeforeMinutes': _cancellationBeforeMinutes,
-      });
+      };
+      if (_pricings.isNotEmpty) {
+        payload['pricings'] = _pricings
+            .map(
+              (entry) => {
+                'pricingType': entry.pricing.pricingType,
+                'durationValue': entry.pricing.durationValue,
+                'startTime': entry.pricing.startTime,
+                'endTime': entry.pricing.endTime,
+                'weekdayPrice': int.parse(entry.weekdayPrice.text),
+                'weekendPrice': int.parse(entry.weekendPrice.text),
+              },
+            )
+            .toList(growable: false);
+      }
+
+      await ref
+          .read(hoteRepositoryProvider)
+          .updateRoom(widget.room.id, payload);
 
       if (_isAvailable != widget.room.isAvailable) {
         await ref
@@ -307,6 +368,71 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   static String? _emptyToNull(String value) {
     final trimmed = value.trim();
     return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String _priceText(double value) {
+    return value == value.roundToDouble()
+        ? value.round().toString()
+        : value.toStringAsFixed(2);
+  }
+}
+
+class _PricingControllers {
+  final RoomPricing pricing;
+  final TextEditingController weekdayPrice;
+  final TextEditingController weekendPrice;
+
+  const _PricingControllers({
+    required this.pricing,
+    required this.weekdayPrice,
+    required this.weekendPrice,
+  });
+
+  void dispose() {
+    weekdayPrice.dispose();
+    weekendPrice.dispose();
+  }
+}
+
+class _PricingEditor extends StatelessWidget {
+  final _PricingControllers pricing;
+
+  const _PricingEditor({required this.pricing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${pricing.pricing.typeLabel} · ${pricing.pricing.durationLabel}',
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _NumberField(
+                controller: pricing.weekdayPrice,
+                label: 'Semaine (FCFA)',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _NumberField(
+                controller: pricing.weekendPrice,
+                label: 'Week-end (FCFA)',
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
