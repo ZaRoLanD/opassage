@@ -263,6 +263,7 @@ IconData _iconFor(String type) {
     case 'RESERVATION_CANCELLED':
     case 'RESERVATION_EXPIRED':
       return Icons.event_busy_outlined;
+    case 'PAYMENT_REMINDER':
     case 'DEPOSIT_RECEIVED':
       return Icons.payments_outlined;
     case 'ACCESS_VALIDATED':
