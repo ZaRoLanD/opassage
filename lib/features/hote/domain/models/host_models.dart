@@ -263,24 +263,34 @@ class HostStats {
   int get total => byStatus['TOTAL'] ?? 0;
   int of(String status) => byStatus[status] ?? 0;
 
+  int get allTimeReceived => of('ALL_TIME_RECEIVED');
+  int get allTimeAccepted => of('ALL_TIME_ACCEPTED');
+  int get allTimeConfirmed => of('ALL_TIME_CONFIRMED');
+  int get allTimeProvided => of('ALL_TIME_PROVIDED');
+
   /// Réservations confirmées : le client a payé son acompte.
-  int get confirmedPaid => of('CONFIRMED');
+  int get confirmedPaid =>
+      allTimeConfirmed > 0 ? allTimeConfirmed : of('CONFIRMED');
 
   /// Réservations fournies : le QR a été scanné (séjour en cours
   /// ou terminé).
-  int get fulfilled => of('CHECKED_IN') + of('COMPLETED');
+  int get fulfilled => allTimeProvided > 0
+      ? allTimeProvided
+      : of('CHECKED_IN') + of('COMPLETED');
 
-  /// Commandes reçues : demandes en attente de réponse.
-  int get pending => of('PENDING');
+  /// Commandes reçues : total historique reçu par l'hôte.
+  int get pending => allTimeReceived > 0 ? allTimeReceived : of('PENDING');
 
-  /// Commandes acceptées : approuvées, en attente du paiement client.
-  int get approved => of('APPROVED');
+  /// Commandes acceptées : total historique accepté par l'hôte.
+  int get approved => allTimeAccepted > 0 ? allTimeAccepted : of('APPROVED');
 
   int get rejected => of('REJECTED');
 
-  /// Taux d'acceptation : (acceptées + payées + fournies) /
-  /// demandes traitées.
+  /// Taux d'acceptation global : ALL_TIME_ACCEPTED / ALL_TIME_RECEIVED.
   int? get acceptanceRate {
+    final allTimeRate = of('ALL_TIME_ACCEPTANCE_RATE');
+    if (allTimeRate > 0 || allTimeReceived > 0) return allTimeRate;
+
     final accepted = approved + confirmedPaid + fulfilled;
     final handled = accepted + rejected;
     if (handled == 0) return null;

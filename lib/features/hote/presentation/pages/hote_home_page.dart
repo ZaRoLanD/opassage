@@ -468,10 +468,10 @@ class _StatsCard extends StatelessWidget {
                           height: 110,
                           child: CustomPaint(
                             painter: _DonutPainter(segments: [
-                              (s.confirmedPaid.toDouble(), AppColors.primary),
-                              (s.fulfilled.toDouble(), AppColors.accent),
                               (s.pending.toDouble(), _green),
                               (s.approved.toDouble(), _grey),
+                              (s.confirmedPaid.toDouble(), AppColors.primary),
+                              (s.fulfilled.toDouble(), AppColors.accent),
                             ]),
                           ),
                         ),
@@ -482,17 +482,6 @@ class _StatsCard extends StatelessWidget {
                             runSpacing: 10,
                             children: [
                               _LegendItem(
-                                value: s.confirmedPaid,
-                                label: 'Réservations\nconfirmées',
-                                color: AppColors.primary,
-                              ),
-                              _LegendItem(
-                                value: s.fulfilled,
-                                label: 'Réservations\nfournies',
-                                color: AppColors.accent,
-                                darkText: true,
-                              ),
-                              _LegendItem(
                                 value: s.pending,
                                 label: 'Commandes\nreçues',
                                 color: _green,
@@ -502,6 +491,17 @@ class _StatsCard extends StatelessWidget {
                                 value: s.approved,
                                 label: 'Commandes\nacceptées',
                                 color: _grey,
+                                darkText: true,
+                              ),
+                              _LegendItem(
+                                value: s.confirmedPaid,
+                                label: 'Réservations\nconfirmées',
+                                color: AppColors.primary,
+                              ),
+                              _LegendItem(
+                                value: s.fulfilled,
+                                label: 'Réservations\nfournies',
+                                color: AppColors.accent,
                                 darkText: true,
                               ),
                             ],
