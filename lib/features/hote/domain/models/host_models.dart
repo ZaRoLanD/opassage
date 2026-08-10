@@ -339,6 +339,8 @@ class HostRoom {
   final String? coverPhotoUrl;
   final List<String> features;
   final List<HostRoomPricing> pricings;
+  final double? averageRating;
+  final int reviewCount;
 
   const HostRoom({
     required this.id,
@@ -353,6 +355,8 @@ class HostRoom {
     this.coverPhotoUrl,
     required this.features,
     required this.pricings,
+    this.averageRating,
+    this.reviewCount = 0,
   });
 
   factory HostRoom.fromJson(Map<String, dynamic> json) {
@@ -385,6 +389,8 @@ class HostRoom {
               .map(HostRoomPricing.fromJson)
               .toList() ??
           const [],
+      averageRating: (json['averageRating'] as num?)?.toDouble(),
+      reviewCount: (json['reviewCount'] as num?)?.toInt() ?? 0,
     );
   }
 

@@ -39,7 +39,7 @@ class _HoteSponsorshipPageState extends ConsumerState<HoteSponsorshipPage> {
   bool _showHistory = false;
   String? _roomId;
   int? _position;
-  String _provider = 'WALLET';
+  String _provider = 'WAVE';
   bool _submitting = false;
 
   DateTime get _currentMonth {
@@ -95,12 +95,6 @@ class _HoteSponsorshipPageState extends ConsumerState<HoteSponsorshipPage> {
       ref.invalidate(sponsorshipAvailabilityProvider(_periodKey));
       ref.invalidate(mySponsorshipsProvider);
       ref.invalidate(activeSponsorshipsProvider);
-      if (_provider == 'WALLET') {
-        ref.invalidate(hoteWalletBalanceProvider);
-        ref.invalidate(hoteWalletTransactionsPagerProvider);
-        ref.invalidate(hoteDashboardProvider);
-      }
-
       if (!mounted) return;
       setState(() {
         _position = null;
@@ -345,10 +339,6 @@ class _PurchaseForm extends ConsumerWidget {
         const SizedBox(height: 8),
         SegmentedButton<String>(
           segments: const [
-            ButtonSegment(
-                value: 'WALLET',
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                label: Text('Wallet')),
             ButtonSegment(
                 value: 'WAVE',
                 icon: Icon(Icons.waves_outlined),

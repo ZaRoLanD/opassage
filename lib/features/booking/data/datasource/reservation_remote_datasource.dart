@@ -171,6 +171,22 @@ class ReservationRemoteDatasource {
     }
   }
 
+  Future<void> cancelUnpaidReservation({
+    required String reservationId,
+    String? reason,
+  }) async {
+    final response = await _dio.put(
+      '/reservations/$reservationId/cancel',
+      data: {
+        if (reason != null && reason.isNotEmpty) 'comment': reason,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(data['message']?.toString() ?? 'Annulation impossible');
+    }
+  }
+
   Future<void> notifyHostOnTheWay(String reservationId) async {
     final response = await _dio.post(
       '/reservations/$reservationId/on-the-way',
@@ -181,6 +197,54 @@ class ReservationRemoteDatasource {
         data['message']?.toString() ?? "L'hote n'a pas pu etre prevenu",
       );
     }
+  }
+
+  Future<Map<String, dynamic>?> getPendingArrivalConfirmation() async {
+    final response = await _dio.get('/reservations/my/arrival-confirmation');
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) {
+      throw Exception(body['message']?.toString() ??
+          'Confirmation de venue indisponible');
+    }
+    final data = body['data'];
+    return data is Map<String, dynamic> ? data : null;
+  }
+
+  Future<Map<String, dynamic>> respondToArrivalConfirmation({
+    required String reservationId,
+    required bool coming,
+  }) async {
+    final response = await _dio.post(
+      '/reservations/$reservationId/arrival-confirmation',
+      data: {'coming': coming},
+    );
+    final body = response.data as Map<String, dynamic>;
+    final data = body['data'];
+    if (body['success'] != true || data is! Map<String, dynamic>) {
+      throw Exception(body['message']?.toString() ??
+          'Réponse impossible à enregistrer');
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> processFinalPayment({
+    required String reservationId,
+    required String provider,
+  }) async {
+    final response = await _dio.post(
+      '/payments/final',
+      data: {'reservationId': reservationId, 'provider': provider},
+    );
+    final body = response.data as Map<String, dynamic>;
+    final payments = body['data'];
+    if (body['success'] != true || payments is! List || payments.isEmpty) {
+      throw Exception(body['message']?.toString() ?? 'Paiement impossible');
+    }
+    final payment = payments.first;
+    if (payment is! Map<String, dynamic>) {
+      throw Exception('Réponse de paiement invalide');
+    }
+    return payment;
   }
 
   Future<List<Map<String, dynamic>>> getReservationHistory(

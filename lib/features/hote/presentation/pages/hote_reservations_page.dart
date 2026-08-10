@@ -608,7 +608,8 @@ class _Bullet extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 12.5,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),

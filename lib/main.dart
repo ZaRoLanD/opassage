@@ -11,6 +11,7 @@ import 'package:opassage/core/config/app_config.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/notifications/data/service/foreground_notification_service.dart';
+import 'package:opassage/features/booking/presentation/widgets/arrival_confirmation_gate.dart';
 import 'package:opassage/firebase_options.dart';
 
 @pragma('vm:entry-point')
@@ -69,6 +70,9 @@ class OPassageApp extends ConsumerWidget {
       title: "O'Passage",
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      builder: (context, child) => ArrivalConfirmationGate(
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: buildAppTheme(),
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [

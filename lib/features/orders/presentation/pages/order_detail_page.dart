@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,6 +67,8 @@ class OrderDetailPage extends ConsumerWidget {
                 data: (value) => _OrderDetailContent(
                   data: value,
                   onCancel: () => _cancelReservation(context, ref),
+                  onCancelApproved: () =>
+                      _cancelApprovedReservation(context, ref),
                   onPay: () => _goToPayment(context, ref, value.reservation),
                 ),
               ),
@@ -95,6 +99,16 @@ class OrderDetailPage extends ConsumerWidget {
     WidgetRef ref,
     Reservation reservation,
   ) async {
+    final displayDeadline = reservation.paymentDisplayDeadline;
+    if (displayDeadline == null ||
+        !displayDeadline.isAfter(DateTime.now())) {
+      ToastService.error(
+        context,
+        'Le délai pour commencer le paiement est écoulé.',
+      );
+      ref.invalidate(reservationDetailProvider(reservationId));
+      return;
+    }
     await context.push(AppRoutes.depositPayment, extra: reservation);
     // Au retour du flux de paiement, recharge le détail : si le
     // paiement a abouti, le statut est passé à CONFIRMED (QR dispo).
@@ -141,6 +155,54 @@ class OrderDetailPage extends ConsumerWidget {
         context,
         title: error.title,
         message: error.message,
+      );
+    }
+  }
+
+  Future<void> _cancelApprovedReservation(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: Icons.event_busy_outlined,
+      title: 'Veux-tu vraiment annuler\ncette commande approuvée ?',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(
+          child: CircularProgressIndicator(color: AppColors.accent),
+        ),
+      ),
+    );
+
+    try {
+      await ref.read(reservationRepositoryProvider).cancelUnpaidReservation(
+            reservationId: reservationId,
+            reason: 'Annulation par le client avant paiement',
+          );
+      if (!context.mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      await showSuccessDialog(
+        context,
+        title: 'Commande annulée',
+        message:
+            'La commande a été annulée. Aucun montant n’a été débité.',
+      );
+      if (!context.mounted) return;
+      ref.invalidate(reservationDetailProvider(reservationId));
+    } catch (error) {
+      if (!context.mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      final message = _RefundErrorMessage.from(error);
+      await showRefundErrorDialog(
+        context,
+        title: 'Annulation impossible',
+        message: message.message,
       );
     }
   }
@@ -468,11 +530,13 @@ class _RefundOption extends StatelessWidget {
 class _OrderDetailContent extends StatelessWidget {
   final _OrderDetailData data;
   final VoidCallback onCancel;
+  final VoidCallback onCancelApproved;
   final VoidCallback onPay;
 
   const _OrderDetailContent({
     required this.data,
     required this.onCancel,
+    required this.onCancelApproved,
     required this.onPay,
   });
 
@@ -517,7 +581,7 @@ class _OrderDetailContent extends StatelessWidget {
             children: [
               _RoomBlock(reservation: reservation),
               const SizedBox(height: 18),
-              _Notice(status: reservation.status),
+              _Notice(reservation: reservation),
               const SizedBox(height: 18),
               _InfoPanel(
                 title: 'Résumé de la commande',
@@ -556,31 +620,52 @@ class _OrderDetailContent extends StatelessWidget {
                 onOrient: () => _openDirections(context, reservation),
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: reservation.status == 'APPROVED'
-                      ? onPay
-                      : (reservation.status == 'CONFIRMED' ? onCancel : null),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    disabledBackgroundColor:
-                        AppColors.primary.withValues(alpha: 0.35),
-                    foregroundColor: AppColors.accent,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    reservation.status == 'APPROVED'
-                        ? 'Procéder au paiement'
-                        : 'Annuler la réservation',
-                    style: const TextStyle(fontWeight: FontWeight.w900),
+              if (reservation.status == 'APPROVED') ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: onPay,
+                    icon: const Icon(Icons.payment_outlined),
+                    label: const Text('Payer l’acompte'),
                   ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: onCancelApproved,
+                    icon: const Icon(Icons.close),
+                    label: const Text('Annuler la commande'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFE90B2F),
+                      side: const BorderSide(color: Color(0xFFE90B2F)),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ),
+              ] else
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed:
+                        reservation.status == 'CONFIRMED' ? onCancel : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      disabledBackgroundColor:
+                          AppColors.primary.withValues(alpha: 0.35),
+                      foregroundColor: AppColors.accent,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      'Annuler la réservation',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 132),
             ],
           ),
@@ -698,33 +783,50 @@ class _RoomBlock extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  final String status;
+  final Reservation reservation;
 
-  const _Notice({required this.status});
+  const _Notice({required this.reservation});
 
   @override
   Widget build(BuildContext context) {
-    final notice = _StatusNotice.fromStatus(status);
+    final notice = _StatusNotice.fromStatus(reservation.status);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: notice.backgroundColor,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Icon(notice.icon, color: AppColors.white, size: 34),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              notice.message,
-              style: const TextStyle(
-                color: AppColors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: reservation.status == 'APPROVED' ? 22 : 0,
+            ),
+            child: Row(
+              children: [
+                Icon(notice.icon, color: AppColors.white, size: 34),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    notice.message,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
+          if (reservation.status == 'APPROVED')
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: _PaymentCountdown(
+                deadline: reservation.paymentDisplayDeadline,
+              ),
+            ),
         ],
       ),
     );
@@ -755,7 +857,7 @@ class _StatusNotice {
           icon: Icons.payments_outlined,
           message:
               'Ta commande est acceptée. Paie l’acompte pour la confirmer.',
-          backgroundColor: AppColors.primary,
+          backgroundColor: Color(0xFFE90B2F),
         );
       case 'CONFIRMED':
         return const _StatusNotice(
@@ -809,6 +911,75 @@ class _StatusNotice {
           backgroundColor: AppColors.primary,
         );
     }
+  }
+}
+
+class _PaymentCountdown extends StatefulWidget {
+  final DateTime? deadline;
+
+  const _PaymentCountdown({required this.deadline});
+
+  @override
+  State<_PaymentCountdown> createState() => _PaymentCountdownState();
+}
+
+class _PaymentCountdownState extends State<_PaymentCountdown> {
+  Timer? _timer;
+  late DateTime _deadline;
+  late int _remainingSeconds;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetDeadline();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PaymentCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deadline != widget.deadline) {
+      _resetDeadline();
+    }
+  }
+
+  void _resetDeadline() {
+    _deadline = widget.deadline ?? DateTime.now();
+    _remainingSeconds = _secondsUntilDeadline();
+  }
+
+  void _tick() {
+    final bounded = _secondsUntilDeadline();
+    if (bounded == _remainingSeconds || !mounted) return;
+    setState(() => _remainingSeconds = bounded);
+    if (bounded == 0) {
+      _timer?.cancel();
+    }
+  }
+
+  int _secondsUntilDeadline() {
+    final seconds = _deadline.difference(DateTime.now()).inSeconds + 1;
+    return seconds.clamp(0, 180).toInt();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = _remainingSeconds ~/ 60;
+    final seconds = (_remainingSeconds % 60).toString().padLeft(2, '0');
+    return Text(
+      '$minutes:$seconds',
+      style: const TextStyle(
+        color: AppColors.white,
+        fontSize: 16,
+        fontWeight: FontWeight.w900,
+      ),
+    );
   }
 }
 

@@ -32,6 +32,10 @@ class Reservation {
   final String? qrCodeToken;
   final DateTime? qrCodeExpiresAt;
   final bool? qrCodeUsed;
+  final DateTime? approvedAt;
+  final DateTime? expiresAt;
+  final int? paymentDisplayRemainingSeconds;
+  final DateTime? paymentDisplayDeadline;
   final DateTime createdAt;
 
   const Reservation({
@@ -67,6 +71,10 @@ class Reservation {
     this.qrCodeToken,
     this.qrCodeExpiresAt,
     this.qrCodeUsed,
+    this.approvedAt,
+    this.expiresAt,
+    this.paymentDisplayRemainingSeconds,
+    this.paymentDisplayDeadline,
     required this.createdAt,
   });
 

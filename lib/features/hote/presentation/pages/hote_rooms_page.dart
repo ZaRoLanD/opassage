@@ -50,12 +50,116 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
     }
   }
 
+  Future<void> _openAddRoom() async {
+    List<HostEstablishment> establishments;
+    try {
+      establishments = await ref.read(hoteEstablishmentsProvider.future);
+    } catch (error) {
+      if (!mounted) return;
+      ToastService.error(
+        context,
+        hoteFriendlyError(error, fallback: 'Residences indisponibles'),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    if (establishments.isEmpty) {
+      ToastService.info(
+        context,
+        "Ajoute d'abord une residence avant de creer une chambre.",
+      );
+      return;
+    }
+
+    if (establishments.length == 1) {
+      context.push(AppRoutes.hoteAddRoom, extra: establishments.first);
+      return;
+    }
+
+    final selected = await showModalBottomSheet<HostEstablishment>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Choisir une residence',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: establishments.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = establishments[index];
+                    final location = [
+                      item.neighborhood,
+                      item.city,
+                    ].whereType<String>().join(', ');
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.home_work_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      subtitle: location.isEmpty
+                          ? null
+                          : Text(
+                              location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                      onTap: () => Navigator.of(context).pop(item),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || selected == null) return;
+    context.push(AppRoutes.hoteAddRoom, extra: selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final rooms = ref.watch(hoteRoomsPagerProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.white,
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Ajouter une chambre',
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.accent,
+        onPressed: _openAddRoom,
+        child: const Icon(Icons.add),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -233,6 +337,50 @@ PopupMenuItem<String> _typeItem(String value, String label,
   );
 }
 
+class _ReviewBadge extends StatelessWidget {
+  final HostRoom room;
+
+  const _ReviewBadge({required this.room});
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = room.averageRating;
+    final hasReviews = rating != null && room.reviewCount > 0;
+    final label = hasReviews
+        ? '${rating.toStringAsFixed(1)} (${room.reviewCount} avis)'
+        : 'Aucun avis';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            hasReviews ? Icons.star_rounded : Icons.star_border_rounded,
+            size: 15,
+            color: hasReviews ? AppColors.primary : AppColors.textSecondary,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: hasReviews ? AppColors.primary : AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LoadMoreTile extends StatelessWidget {
   final bool loading;
   final Object? error;
@@ -298,7 +446,7 @@ class _RoomCard extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.white,
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -310,19 +458,21 @@ class _RoomCard extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(
-                    width: 130,
-                    height: 104,
-                    child: photo != null
-                        ? Image.network(photo,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const _PhotoFallback())
-                        : const _PhotoFallback(),
+                    width: 145,
+                    child: AspectRatio(
+                      aspectRatio: 0.78,
+                      child: photo != null
+                          ? Image.network(photo,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const _PhotoFallback())
+                          : const _PhotoFallback(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 SizedBox(
-                  width: 130,
+                  width: 145,
                   child: Text(
                     room.establishmentName,
                     maxLines: 1,
@@ -368,6 +518,8 @@ class _RoomCard extends ConsumerWidget {
                         ),
                       ],
                     ),
+                  const SizedBox(height: 6),
+                  _ReviewBadge(room: room),
                   const SizedBox(height: 4),
                   if (displayPricings.isNotEmpty)
                     ...displayPricings.map(
@@ -440,7 +592,10 @@ class _RoomCard extends ConsumerWidget {
                         icon: const Icon(Icons.help_outline, size: 16),
                         label: const Text('Détails'),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
+                          foregroundColor: AppColors.primary,
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                          ),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                       ),
@@ -450,7 +605,10 @@ class _RoomCard extends ConsumerWidget {
                         icon: const Icon(Icons.edit_note, size: 18),
                         label: const Text('Modifier'),
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
+                          foregroundColor: AppColors.primary,
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                          ),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                       ),

@@ -3,6 +3,7 @@ import 'package:opassage/features/booking/domain/models/deposit_initiation.dart'
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_history_entry.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
+import 'package:opassage/features/booking/domain/models/arrival_confirmation.dart';
 
 class ReservationRepository {
   final ReservationRemoteDatasource _datasource;
@@ -110,8 +111,49 @@ class ReservationRepository {
     );
   }
 
+  Future<void> cancelUnpaidReservation({
+    required String reservationId,
+    String? reason,
+  }) {
+    return _datasource.cancelUnpaidReservation(
+      reservationId: reservationId,
+      reason: reason,
+    );
+  }
+
   Future<void> notifyHostOnTheWay(String reservationId) {
     return _datasource.notifyHostOnTheWay(reservationId);
+  }
+
+  Future<ArrivalConfirmation?> getPendingArrivalConfirmation() async {
+    final data = await _datasource.getPendingArrivalConfirmation();
+    return data == null ? null : ArrivalConfirmation.fromJson(data);
+  }
+
+  Future<ArrivalConfirmation> respondToArrivalConfirmation({
+    required String reservationId,
+    required bool coming,
+  }) async {
+    final data = await _datasource.respondToArrivalConfirmation(
+      reservationId: reservationId,
+      coming: coming,
+    );
+    return ArrivalConfirmation.fromJson(data);
+  }
+
+  Future<DepositInitiation> processFinalPayment({
+    required String reservationId,
+    required String provider,
+  }) async {
+    final payment = await _datasource.processFinalPayment(
+      reservationId: reservationId,
+      provider: provider,
+    );
+    return DepositInitiation(
+      paymentId: payment['id']?.toString() ?? '',
+      provider: payment['provider']?.toString() ?? provider,
+      paymentUrl: payment['paymentUrl']?.toString(),
+    );
   }
 
   Future<List<Reservation>> getMyReservations() async {
@@ -125,6 +167,8 @@ class ReservationRepository {
   }
 
   Reservation _fromJson(Map<String, dynamic> j) {
+    final paymentDisplayRemainingSeconds =
+        (j['paymentDisplayRemainingSeconds'] as num?)?.toInt();
     return Reservation(
       id: j['id']?.toString() ?? '',
       reservationNumber: j['reservationNumber']?.toString() ?? '',
@@ -158,6 +202,14 @@ class ReservationRepository {
       qrCodeToken: j['qrCodeToken']?.toString(),
       qrCodeExpiresAt: _parseNullableDateTime(j['qrCodeExpiresAt']),
       qrCodeUsed: j['qrCodeUsed'] as bool?,
+      approvedAt: _parseNullableDateTime(j['approvedAt']),
+      expiresAt: _parseNullableDateTime(j['expiresAt']),
+      paymentDisplayRemainingSeconds: paymentDisplayRemainingSeconds,
+      paymentDisplayDeadline: paymentDisplayRemainingSeconds == null
+          ? null
+          : DateTime.now().add(
+              Duration(seconds: paymentDisplayRemainingSeconds),
+            ),
       createdAt: _parseDateTime(j['createdAt']),
     );
   }

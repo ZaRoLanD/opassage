@@ -30,6 +30,8 @@ import 'package:opassage/features/account_settings/presentation/pages/rate_app_p
 import 'package:opassage/features/account_settings/presentation/pages/contact_us_page.dart';
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/booking/presentation/pages/deposit_payment_page.dart';
+import 'package:opassage/features/booking/presentation/pages/final_payment_page.dart';
+import 'package:opassage/features/booking/domain/models/arrival_confirmation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
@@ -93,6 +95,7 @@ abstract class AppRoutes {
   static const roomDetail = '/rooms/:roomId';
   static const booking = '/booking';
   static const depositPayment = '/payment/deposit';
+  static const finalPayment = '/payment/final';
   static const history = '/history';
   static const historyDetail = '/history/:reservationId';
   static const orders = '/orders';
@@ -260,6 +263,7 @@ bool _isOpasseurRoute(String path) {
       path.startsWith('/rooms/') ||
       path == AppRoutes.booking ||
       path == AppRoutes.depositPayment ||
+      path == AppRoutes.finalPayment ||
       path == AppRoutes.orders ||
       path.startsWith('/orders/') ||
       path == AppRoutes.history ||
@@ -375,6 +379,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             state: state,
             child: extra is Reservation
                 ? DepositPaymentPage(reservation: extra)
+                : const HomePage(),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.finalPayment,
+        pageBuilder: (context, state) {
+          final extra = state.extra;
+          return slideUpTransition(
+            context: context,
+            state: state,
+            child: extra is ArrivalConfirmation
+                ? FinalPaymentPage(confirmation: extra)
                 : const HomePage(),
           );
         },
