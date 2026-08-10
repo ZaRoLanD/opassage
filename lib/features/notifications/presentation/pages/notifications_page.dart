@@ -11,8 +11,6 @@ import 'package:opassage/features/notifications/domain/models/app_notification.d
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
-final _notificationDateFormat = DateFormat('d MMM yyyy · HH:mm', 'fr_FR');
-
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
 
@@ -69,12 +67,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     }
   }
 
-  Future<void> _markAllAsRead(WidgetRef ref) async {
-    await ref.read(notificationRepositoryProvider).markAllAsRead();
-    ref.invalidate(myNotificationsProvider);
-    ref.invalidate(unreadNotificationCountProvider);
-  }
-
   Future<bool> _confirmDelete(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -117,17 +109,24 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     final notificationsAsync = ref.watch(myNotificationsProvider);
-    final hasUnread = notificationsAsync.value?.any((n) => !n.isRead) ?? false;
+    final user = ref.watch(sessionManagerProvider).currentUser;
+    final isHost = user?.roles.contains(UserRole.hote) ?? false;
+    if (isHost) {
+      return _buildHostNotifications(
+        context,
+        notificationsAsync,
+      );
+    }
 
     return DetailBackHandler(
       fallbackRoute: AppRoutes.home,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F3FB),
+        backgroundColor: const Color(0xFFF9F8FF),
         body: SafeArea(
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                padding: const EdgeInsets.fromLTRB(24, 28, 20, 42),
                 child: Row(
                   children: [
                     SizedBox(
@@ -150,26 +149,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     const SizedBox(width: 16),
                     const Expanded(
                       child: Text(
-                        'Notifications',
+                        'Mes notifications',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: 22,
+                          fontSize: 30,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                    if (hasUnread)
-                      TextButton(
-                        onPressed: () => _markAllAsRead(ref),
-                        child: const Text(
-                          'Tout marquer comme lu',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -220,9 +209,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       }
                       return ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+                        padding: const EdgeInsets.fromLTRB(24, 0, 20, 48),
                         itemCount: visibleNotifications.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        separatorBuilder: (_, __) => const SizedBox(height: 28),
                         itemBuilder: (context, i) {
                           final notification = visibleNotifications[i];
                           return Dismissible(
@@ -252,27 +241,159 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       ),
     );
   }
+
+  Widget _buildHostNotifications(
+    BuildContext context,
+    AsyncValue<List<AppNotification>> notificationsAsync,
+  ) {
+    return DetailBackHandler(
+      fallbackRoute: AppRoutes.hoteHome,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF9F8FF),
+        body: Column(
+          children: [
+            Container(
+              height: 150,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(36),
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(34, 24, 28, 0),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () => context.go(AppRoutes.hoteHome),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            side: const BorderSide(
+                              color: AppColors.accent,
+                              width: 2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.arrow_back_ios_new,
+                            color: AppColors.accent,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 18),
+                      const Expanded(
+                        child: Text(
+                          'Mes notifications',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.accent,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => ref.refresh(myNotificationsProvider.future),
+                  color: AppColors.primary,
+                  backgroundColor: AppColors.white,
+                  child: notificationsAsync.when(
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    ),
+                    error: (_, __) => _HostNotificationMessage(
+                      icon: Icons.cloud_off_outlined,
+                      message: 'Impossible de charger les notifications.',
+                      onRetry: () => ref.invalidate(myNotificationsProvider),
+                    ),
+                    data: (notifications) {
+                      final visibleNotifications = notifications
+                          .where((item) =>
+                              !_hiddenNotificationIds.contains(item.id))
+                          .toList(growable: false);
+                      if (visibleNotifications.isEmpty) {
+                        return const _HostNotificationMessage(
+                          icon: Icons.notifications_none,
+                          message: 'Aucune notification pour le moment.',
+                        );
+                      }
+                      return ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(32, 30, 24, 40),
+                        itemCount: visibleNotifications.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 20),
+                        itemBuilder: (context, index) {
+                          final notification = visibleNotifications[index];
+                          return Dismissible(
+                            key: ValueKey('host-notification-${notification.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: const SizedBox(),
+                            secondaryBackground:
+                                const _NotificationSwipeDeleteBackground(),
+                            confirmDismiss: (_) => _confirmDelete(context),
+                            onDismissed: (_) =>
+                                _deleteNotification(notification.id),
+                            child: _HostNotificationTile(
+                              notification: notification,
+                              onTap: () =>
+                                  _openNotification(context, ref, notification),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ),
+    );
+  }
 }
 
 IconData _iconFor(String type) {
   switch (type) {
     case 'NEW_RESERVATION':
+      return Icons.workspace_premium_outlined;
     case 'RESERVATION_APPROVED':
+      return Icons.key_outlined;
     case 'RESERVATION_CONFIRMED':
-      return Icons.event_available_outlined;
+      return Icons.celebration_outlined;
     case 'RESERVATION_CANCELLED':
     case 'RESERVATION_EXPIRED':
-      return Icons.event_busy_outlined;
+      return Icons.cancel_outlined;
+    case 'RESERVATION_COMPLETED':
+      return Icons.task_alt_outlined;
     case 'PAYMENT_REMINDER':
     case 'DEPOSIT_RECEIVED':
       return Icons.payments_outlined;
+    case 'CLIENT_ON_THE_WAY':
+      return Icons.directions_car_outlined;
+    case 'REFUND_PROCESSED':
+    case 'REFUND_REQUESTED':
+      return Icons.card_giftcard_outlined;
     case 'ACCESS_VALIDATED':
       return Icons.qr_code_scanner_outlined;
     case 'WITHDRAWAL_COMPLETED':
     case 'WITHDRAWAL_REJECTED':
       return Icons.account_balance_wallet_outlined;
-    case 'REFUND_PROCESSED':
-      return Icons.replay_outlined;
     default:
       return Icons.notifications_outlined;
   }
@@ -290,30 +411,26 @@ class _NotificationTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: unread
-              ? Border.all(color: AppColors.primary.withValues(alpha: 0.25))
-              : null,
-        ),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
+              width: 58,
+              height: 58,
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
                 shape: BoxShape.circle,
               ),
-              child: Icon(_iconFor(notification.type),
-                  color: AppColors.primary, size: 20),
+              child: Icon(
+                _iconFor(notification.type),
+                color: AppColors.accent,
+                size: 29,
+              ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 18),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,44 +439,208 @@ class _NotificationTile extends StatelessWidget {
                     notification.title,
                     style: TextStyle(
                       color: AppColors.primary,
-                      fontSize: 14.5,
-                      fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 22,
+                      height: 1.12,
+                      fontWeight: unread
+                          ? FontWeight.w900
+                          : FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 5),
                   Text(
                     notification.message,
                     style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      height: 1.3,
+                      color: AppColors.primary,
+                      fontSize: 20,
+                      height: 1.1,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Text(
-                    _notificationDateFormat.format(notification.createdAt),
+                    _hostNotificationTime(notification.createdAt),
                     style: const TextStyle(
-                      color: AppColors.grey,
-                      fontSize: 11,
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
             ),
-            if (unread)
-              Container(
-                margin: const EdgeInsets.only(left: 8, top: 4),
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+IconData _hostNotificationIcon(String type) {
+  switch (type) {
+    case 'NEW_RESERVATION':
+      return Icons.workspace_premium_outlined;
+    case 'RESERVATION_CONFIRMED':
+      return Icons.thumb_up_alt_outlined;
+    case 'RESERVATION_MODIFIED':
+      return Icons.edit_note_outlined;
+    case 'CLIENT_ON_THE_WAY':
+      return Icons.directions_car_outlined;
+    case 'ACCESS_VALIDATED':
+      return Icons.qr_code_scanner_outlined;
+    case 'RESERVATION_COMPLETED':
+      return Icons.task_alt_outlined;
+    case 'RESERVATION_CANCELLED':
+    case 'RESERVATION_EXPIRED':
+      return Icons.cancel_outlined;
+    case 'DEPOSIT_RECEIVED':
+      return Icons.account_balance_wallet_outlined;
+    case 'WITHDRAWAL_COMPLETED':
+    case 'WITHDRAWAL_REJECTED':
+      return Icons.account_balance_outlined;
+    case 'REFUND_PROCESSED':
+    case 'REFUND_REQUESTED':
+      return Icons.currency_exchange_outlined;
+    case 'ADMIN_BROADCAST':
+      return Icons.campaign_outlined;
+    default:
+      return Icons.notifications_active_outlined;
+  }
+}
+
+String _hostNotificationTime(DateTime createdAt) {
+  final now = DateTime.now();
+  final local = createdAt.toLocal();
+  final difference = now.difference(local);
+  if (difference.isNegative || difference.inMinutes < 1) {
+    return 'À l’instant';
+  }
+  if (difference.inMinutes < 60) {
+    return 'il y a ${difference.inMinutes} min';
+  }
+  if (difference.inHours < 24 && DateUtils.isSameDay(now, local)) {
+    return 'il y a ${difference.inHours} heure${difference.inHours > 1 ? 's' : ''}';
+  }
+  final yesterday = now.subtract(const Duration(days: 1));
+  if (DateUtils.isSameDay(yesterday, local)) return 'Hier';
+  return DateFormat('d MMMM', 'fr_FR').format(local);
+}
+
+class _HostNotificationTile extends StatelessWidget {
+  final AppNotification notification;
+  final VoidCallback onTap;
+
+  const _HostNotificationTile({
+    required this.notification,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = !notification.isRead;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _hostNotificationIcon(notification.type),
+                color: AppColors.accent,
+                size: 29,
+              ),
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    notification.title,
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 22,
+                      height: 1.12,
+                      fontWeight: unread
+                          ? FontWeight.w900
+                          : FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    notification.message,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 20,
+                      height: 1.1,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _hostNotificationTime(notification.createdAt),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HostNotificationMessage extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _HostNotificationMessage({
+    required this.icon,
+    required this.message,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        const SizedBox(height: 120),
+        Icon(icon, size: 52, color: AppColors.primary),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        if (onRetry != null)
+          Center(
+            child: TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Réessayer'),
+            ),
+          ),
+      ],
     );
   }
 }

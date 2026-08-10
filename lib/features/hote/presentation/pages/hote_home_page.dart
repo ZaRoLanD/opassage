@@ -357,12 +357,14 @@ class _WalletCard extends StatelessWidget {
                   size: 15,
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  '${trend >= 0 ? '+' : ''}$trend % vs le mois dernier',
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    '${trend >= 0 ? '+' : ''}$trend % vs la même période le mois dernier',
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

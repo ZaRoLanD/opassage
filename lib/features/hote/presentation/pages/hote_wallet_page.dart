@@ -404,9 +404,11 @@ class _TrendLine extends StatelessWidget {
           color: up ? const Color(0xFF54D86A) : const Color(0xFFE5484D),
           size: 18,
         ),
-        Text(
-          '${up ? '+' : ''}$trendPct% vs le mois dernier',
-          style: const TextStyle(color: AppColors.white, fontSize: 10),
+        Flexible(
+          child: Text(
+            '${up ? '+' : ''}$trendPct% vs la même période le mois dernier',
+            style: const TextStyle(color: AppColors.white, fontSize: 10),
+          ),
         ),
       ],
     );
