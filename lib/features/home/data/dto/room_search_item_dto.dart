@@ -15,6 +15,7 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
     required String establishmentId,
     required String establishmentName,
     required String establishmentType,
+    int? establishmentTotalRooms,
     required String city,
     required String neighborhood,
     String? coverPhotoUrl,

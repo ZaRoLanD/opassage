@@ -499,7 +499,11 @@ class _HoteAddEstablishmentPageState
           ],
         ),
         const SizedBox(height: 14),
-        const _FieldLabel("Nombre de chambres dans l'établissement"),
+        _FieldLabel(
+          _type == 'RESIDENCE_MEUBLEE'
+              ? 'Nombre de pièces dans la résidence'
+              : "Nombre de chambres dans l'établissement",
+        ),
         _RoomStepper(
           value: _totalRooms,
           onChanged: (v) => setState(() => _totalRooms = v),

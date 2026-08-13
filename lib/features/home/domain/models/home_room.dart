@@ -6,6 +6,7 @@ class HomeRoom {
   final String establishmentId;
   final String establishmentName;
   final String establishmentType;
+  final int? establishmentTotalRooms;
   final String city;
   final String neighborhood;
   final String? coverPhotoUrl;
@@ -27,6 +28,7 @@ class HomeRoom {
     required this.establishmentId,
     required this.establishmentName,
     required this.establishmentType,
+    this.establishmentTotalRooms,
     required this.city,
     required this.neighborhood,
     this.coverPhotoUrl,

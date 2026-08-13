@@ -139,7 +139,9 @@ class _DetailContent extends StatelessWidget {
             _InfoLine(label: 'Localisation', value: location),
             _InfoLine(label: 'Adresse', value: establishment.address),
             _InfoLine(
-              label: 'Nombre de chambres',
+              label: establishment.establishmentType == 'RESIDENCE_MEUBLEE'
+                  ? 'Nombre de pièces'
+                  : 'Nombre de chambres',
               value: establishment.totalRooms?.toString(),
             ),
             _InfoLine(label: 'Telephone', value: establishment.phoneNumber),
@@ -333,7 +335,10 @@ class _EditEstablishmentSheetState
             _EditField(controller: _email, label: 'Email'),
             _EditField(
               controller: _totalRooms,
-              label: 'Nombre de chambres',
+              label:
+                  widget.establishment.establishmentType == 'RESIDENCE_MEUBLEE'
+                      ? 'Nombre de pièces'
+                      : 'Nombre de chambres',
               keyboardType: TextInputType.number,
             ),
             _EditField(

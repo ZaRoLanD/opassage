@@ -70,6 +70,7 @@ class SearchRepository {
         establishmentId: dto.establishmentId,
         establishmentName: dto.establishmentName,
         establishmentType: dto.establishmentType,
+        establishmentTotalRooms: dto.establishmentTotalRooms,
         city: dto.city,
         neighborhood: dto.neighborhood,
         coverPhotoUrl: ImageUrl.resolve(dto.coverPhotoUrl),

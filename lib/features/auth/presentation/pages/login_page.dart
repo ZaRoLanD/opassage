@@ -8,6 +8,7 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -135,33 +136,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             left: 0,
             right: 0,
             height: size.height * 0.42,
-            child: Image.asset(
-              'assets/images/register.jpg',
-              fit: BoxFit.cover,
-            ),
+            child: const AuthHeroCarousel(),
           ),
 
           // ── Overlay dégradé ───────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: size.height * 0.42,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.5, 1.0],
-                  colors: [
-                    Colors.black.withValues(alpha: 0.05),
-                    Colors.black.withValues(alpha: 0.12),
-                    Colors.black.withValues(alpha: 0.42),
-                  ],
-                ),
-              ),
-            ),
-          ),
 
           // ── Logo ──────────────────────────────────
           Positioned(
@@ -175,27 +153,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
 
           // ── Texte accroche ────────────────────────
-          Positioned(
-            top: size.height * 0.42 - 132,
-            left: 24,
-            right: 24,
-            child: const Text(
-              "Profite d'offres et d'avantages\npour toi seul sur ton appli sans\njahin taper poto !",
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: AppColors.accent,
-                height: 1.18,
-                shadows: [
-                  Shadow(
-                    color: Colors.black38,
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-            ),
-          ),
 
           // ── Panel formulaire ──────────────────────
           Positioned(

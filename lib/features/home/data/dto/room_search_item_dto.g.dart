@@ -14,6 +14,8 @@ _$RoomSearchItemDtoImpl _$$RoomSearchItemDtoImplFromJson(
       establishmentId: json['establishmentId'] as String,
       establishmentName: json['establishmentName'] as String,
       establishmentType: json['establishmentType'] as String,
+      establishmentTotalRooms:
+          (json['establishmentTotalRooms'] as num?)?.toInt(),
       city: json['city'] as String,
       neighborhood: json['neighborhood'] as String,
       coverPhotoUrl: json['coverPhotoUrl'] as String?,
@@ -38,6 +40,7 @@ Map<String, dynamic> _$$RoomSearchItemDtoImplToJson(
       'establishmentId': instance.establishmentId,
       'establishmentName': instance.establishmentName,
       'establishmentType': instance.establishmentType,
+      'establishmentTotalRooms': instance.establishmentTotalRooms,
       'city': instance.city,
       'neighborhood': instance.neighborhood,
       'coverPhotoUrl': instance.coverPhotoUrl,

@@ -1,18 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/features/home/presentation/widgets/popular_rooms_section.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
+import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
 
-enum _SearchMode { destination, nearby }
-
 class SearchPage extends ConsumerStatefulWidget {
-  const SearchPage({super.key});
+  final String? initialType;
+
+  const SearchPage({super.key, this.initialType});
 
   @override
   ConsumerState<SearchPage> createState() => _SearchPageState();
@@ -29,60 +35,109 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     null,
   ];
 
-  final _destinationController = TextEditingController();
-  Timer? _searchDebounce;
-
-  late _SearchMode _mode;
-  Location? _location;
+  final _budgetController = TextEditingController();
+  final _communeController = TextEditingController();
+  Timer? _communeDebounce;
+  Location? _selectedLocation;
+  LatLng? _userPosition;
   String? _type;
   PricingFilter? _pricing;
   double? _maxBudget;
   double _radiusKm = 5;
+  int? _minimumRoomCount;
   bool _isSubmitting = false;
-  bool _destinationSearchRequested = false;
+  bool _isInitializing = false;
+
+  bool get _isCriteriaSearch => widget.initialType != null;
 
   @override
   void initState() {
     super.initState();
     final current = ref.read(searchNotifierProvider);
-    _mode =
-        current.hasRadiusFilter ? _SearchMode.nearby : _SearchMode.destination;
-    _location = current.selectedLocation;
-    _type = current.selectedType;
-    _pricing = current.pricingFilter;
-    _maxBudget = current.maxBudget;
+    _type = widget.initialType;
+    _pricing = _isCriteriaSearch ? null : current.pricingFilter;
+    _maxBudget = _isCriteriaSearch ? null : current.maxBudget;
     _radiusKm = current.radiusKm ?? 5;
-    _destinationController.text = current.selectedLocation?.displayName ?? '';
+    if (_maxBudget != null) {
+      _budgetController.text = _maxBudget!.round().toString();
+    }
+    if (_isCriteriaSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadNearbyPreview());
+    }
   }
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _destinationController.dispose();
+    _communeDebounce?.cancel();
+    _communeController.dispose();
+    _budgetController.dispose();
     super.dispose();
   }
 
-  void _onDestinationChanged(String value) {
-    if (_location?.displayName != value) {
-      setState(() {
-        _location = null;
-        _destinationSearchRequested = false;
-      });
+  void _selectBudget(double? budget) {
+    setState(() {
+      _maxBudget = budget;
+      _budgetController.text = budget?.round().toString() ?? '';
+    });
+  }
+
+  void _onBudgetChanged(String value) {
+    final amount = double.tryParse(value.replaceAll(' ', ''));
+    setState(() => _maxBudget = amount != null && amount > 0 ? amount : null);
+  }
+
+  Future<void> _loadNearbyPreview() async {
+    if (_isInitializing) return;
+    setState(() => _isInitializing = true);
+    final locationService = ref.read(locationServiceProvider);
+    final position = await locationService.getCurrentPosition();
+    if (!mounted) return;
+    if (position == null) {
+      setState(() => _isInitializing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Activez la localisation pour afficher les établissements proches.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      if (value.trim().length >= 2 && mounted) {
-        setState(() => _destinationSearchRequested = true);
-      }
+
+    final area = await locationService.reverseGeocode(position);
+    if (!mounted) return;
+    if (area != null) {
+      _selectedLocation = Location(
+        city: area.city,
+        neighborhood: area.neighborhood,
+        displayName: area.neighborhood.isEmpty ? area.city : area.neighborhood,
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      _communeController.text = _selectedLocation!.displayName;
+    }
+    _userPosition = position;
+    await ref.read(searchNotifierProvider.notifier).searchWithCriteria(
+          nearMePosition: position,
+          type: _type,
+          radiusKm: _radiusKm,
+        );
+    if (mounted) setState(() => _isInitializing = false);
+  }
+
+  void _onCommuneChanged(String value) {
+    if (_selectedLocation?.displayName != value) _selectedLocation = null;
+    _communeDebounce?.cancel();
+    _communeDebounce = Timer(const Duration(milliseconds: 350), () {
       ref.read(searchNotifierProvider.notifier).searchLocations(value);
     });
   }
 
   void _selectLocation(Location location) {
     setState(() {
-      _location = location;
-      _destinationController.text = location.displayName;
-      _destinationSearchRequested = false;
+      _selectedLocation = location;
+      _communeController.text = location.displayName;
     });
     ref.read(searchNotifierProvider.notifier).clearSuggestions();
     FocusScope.of(context).unfocus();
@@ -91,48 +146,41 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Future<void> _submit() async {
     if (_isSubmitting) return;
 
-    if (_mode == _SearchMode.destination && _location == null) {
+    setState(() => _isSubmitting = true);
+    final notifier = ref.read(searchNotifierProvider.notifier);
+
+    final position = _userPosition ??
+        await ref.read(locationServiceProvider).getCurrentPosition();
+    if (position == null) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Choisissez une ville ou une commune dans la liste.'),
+          content: Text(
+            'Activez la localisation et autorisez O’Passage à y accéder.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
-
-    setState(() => _isSubmitting = true);
-    final notifier = ref.read(searchNotifierProvider.notifier);
-
-    if (_mode == _SearchMode.nearby) {
-      final position =
-          await ref.read(locationServiceProvider).getCurrentPosition();
-      if (position == null) {
-        if (!mounted) return;
-        setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Activez la localisation et autorisez O’Passage à y accéder.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
+    if (_isCriteriaSearch && _selectedLocation != null) {
+      await notifier.searchWithCriteria(
+        location: _selectedLocation,
+        userPosition: position,
+        type: _type,
+        pricingFilter: _pricing,
+        maxBudget: _maxBudget,
+        minimumRoomCount:
+            _type == 'RESIDENCE_MEUBLEE' ? _minimumRoomCount : null,
+      );
+    } else {
       await notifier.searchWithCriteria(
         nearMePosition: position,
         type: _type,
         pricingFilter: _pricing,
         maxBudget: _maxBudget,
         radiusKm: _radiusKm,
-      );
-    } else {
-      await notifier.searchWithCriteria(
-        location: _location,
-        type: _type,
-        pricingFilter: _pricing,
-        maxBudget: _maxBudget,
       );
     }
 
@@ -150,8 +198,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final searchState = ref.watch(searchNotifierProvider);
+    if (_isCriteriaSearch) return _buildCriteriaPage(context);
+    return _buildNearbyPage(context);
+  }
 
+  Widget _buildNearbyPage(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7FB),
       appBar: AppBar(
@@ -164,7 +215,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           tooltip: 'Retour',
         ),
         title: const Text(
-          'Trouver un séjour',
+          'Rechercher près de moi',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontSize: 21,
@@ -176,121 +227,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          _ModeSelector(
-            mode: _mode,
-            onChanged: (mode) {
-              setState(() => _mode = mode);
-              FocusScope.of(context).unfocus();
-            },
+          const _SectionTitle(
+            title: 'Rayon de recherche',
+            subtitle: 'Autour de votre position actuelle',
           ),
-          const SizedBox(height: 24),
-          if (_mode == _SearchMode.destination) ...[
-            const _SectionTitle(
-              title: 'Où allez-vous ?',
-              subtitle: 'Recherchez une ville ou une commune',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _destinationController,
-              onChanged: _onDestinationChanged,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Ex. Cocody, Marcory, Grand-Bassam',
-                prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                suffixIcon: searchState.isLoadingSuggestions
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      )
-                    : _destinationController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              _destinationController.clear();
-                              setState(() {
-                                _location = null;
-                                _destinationSearchRequested = false;
-                              });
-                              ref
-                                  .read(searchNotifierProvider.notifier)
-                                  .clearSuggestions();
-                            },
-                            icon: const Icon(Icons.close),
-                            tooltip: 'Effacer',
-                          ),
-                filled: true,
-                fillColor: AppColors.white,
-                border: _fieldBorder(AppColors.greyLight),
-                enabledBorder: _fieldBorder(AppColors.greyLight),
-                focusedBorder: _fieldBorder(AppColors.primary, width: 1.5),
-              ),
-            ),
-            if (searchState.suggestions.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                constraints: const BoxConstraints(maxHeight: 220),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  border: Border.all(color: AppColors.greyLight),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  itemCount: searchState.suggestions.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: AppColors.greyLight),
-                  itemBuilder: (_, index) {
-                    final suggestion = searchState.suggestions[index];
-                    return ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.location_on_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: Text(
-                        suggestion.displayName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () => _selectLocation(suggestion),
-                    );
-                  },
-                ),
-              ),
-            ] else if (_destinationSearchRequested &&
-                !searchState.isLoadingSuggestions &&
-                _location == null) ...[
-              const SizedBox(height: 10),
-              const _EmptyDestinationMessage(),
-            ],
-          ] else ...[
-            const _SectionTitle(
-              title: 'Rayon de recherche',
-              subtitle: 'Autour de votre position actuelle',
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _radiusOptions
-                  .map(
-                    (radius) => _SelectionChip(
-                      label: '${radius.round()} km',
-                      selected: _radiusKm == radius,
-                      onTap: () => setState(() => _radiusKm = radius),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _radiusOptions
+                .map(
+                  (radius) => _SelectionChip(
+                    label: '${radius.round()} km',
+                    selected: _radiusKm == radius,
+                    onTap: () => setState(() => _radiusKm = radius),
+                  ),
+                )
+                .toList(),
+          ),
           const SizedBox(height: 28),
           const _SectionTitle(
             title: 'Que recherchez-vous ?',
@@ -361,11 +315,42 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         ? 'Sans limite'
                         : '≤ ${_formatAmount(budget)}',
                     selected: _maxBudget == budget,
-                    onTap: () => setState(() => _maxBudget = budget),
+                    onTap: () => _selectBudget(budget),
                   ),
                 )
                 .toList(),
           ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _budgetController,
+            onChanged: _onBudgetChanged,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              hintText: 'Saisir un montant',
+              suffixText: 'F CFA',
+              prefixIcon: const Icon(
+                Icons.payments_outlined,
+                color: AppColors.primary,
+              ),
+              filled: true,
+              fillColor: AppColors.white,
+              border: _fieldBorder(AppColors.greyLight),
+              enabledBorder: _fieldBorder(AppColors.greyLight),
+              focusedBorder: _fieldBorder(AppColors.primary, width: 1.5),
+            ),
+          ),
+          if (_maxBudget != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Chambres entre ${_formatAmount(_maxBudget! * 0.7)} et ${_formatAmount(_maxBudget!)}',
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -408,6 +393,267 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
+  Widget _buildCriteriaPage(BuildContext context) {
+    final searchState = ref.watch(searchNotifierProvider);
+    final title = _type == 'HOTEL' ? 'Hôtels' : 'Résidences';
+    final center =
+        searchState.mapCenter ?? _userPosition ?? const LatLng(7.5400, -5.5471);
+
+    return Scaffold(
+      backgroundColor: AppColors.white,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.28,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: _NearbyPreviewMap(
+                    center: center,
+                    userPosition: searchState.userPosition ?? _userPosition,
+                    establishments: searchState.establishments,
+                    isLoading: _isInitializing || searchState.isLoadingRooms,
+                  ),
+                ),
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 8,
+                  left: 16,
+                  child: Material(
+                    color: AppColors.white,
+                    elevation: 4,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      onPressed: () => context.pop(),
+                      icon: const Icon(Icons.arrow_back),
+                      color: AppColors.primary,
+                      tooltip: 'Retour',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Transform.translate(
+            offset: const Offset(0, -28),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
+              decoration: const BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(38)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Affinez votre recherche pour réserver',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = (constraints.maxWidth - 10) / 2;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: const [
+                          PricingFilter.repos,
+                          PricingFilter.halfDay,
+                          PricingFilter.courtLong,
+                        ]
+                            .map(
+                              (pricing) => SizedBox(
+                                width: width,
+                                child: _StayChoice(
+                                  label: _pricingLabel(pricing),
+                                  icon: pricing.icon,
+                                  selected: _pricing == pricing,
+                                  onTap: () => setState(() => _pricing =
+                                      _pricing == pricing ? null : pricing),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  const _SectionTitle(
+                    title: 'Commune',
+                    subtitle: 'Choisissez votre zone de séjour',
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _communeController,
+                    onChanged: _onCommuneChanged,
+                    decoration: InputDecoration(
+                      hintText: 'Ex. Marcory, Cocody',
+                      prefixIcon: const Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.primary,
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xFFF8F7FB),
+                      border: _fieldBorder(AppColors.greyLight),
+                      enabledBorder: _fieldBorder(AppColors.greyLight),
+                      focusedBorder:
+                          _fieldBorder(AppColors.primary, width: 1.5),
+                    ),
+                  ),
+                  if (searchState.suggestions.isNotEmpty)
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 180),
+                      margin: const EdgeInsets.only(top: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        border: Border.all(color: AppColors.greyLight),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        itemCount: searchState.suggestions.length,
+                        itemBuilder: (_, index) {
+                          final location = searchState.suggestions[index];
+                          return ListTile(
+                            dense: true,
+                            title: Text(location.displayName),
+                            onTap: () => _selectLocation(location),
+                          );
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: 20),
+                  const _SectionTitle(
+                    title: 'Budget',
+                    subtitle: 'La recherche couvre 70 % à 100 % du montant',
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _budgetOptions
+                        .map(
+                          (budget) => _SelectionChip(
+                            label: budget == null
+                                ? 'Sans limite'
+                                : _formatAmount(budget),
+                            selected: _maxBudget == budget,
+                            onTap: () => _selectBudget(budget),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _budgetController,
+                    onChanged: _onBudgetChanged,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      hintText: 'Saisir un montant',
+                      suffixText: 'F CFA',
+                      prefixIcon: const Icon(
+                        Icons.payments_outlined,
+                        color: AppColors.primary,
+                      ),
+                      filled: true,
+                      fillColor: const Color(0xFFF8F7FB),
+                      border: _fieldBorder(AppColors.greyLight),
+                      enabledBorder: _fieldBorder(AppColors.greyLight),
+                      focusedBorder:
+                          _fieldBorder(AppColors.primary, width: 1.5),
+                    ),
+                  ),
+                  if (_maxBudget != null) ...[
+                    const SizedBox(height: 7),
+                    Text(
+                      'De ${_formatAmount(_maxBudget! * 0.7)} à ${_formatAmount(_maxBudget!)}',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  if (_type == 'RESIDENCE_MEUBLEE') ...[
+                    const SizedBox(height: 20),
+                    const _SectionTitle(
+                      title: 'Nombre de pièces',
+                      subtitle: 'Nombre minimal souhaité',
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [1, 2, 3, 4]
+                          .map(
+                            (count) => _SelectionChip(
+                              label: count == 4 ? '4+' : '$count',
+                              selected: _minimumRoomCount == count,
+                              onTap: () => setState(() => _minimumRoomCount =
+                                  _minimumRoomCount == count ? null : count),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      onPressed: _isSubmitting ? null : _submit,
+                      icon: _isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.accent,
+                              ),
+                            )
+                          : const Icon(Icons.search),
+                      label: Text(
+                        _isSubmitting ? 'Recherche...' : 'Rechercher',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.accent,
+                        textStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  const PopularRoomsSection(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   OutlineInputBorder _fieldBorder(Color color, {double width = 1}) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
@@ -436,96 +682,154 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 }
 
-class _ModeSelector extends StatelessWidget {
-  final _SearchMode mode;
-  final ValueChanged<_SearchMode> onChanged;
+class _NearbyPreviewMap extends StatelessWidget {
+  final LatLng center;
+  final LatLng? userPosition;
+  final List<MapEstablishment> establishments;
+  final bool isLoading;
 
-  const _ModeSelector({required this.mode, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _ModeButton(
-              label: 'Ville ou commune',
-              icon: Icons.location_city_outlined,
-              selected: mode == _SearchMode.destination,
-              onTap: () => onChanged(_SearchMode.destination),
-            ),
-          ),
-          Expanded(
-            child: _ModeButton(
-              label: 'Près de moi',
-              icon: Icons.near_me_outlined,
-              selected: mode == _SearchMode.nearby,
-              onTap: () => onChanged(_SearchMode.nearby),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ModeButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
+  const _NearbyPreviewMap({
+    required this.center,
+    required this.userPosition,
+    required this.establishments,
+    required this.isLoading,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        decoration: BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: selected ? AppColors.accent : Colors.transparent,
-            width: 1.5,
+    return Stack(
+      children: [
+        FlutterMap(
+          key: ValueKey('${center.latitude}-${center.longitude}'),
+          options: MapOptions(initialCenter: center, initialZoom: 13),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.opassage.opassage',
+            ),
+            MarkerLayer(
+              markers: [
+                ...establishments
+                    .where((establishment) => establishment.hasCoordinates)
+                    .take(6)
+                    .map(_establishmentMarker),
+                if (userPosition != null) _userMarker(userPosition!),
+              ],
+            ),
+          ],
+        ),
+        if (isLoading)
+          const Positioned.fill(
+            child: ColoredBox(
+              color: Color(0x33000000),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            ),
           ),
+      ],
+    );
+  }
+
+  Marker _establishmentMarker(MapEstablishment establishment) {
+    final imageUrl = ImageUrl.resolve(establishment.coverPhotoUrl);
+    return Marker(
+      point: LatLng(establishment.latitude!, establishment.longitude!),
+      width: 158,
+      height: 58,
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: AppColors.primary, width: 1.3),
+          boxShadow: const [
+            BoxShadow(color: Colors.black26, blurRadius: 5),
+          ],
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 17,
-              color: selected ? AppColors.accent : AppColors.white,
+            ClipOval(
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: imageUrl == null
+                    ? _markerPlaceholder(establishment.type)
+                    : Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            _markerPlaceholder(establishment.type),
+                      ),
+              ),
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.accent : AppColors.white,
-                ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    establishment.neighborhood.isEmpty
+                        ? establishment.city
+                        : establishment.neighborhood,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    establishment.typeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Marker _userMarker(LatLng position) {
+    return Marker(
+      point: position,
+      width: 42,
+      height: 42,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.primary, width: 3),
+          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 7)],
+        ),
+        padding: const EdgeInsets.all(7),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _markerPlaceholder(String type) {
+    return ColoredBox(
+      color: AppColors.primaryLight,
+      child: Icon(
+        type == 'HOTEL' ? Icons.hotel : Icons.home_work_outlined,
+        color: AppColors.primary,
+        size: 20,
       ),
     );
   }
@@ -559,41 +863,6 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _EmptyDestinationMessage extends StatelessWidget {
-  const _EmptyDestinationMessage();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.2),
-        ),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.location_off_outlined, color: AppColors.primary, size: 20),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Aucune ville ou commune trouvée. Vérifiez l’orthographe.',
-              style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

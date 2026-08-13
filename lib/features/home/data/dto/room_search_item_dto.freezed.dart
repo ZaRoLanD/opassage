@@ -25,6 +25,7 @@ mixin _$RoomSearchItemDto {
   String get establishmentId => throw _privateConstructorUsedError;
   String get establishmentName => throw _privateConstructorUsedError;
   String get establishmentType => throw _privateConstructorUsedError;
+  int? get establishmentTotalRooms => throw _privateConstructorUsedError;
   String get city => throw _privateConstructorUsedError;
   String get neighborhood => throw _privateConstructorUsedError;
   String? get coverPhotoUrl => throw _privateConstructorUsedError;
@@ -66,6 +67,7 @@ abstract class $RoomSearchItemDtoCopyWith<$Res> {
       String establishmentId,
       String establishmentName,
       String establishmentType,
+      int? establishmentTotalRooms,
       String city,
       String neighborhood,
       String? coverPhotoUrl,
@@ -102,6 +104,7 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
     Object? establishmentId = null,
     Object? establishmentName = null,
     Object? establishmentType = null,
+    Object? establishmentTotalRooms = freezed,
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
@@ -138,6 +141,10 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
           ? _value.establishmentType
           : establishmentType // ignore: cast_nullable_to_non_nullable
               as String,
+      establishmentTotalRooms: freezed == establishmentTotalRooms
+          ? _value.establishmentTotalRooms
+          : establishmentTotalRooms // ignore: cast_nullable_to_non_nullable
+              as int?,
       city: null == city
           ? _value.city
           : city // ignore: cast_nullable_to_non_nullable
@@ -212,6 +219,7 @@ abstract class _$$RoomSearchItemDtoImplCopyWith<$Res>
       String establishmentId,
       String establishmentName,
       String establishmentType,
+      int? establishmentTotalRooms,
       String city,
       String neighborhood,
       String? coverPhotoUrl,
@@ -246,6 +254,7 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
     Object? establishmentId = null,
     Object? establishmentName = null,
     Object? establishmentType = null,
+    Object? establishmentTotalRooms = freezed,
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
@@ -282,6 +291,10 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
           ? _value.establishmentType
           : establishmentType // ignore: cast_nullable_to_non_nullable
               as String,
+      establishmentTotalRooms: freezed == establishmentTotalRooms
+          ? _value.establishmentTotalRooms
+          : establishmentTotalRooms // ignore: cast_nullable_to_non_nullable
+              as int?,
       city: null == city
           ? _value.city
           : city // ignore: cast_nullable_to_non_nullable
@@ -351,6 +364,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       required this.establishmentId,
       required this.establishmentName,
       required this.establishmentType,
+      this.establishmentTotalRooms,
       required this.city,
       required this.neighborhood,
       this.coverPhotoUrl,
@@ -379,6 +393,8 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
   final String establishmentName;
   @override
   final String establishmentType;
+  @override
+  final int? establishmentTotalRooms;
   @override
   final String city;
   @override
@@ -416,7 +432,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
 
   @override
   String toString() {
-    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, establishmentCoverPhotoUrl: $establishmentCoverPhotoUrl, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
+    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, establishmentTotalRooms: $establishmentTotalRooms, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, establishmentCoverPhotoUrl: $establishmentCoverPhotoUrl, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
   }
 
   @override
@@ -433,6 +449,9 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
                 other.establishmentName == establishmentName) &&
             (identical(other.establishmentType, establishmentType) ||
                 other.establishmentType == establishmentType) &&
+            (identical(
+                    other.establishmentTotalRooms, establishmentTotalRooms) ||
+                other.establishmentTotalRooms == establishmentTotalRooms) &&
             (identical(other.city, city) || other.city == city) &&
             (identical(other.neighborhood, neighborhood) ||
                 other.neighborhood == neighborhood) &&
@@ -472,6 +491,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
         establishmentId,
         establishmentName,
         establishmentType,
+        establishmentTotalRooms,
         city,
         neighborhood,
         coverPhotoUrl,
@@ -512,6 +532,7 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
           required final String establishmentId,
           required final String establishmentName,
           required final String establishmentType,
+          final int? establishmentTotalRooms,
           required final String city,
           required final String neighborhood,
           final String? coverPhotoUrl,
@@ -541,6 +562,8 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   String get establishmentName;
   @override
   String get establishmentType;
+  @override
+  int? get establishmentTotalRooms;
   @override
   String get city;
   @override

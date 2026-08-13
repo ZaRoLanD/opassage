@@ -118,10 +118,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     children: [
                       const SizedBox(height: 16),
                       SearchSection(
-                        selectedType: homeState.selectedType,
-                        onTypeSelected: (type) => ref
-                            .read(homeNotifierProvider.notifier)
-                            .filterByType(type),
+                        onTypeSelected: (type) =>
+                            context.push(AppRoutes.search, extra: type),
                       ),
                       const SizedBox(height: 24),
                       PromoSection(

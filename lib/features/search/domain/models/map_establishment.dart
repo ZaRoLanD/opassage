@@ -5,6 +5,7 @@ class MapEstablishment {
   final String id;
   final String name;
   final String type;
+  final int? totalRooms;
   final String city;
   final String neighborhood;
   final String? coverPhotoUrl;
@@ -16,6 +17,7 @@ class MapEstablishment {
     required this.id,
     required this.name,
     required this.type,
+    this.totalRooms,
     required this.city,
     required this.neighborhood,
     this.coverPhotoUrl,
@@ -26,7 +28,8 @@ class MapEstablishment {
 
   bool get hasCoordinates => latitude != null && longitude != null;
 
-  int get roomCount => rooms.length;
+  int get roomCount =>
+      totalRooms ?? rooms.map((room) => room.roomId).toSet().length;
 
   String get typeLabel => type == 'HOTEL' ? 'Hôtel' : 'Résidence meublée';
 

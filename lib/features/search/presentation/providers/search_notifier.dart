@@ -23,6 +23,7 @@ class SearchState {
   final Location? selectedLocation;
   final MapEstablishment? selectedEstablishment;
   final LatLng? mapCenter;
+  final LatLng? userPosition;
   final String? error;
 
   // Filtres carte
@@ -31,6 +32,7 @@ class SearchState {
   final double? maxBudget;
   final LatLng? radiusCenter;
   final double? radiusKm;
+  final int? minimumRoomCount;
 
   const SearchState({
     this.suggestions = const [],
@@ -42,12 +44,14 @@ class SearchState {
     this.selectedLocation,
     this.selectedEstablishment,
     this.mapCenter,
+    this.userPosition,
     this.error,
     this.pricingFilter,
     this.minBudget,
     this.maxBudget,
     this.radiusCenter,
     this.radiusKm,
+    this.minimumRoomCount,
   });
 
   /// Prix minimum parmi toutes les chambres chargées (pour borner le slider)
@@ -87,12 +91,14 @@ class SearchState {
     Location? selectedLocation,
     MapEstablishment? selectedEstablishment,
     LatLng? mapCenter,
+    LatLng? userPosition,
     String? error,
     PricingFilter? pricingFilter,
     double? minBudget,
     double? maxBudget,
     LatLng? radiusCenter,
     double? radiusKm,
+    int? minimumRoomCount,
     bool clearSuggestions = false,
     bool clearError = false,
     bool clearType = false,
@@ -101,6 +107,7 @@ class SearchState {
     bool clearPricingFilter = false,
     bool clearBudget = false,
     bool clearRadius = false,
+    bool clearMinimumRoomCount = false,
   }) {
     return SearchState(
       suggestions: clearSuggestions ? [] : suggestions ?? this.suggestions,
@@ -115,6 +122,7 @@ class SearchState {
           ? null
           : selectedEstablishment ?? this.selectedEstablishment,
       mapCenter: mapCenter ?? this.mapCenter,
+      userPosition: userPosition ?? this.userPosition,
       error: clearError ? null : error ?? this.error,
       pricingFilter:
           clearPricingFilter ? null : pricingFilter ?? this.pricingFilter,
@@ -122,6 +130,9 @@ class SearchState {
       maxBudget: clearBudget ? null : maxBudget ?? this.maxBudget,
       radiusCenter: clearRadius ? null : radiusCenter ?? this.radiusCenter,
       radiusKm: clearRadius ? null : radiusKm ?? this.radiusKm,
+      minimumRoomCount: clearMinimumRoomCount
+          ? null
+          : minimumRoomCount ?? this.minimumRoomCount,
     );
   }
 }
@@ -230,6 +241,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
       clearError: true,
       clearEstablishment: true,
       mapCenter: position,
+      userPosition: position,
     );
 
     final result = await _locationService.reverseGeocode(position);
@@ -269,12 +281,15 @@ class SearchNotifier extends StateNotifier<SearchState> {
   Future<void> searchWithCriteria({
     Location? location,
     LatLng? nearMePosition,
+    LatLng? userPosition,
     String? type,
     PricingFilter? pricingFilter,
     double? maxBudget,
     double? radiusKm,
+    int? minimumRoomCount,
   }) async {
     assert(location != null || nearMePosition != null);
+    final minBudget = maxBudget == null ? null : maxBudget * 0.7;
 
     state = SearchState(
       suggestions: const [],
@@ -286,10 +301,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
       mapCenter: location?.hasCoordinates == true
           ? LatLng(location!.latitude!, location.longitude!)
           : nearMePosition,
+      userPosition: userPosition ?? nearMePosition,
       pricingFilter: pricingFilter,
+      minBudget: minBudget,
       maxBudget: maxBudget,
       radiusCenter: nearMePosition,
       radiusKm: nearMePosition == null ? null : radiusKm,
+      minimumRoomCount: minimumRoomCount,
     );
 
     try {
@@ -322,14 +340,46 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood: neighborhood,
         type: type,
       );
-      final establishments = _applyFilters(
+      var appliedRadius = nearMePosition == null ? null : radiusKm;
+      var establishments = _applyFilters(
         rooms,
         pricingFilter: pricingFilter,
+        minBudget: minBudget,
         maxBudget: maxBudget,
         radiusCenter: nearMePosition,
-        radiusKm: nearMePosition == null ? null : radiusKm,
+        radiusKm: appliedRadius,
         clearRadius: nearMePosition == null,
+        minimumRoomCount: minimumRoomCount,
       );
+
+      if (nearMePosition != null && establishments.length < 3) {
+        for (final expandedRadius in const [10.0, 15.0, 20.0]) {
+          if (expandedRadius <= (appliedRadius ?? 0)) continue;
+          appliedRadius = expandedRadius;
+          establishments = _applyFilters(
+            rooms,
+            pricingFilter: pricingFilter,
+            minBudget: minBudget,
+            maxBudget: maxBudget,
+            radiusCenter: nearMePosition,
+            radiusKm: expandedRadius,
+            minimumRoomCount: minimumRoomCount,
+          );
+          if (establishments.length >= 3) break;
+        }
+      }
+
+      if (nearMePosition != null && establishments.isEmpty) {
+        establishments = _applyFilters(
+          rooms,
+          pricingFilter: pricingFilter,
+          minBudget: minBudget,
+          maxBudget: maxBudget,
+          clearRadius: true,
+          minimumRoomCount: minimumRoomCount,
+        );
+        appliedRadius = null;
+      }
 
       state = SearchState(
         suggestions: const [],
@@ -339,10 +389,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
         selectedType: type,
         selectedLocation: location,
         mapCenter: center,
+        userPosition: userPosition ?? nearMePosition,
         pricingFilter: pricingFilter,
+        minBudget: minBudget,
         maxBudget: maxBudget,
         radiusCenter: nearMePosition,
-        radiusKm: nearMePosition == null ? null : radiusKm,
+        radiusKm: appliedRadius,
+        minimumRoomCount: minimumRoomCount,
       );
     } catch (_) {
       state = state.copyWith(
@@ -440,12 +493,14 @@ class SearchNotifier extends StateNotifier<SearchState> {
       selectedLocation: state.selectedLocation,
       selectedEstablishment: null,
       mapCenter: state.mapCenter,
+      userPosition: state.userPosition,
       error: state.error,
       pricingFilter: state.pricingFilter,
       minBudget: min,
       maxBudget: max,
       radiusCenter: state.radiusCenter,
       radiusKm: state.radiusKm,
+      minimumRoomCount: state.minimumRoomCount,
     );
   }
 
@@ -485,6 +540,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
     LatLng? radiusCenter,
     double? radiusKm,
     bool clearRadius = false,
+    int? minimumRoomCount,
   }) {
     pricingFilter ??= state.pricingFilter;
     minBudget ??= state.minBudget;
@@ -507,7 +563,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
     }).toList();
 
     final establishments = _buildEstablishments(filtered);
-    return _filterByRadius(establishments, radiusCenter, radiusKm);
+    final matchingRoomCount = minimumRoomCount == null
+        ? establishments
+        : establishments
+            .where(
+                (establishment) => establishment.roomCount >= minimumRoomCount)
+            .toList(growable: false);
+    return _filterByRadius(matchingRoomCount, radiusCenter, radiusKm);
   }
 
   List<MapEstablishment> _filterByRadius(
@@ -551,6 +613,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         id: first.establishmentId,
         name: first.establishmentName,
         type: first.establishmentType,
+        totalRooms: first.establishmentTotalRooms,
         city: first.city,
         neighborhood: first.neighborhood,
         coverPhotoUrl: first.establishmentCoverPhotoUrl ?? first.coverPhotoUrl,

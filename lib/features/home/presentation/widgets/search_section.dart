@@ -4,12 +4,10 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 
 class SearchSection extends StatelessWidget {
-  final String? selectedType;
-  final ValueChanged<String?> onTypeSelected;
+  final ValueChanged<String> onTypeSelected;
 
   const SearchSection({
     super.key,
-    required this.selectedType,
     required this.onTypeSelected,
   });
 
@@ -43,7 +41,7 @@ class SearchSection extends StatelessWidget {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Où souhaitez-vous séjourner ?',
+                        'Rechercher près de moi',
                         style: TextStyle(
                           color: AppColors.black,
                           fontSize: 14,
@@ -72,7 +70,7 @@ class SearchSection extends StatelessWidget {
             Row(
               children: [
                 const Text(
-                  'Ou rechercher\nselon critères',
+                  'Où séjournez-vous\nselon vos critères ?',
                   style: TextStyle(
                     color: AppColors.black,
                     fontSize: 13,
@@ -83,21 +81,13 @@ class SearchSection extends StatelessWidget {
                 _TypeChip(
                   label: 'Hôtel',
                   icon: Icons.grid_view_rounded,
-                  selected: selectedType == 'HOTEL',
-                  onTap: () => onTypeSelected(
-                    selectedType == 'HOTEL' ? null : 'HOTEL',
-                  ),
+                  onTap: () => onTypeSelected('HOTEL'),
                 ),
                 const SizedBox(width: 8),
                 _TypeChip(
                   label: 'Résidence',
                   icon: Icons.home_outlined,
-                  selected: selectedType == 'RESIDENCE_MEUBLEE',
-                  onTap: () => onTypeSelected(
-                    selectedType == 'RESIDENCE_MEUBLEE'
-                        ? null
-                        : 'RESIDENCE_MEUBLEE',
-                  ),
+                  onTap: () => onTypeSelected('RESIDENCE_MEUBLEE'),
                 ),
               ],
             ),
@@ -111,13 +101,11 @@ class SearchSection extends StatelessWidget {
 class _TypeChip extends StatelessWidget {
   final String label;
   final IconData icon;
-  final bool selected;
   final VoidCallback onTap;
 
   const _TypeChip({
     required this.label,
     required this.icon,
-    required this.selected,
     required this.onTap,
   });
 
@@ -128,8 +116,7 @@ class _TypeChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          // Sélectionné → violet, non sélectionné → jaune
-          color: selected ? const Color(0xFF520b85) : const Color(0xFFFFD200),
+          color: const Color(0xFF520B85),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -137,14 +124,14 @@ class _TypeChip extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: selected ? AppColors.white : const Color(0xFF520b85),
+              color: AppColors.accent,
               size: 16,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: selected ? AppColors.white : const Color(0xFF520b85),
+                color: AppColors.accent,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),

@@ -9,6 +9,7 @@ import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
 import 'package:opassage/shared/models/user_role.dart';
+import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 
 class RegisterInfoPage extends ConsumerStatefulWidget {
   final UserRole role;
@@ -113,33 +114,10 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
             left: 0,
             right: 0,
             height: size.height * imageZoneHeight,
-            child: Image.asset(
-              'assets/images/register.jpg',
-              fit: BoxFit.cover,
-            ),
+            child: const AuthHeroCarousel(),
           ),
 
           // ── Dégradé (lisibilité logo/texte) ───────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: size.height * imageZoneHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.5, 1.0],
-                  colors: [
-                    Colors.black.withValues(alpha: 0.35),
-                    Colors.black.withValues(alpha: 0.05),
-                    Colors.black.withValues(alpha: 0.4),
-                  ],
-                ),
-              ),
-            ),
-          ),
 
           // ── Back ──────────────────────────────────
           Positioned(
@@ -163,27 +141,6 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
           ),
 
           // ── Texte d'accroche sur l'image ─────────
-          Positioned(
-            top: size.height * imageZoneHeight - 160,
-            left: 24,
-            right: 24,
-            child: Text(
-              _tagline,
-              style: const TextStyle(
-                color: AppColors.accent,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                height: 1.25,
-                shadows: [
-                  Shadow(
-                    color: Colors.black38,
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-            ),
-          ),
 
           // ── Panneau formulaire arrondi ────────────
           Positioned(
