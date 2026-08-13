@@ -9,6 +9,7 @@ class RoomDetailDto with _$RoomDetailDto {
     required String id,
     required String establishmentId,
     String? establishmentName,
+    String? establishmentDescription,
     String? city,
     String? neighborhood,
     double? latitude,
@@ -24,6 +25,7 @@ class RoomDetailDto with _$RoomDetailDto {
     @Default([]) List<RoomPhotoDto> photos,
     @Default([]) List<RoomPricingDto> pricings,
     @Default([]) List<RoomFeatureDto> features,
+    @Default([]) List<RoomFeatureDto> establishmentFeatures,
   }) = _RoomDetailDto;
 
   factory RoomDetailDto.fromJson(Map<String, dynamic> json) =>

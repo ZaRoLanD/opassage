@@ -28,6 +28,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _referralCodeController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _acceptedPolicy = false;
@@ -49,6 +50,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _referralCodeController.dispose();
     _termsRecognizer.dispose();
     _privacyRecognizer.dispose();
     super.dispose();
@@ -56,12 +58,6 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
 
   String get _roleValue => widget.role == UserRole.hote ? 'HOTE' : 'OPASSEUR';
   String get _roleLabel => widget.role == UserRole.hote ? 'Hôte' : "O’Passeur";
-
-  String get _tagline => widget.role == UserRole.hote
-      ? "Rejoins l'aventure O’Passage et fais découvrir ton "
-          "hébergement à de nouveaux voyageurs."
-      : "Plonge dans l'univers des belles expériences dans ton "
-          "hébergement avec O’Passage, ton appli.";
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -77,6 +73,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
           phoneNumber: _completePhoneNumber,
           password: _passwordController.text,
           role: _roleValue,
+          referralCode: _referralCodeController.text.trim(),
         );
   }
 
@@ -268,6 +265,14 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                             ? null
                             : 'Les mots de passe ne correspondent pas',
                       ),
+                      if (widget.role == UserRole.opasseur) ...[
+                        const SizedBox(height: 16),
+                        _InputField(
+                          controller: _referralCodeController,
+                          label: 'Code de parrainage (facultatif)',
+                          textCapitalization: TextCapitalization.characters,
+                        ),
+                      ],
                       authState.maybeWhen(
                         failure: (message) => Padding(
                           padding: const EdgeInsets.only(top: 18),
@@ -490,6 +495,7 @@ class _InputField extends StatelessWidget {
   final String label;
   final bool obscureText;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final Widget? suffixIcon;
   final String? Function(String?)? validator;
 
@@ -498,6 +504,7 @@ class _InputField extends StatelessWidget {
     required this.label,
     this.obscureText = false,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
     this.suffixIcon,
     this.validator,
   });
@@ -508,6 +515,7 @@ class _InputField extends StatelessWidget {
       controller: controller,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
       validator: validator,
       style: const TextStyle(
           color: AppColors.primary, fontWeight: FontWeight.w700),

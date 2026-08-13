@@ -162,6 +162,7 @@ class AuthRepository {
     String? phoneNumber,
     required String password,
     required String role,
+    String? referralCode,
   }) async {
     try {
       final response = await _datasource.register(
@@ -171,6 +172,7 @@ class AuthRepository {
         phoneNumber: phoneNumber,
         password: password,
         role: role,
+        referralCode: referralCode,
       );
 
       if (!response.success || response.data == null) {

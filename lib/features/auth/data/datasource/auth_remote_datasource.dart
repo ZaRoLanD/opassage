@@ -56,6 +56,7 @@ class AuthRemoteDatasource {
     String? phoneNumber,
     required String password,
     required String role,
+    String? referralCode,
   }) async {
     final response = await _dio.post(
       '/auth/register',
@@ -68,6 +69,8 @@ class AuthRemoteDatasource {
           'phoneNumber': phoneNumber.trim(),
         'password': password,
         'role': role,
+        if (referralCode != null && referralCode.trim().isNotEmpty)
+          'referralCode': referralCode.trim(),
       },
     );
 

@@ -85,8 +85,8 @@ class PopularRoomsSection extends ConsumerWidget {
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
-              mainAxisSpacing: 8,
-              childAspectRatio: 0.68,
+              mainAxisSpacing: 16,
+              mainAxisExtent: 260,
             ),
             itemCount: sponsorships.length,
             itemBuilder: (_, index) =>
@@ -101,12 +101,19 @@ class PopularRoomsSection extends ConsumerWidget {
     return HomeRoom(
       roomId: sponsorship.roomId,
       roomName: sponsorship.roomName,
-      establishmentId: '',
+      establishmentId: sponsorship.establishmentId,
       establishmentName: sponsorship.establishmentName,
-      establishmentType: '',
+      establishmentType: sponsorship.establishmentType,
       city: sponsorship.city,
       neighborhood: sponsorship.neighborhood,
       coverPhotoUrl: sponsorship.roomCoverPhotoUrl,
+      pricingType: sponsorship.pricingType,
+      durationValue: sponsorship.durationValue,
+      startTime: sponsorship.startTime,
+      endTime: sponsorship.endTime,
+      weekdayPrice: sponsorship.weekdayPrice,
+      averageRating: sponsorship.averageRating,
+      reviewCount: sponsorship.reviewCount,
     );
   }
 }

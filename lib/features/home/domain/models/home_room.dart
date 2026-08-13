@@ -21,6 +21,8 @@ class HomeRoom {
   final int capacity;
   final double? establishmentLatitude;
   final double? establishmentLongitude;
+  final double? averageRating;
+  final int reviewCount;
 
   const HomeRoom({
     required this.roomId,
@@ -43,6 +45,8 @@ class HomeRoom {
     this.capacity = 1,
     this.establishmentLatitude,
     this.establishmentLongitude,
+    this.averageRating,
+    this.reviewCount = 0,
   });
 
   /// Prix affiché — toujours weekdayPrice pour SHORT_STAY
@@ -77,6 +81,15 @@ class HomeRoom {
       return '${timeRangeLabel ?? '08h - 14h'} / $weekdayPriceLabel';
     }
     return weekdayPriceLabel;
+  }
+
+  String get cardPriceLabel {
+    if (weekdayPrice == null) return '';
+    if (isRepos) return '$weekdayPriceLabel / heure';
+    if (isHalfDay) {
+      return '$weekdayPriceLabel / ${timeRangeLabel ?? '08h - 14h'}';
+    }
+    return '$weekdayPriceLabel / nuit';
   }
 
   String get weekdayPriceLine => '$durationLabel => $weekdayPriceLabel';

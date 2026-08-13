@@ -166,6 +166,16 @@ class ReservationRepository {
     return data.map(_fromJson).toList(growable: false);
   }
 
+  Future<void> setReservationHidden({
+    required String reservationId,
+    required bool hidden,
+  }) {
+    return _datasource.setReservationHidden(
+      reservationId: reservationId,
+      hidden: hidden,
+    );
+  }
+
   Reservation _fromJson(Map<String, dynamic> j) {
     final paymentDisplayRemainingSeconds =
         (j['paymentDisplayRemainingSeconds'] as num?)?.toInt();

@@ -32,7 +32,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
 
   final List<XFile> _photos = [];
   final Map<String, bool> _booleanFeatureValues = {};
-  final Map<String, String> _selectedOptionIds = {};
+  final Map<String, Set<String>> _selectedOptionIds = {};
   final Map<String, TextEditingController> _customFeatureValues = {};
   int _accessBeforeMinutes = 5;
   int _cancellationBeforeMinutes = 15;
@@ -608,10 +608,10 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     }
 
     for (final entry in _selectedOptionIds.entries) {
-      if (entry.value.isNotEmpty) {
+      for (final optionId in entry.value) {
         payload.add({
           'featureId': entry.key,
-          'featureOptionId': entry.value,
+          'featureOptionId': optionId,
         });
       }
     }
@@ -1228,7 +1228,7 @@ class _RoomFeatureCategory {
 class _FeatureCategoryStep extends StatelessWidget {
   final _RoomFeatureCategory category;
   final Map<String, bool> booleanValues;
-  final Map<String, String> selectedOptionIds;
+  final Map<String, Set<String>> selectedOptionIds;
   final Map<String, TextEditingController> customValues;
   final VoidCallback onChanged;
 
@@ -1267,7 +1267,7 @@ class _FeatureCategoryStep extends StatelessWidget {
 class _FeatureField extends StatelessWidget {
   final RoomFeatureOption feature;
   final Map<String, bool> booleanValues;
-  final Map<String, String> selectedOptionIds;
+  final Map<String, Set<String>> selectedOptionIds;
   final Map<String, TextEditingController> customValues;
   final VoidCallback onChanged;
 
@@ -1332,7 +1332,7 @@ class _FeatureField extends StatelessWidget {
 
   bool _hasValue(String valueType) {
     return switch (valueType) {
-      'SELECT' => (selectedOptionIds[feature.id] ?? '').isNotEmpty,
+      'SELECT' => selectedOptionIds[feature.id]?.isNotEmpty ?? false,
       'TEXT' ||
       'NUMBER' =>
         (customValues[feature.id]?.text.trim() ?? '').isNotEmpty,
@@ -1343,7 +1343,7 @@ class _FeatureField extends StatelessWidget {
 
 class _FeatureDropdown extends StatelessWidget {
   final RoomFeatureOption feature;
-  final Map<String, String> selectedOptionIds;
+  final Map<String, Set<String>> selectedOptionIds;
   final VoidCallback onChanged;
 
   const _FeatureDropdown({
@@ -1354,28 +1354,38 @@ class _FeatureDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: selectedOptionIds[feature.id]?.isEmpty ?? true
-          ? null
-          : selectedOptionIds[feature.id],
-      items: feature.options
-          .map(
-            (option) => DropdownMenuItem<String>(
-              value: option.id,
-              child: Text(option.value),
+    final selected = selectedOptionIds[feature.id] ?? <String>{};
+    return Column(
+      children: feature.options.map((option) {
+        return CheckboxListTile(
+          value: selected.contains(option.id),
+          onChanged: (checked) {
+            final values = selectedOptionIds.putIfAbsent(
+              feature.id,
+              () => <String>{},
+            );
+            if (checked ?? false) {
+              values.add(option.id);
+            } else {
+              values.remove(option.id);
+              if (values.isEmpty) selectedOptionIds.remove(feature.id);
+            }
+            onChanged();
+          },
+          activeColor: AppColors.primary,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          title: Text(
+            option.value,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
             ),
-          )
-          .toList(),
-      onChanged: (value) {
-        if (value == null) {
-          selectedOptionIds.remove(feature.id);
-        } else {
-          selectedOptionIds[feature.id] = value;
-        }
-        onChanged();
-      },
-      decoration: _inputDecoration(hint: 'selectionner'),
-      isExpanded: true,
+          ),
+        );
+      }).toList(growable: false),
     );
   }
 }

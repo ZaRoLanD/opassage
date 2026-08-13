@@ -28,98 +28,57 @@ class HoteHelpAccountPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 42),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                const SizedBox(height: 32),
-                const _SectionTitle('AIDE'),
-                const SizedBox(height: 8),
-                _MenuGroup(
-                  items: [
-                    _HelpItem(
-                      icon: Icons.location_on_outlined,
-                      label: 'Ou nous trouver ?',
-                      onTap: () => ToastService.info(
-                        context,
-                        'Localisation bientot disponible',
+                  const SizedBox(height: 32),
+                  const _SectionTitle('AIDE'),
+                  const SizedBox(height: 8),
+                  _MenuGroup(
+                    items: [
+                      _HelpItem(
+                        icon: Icons.location_on_outlined,
+                        label: 'Ou nous trouver ?',
+                        onTap: () => ToastService.info(
+                          context,
+                          'Localisation bientot disponible',
+                        ),
                       ),
-                    ),
-                    _HelpItem(
-                      icon: Icons.phone_outlined,
-                      label: 'Nous contacter',
-                      onTap: () => context.push(AppRoutes.contactUs),
-                    ),
-                    _HelpItem(
-                      icon: Icons.help_outline,
-                      label: 'A propos',
-                      onTap: () => context.push(AppRoutes.legal),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                const _SectionTitle('MON COMPTE'),
-                const SizedBox(height: 8),
-                _MenuGroup(
-                  items: [
-                    _HelpItem(
-                      icon: Icons.person_outline,
-                      label: 'Gestion de compte',
-                      onTap: () => context.push(AppRoutes.accountSettings),
-                    ),
-                    _HelpItem(
-                      icon: Icons.thumb_up_alt_outlined,
-                      label: "Note l'application",
-                      onTap: () => context.push(AppRoutes.rateApp),
-                    ),
-                    _HelpItem(
-                      icon: Icons.card_giftcard_outlined,
-                      label: 'Incentives',
-                      onTap: () => ToastService.info(
-                        context,
-                        'Incentives bientot disponible',
+                      _HelpItem(
+                        icon: Icons.phone_outlined,
+                        label: 'Nous contacter',
+                        onTap: () => context.push(AppRoutes.contactUs),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                const _ReferralCard(),
-                const SizedBox(height: 36),
-                SizedBox(
-                  width: double.infinity,
-                  height: 58,
-                  child: ElevatedButton(
-                    onPressed: () => ToastService.info(
-                      context,
-                      'Parrainage bientot disponible',
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.accent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      _HelpItem(
+                        icon: Icons.help_outline,
+                        label: 'A propos',
+                        onTap: () => context.push(AppRoutes.legal),
                       ),
-                      textStyle: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    child: const Text("J'invite mon ami(e)"),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 34),
-                Center(
-                  child: TextButton(
-                    onPressed: () => ToastService.info(
-                      context,
-                      'Suppression de compte bientot disponible',
-                    ),
-                    child: const Text(
-                      'Supprimer mon compte',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                  const SizedBox(height: 24),
+                  const _SectionTitle('MON COMPTE'),
+                  const SizedBox(height: 8),
+                  _MenuGroup(
+                    items: [
+                      _HelpItem(
+                        icon: Icons.person_outline,
+                        label: 'Gestion de compte',
+                        onTap: () => context.push(AppRoutes.accountSettings),
                       ),
-                    ),
+                      _HelpItem(
+                        icon: Icons.thumb_up_alt_outlined,
+                        label: "Note l'application",
+                        onTap: () => context.push(AppRoutes.rateApp),
+                      ),
+                      _HelpItem(
+                        icon: Icons.card_giftcard_outlined,
+                        label: 'Incentives',
+                        onTap: () => ToastService.info(
+                          context,
+                          'Incentives bientot disponible',
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 22),
                 ]),
               ),
             ),
@@ -221,70 +180,6 @@ class _HelpTile extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ReferralCard extends StatelessWidget {
-  const _ReferralCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 34, 22, 34),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFCF5DE),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 82,
-            height: 82,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.card_giftcard,
-              color: AppColors.accent,
-              size: 42,
-            ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Parrainage',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 23,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 22),
-          const Text(
-            'Je partage mon code parrainage\net je gagne 1000 FCFA',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
-            ),
-          ),
-          const SizedBox(height: 28),
-          const Text(
-            "Pour beneficier de ton bonus, toi et ton ami(e)\ndevez avoir consomme chacun une reservation\nd'un montant de 15000 FCFA",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              height: 1.25,
-            ),
-          ),
-        ],
       ),
     );
   }

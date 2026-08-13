@@ -9,6 +9,8 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/providers/room_detail_provider.dart';
+import 'package:opassage/features/reviews/domain/models/review.dart';
+import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -149,7 +151,17 @@ class _RoomContent extends StatelessWidget {
             if (room.features.isNotEmpty)
               SliverToBoxAdapter(child: _FeatureChips(features: room.features)),
             SliverToBoxAdapter(child: _PolicySection(room: room)),
-            SliverToBoxAdapter(child: _DescriptionSection(room: room)),
+            SliverToBoxAdapter(
+              child: _EstablishmentDescriptionSection(room: room),
+            ),
+            SliverToBoxAdapter(
+              child: _AccommodationDescriptionSection(room: room),
+            ),
+            SliverToBoxAdapter(
+              child: _ReviewsSection(
+                establishmentId: room.establishmentId,
+              ),
+            ),
             SliverToBoxAdapter(child: _LocationSection(room: room)),
             if (room.pricings.isNotEmpty)
               SliverToBoxAdapter(
@@ -719,14 +731,14 @@ class _MetricTile extends StatelessWidget {
   }
 }
 
-class _DescriptionSection extends StatelessWidget {
+class _EstablishmentDescriptionSection extends StatelessWidget {
   final RoomDetail room;
 
-  const _DescriptionSection({required this.room});
+  const _EstablishmentDescriptionSection({required this.room});
 
   @override
   Widget build(BuildContext context) {
-    final grouped = room.featuresByCategory;
+    final grouped = room.establishmentFeaturesByCategory;
 
     return _SectionCard(
       margin: const EdgeInsets.fromLTRB(18, 14, 18, 0),
@@ -734,10 +746,11 @@ class _DescriptionSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _SectionTitle('Détails et description établissement'),
-          if (room.description != null && room.description!.isNotEmpty) ...[
+          if (room.establishmentDescription != null &&
+              room.establishmentDescription!.trim().isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              room.description!,
+              room.establishmentDescription!,
               style: const TextStyle(
                 fontSize: 15,
                 color: AppColors.textPrimary,
@@ -748,12 +761,295 @@ class _DescriptionSection extends StatelessWidget {
           ],
           if (grouped.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const _SectionTitle('Catégorie et tous les équipements'),
+            const Text(
+              'Équipements de l’établissement',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
             const SizedBox(height: 10),
             ...grouped.entries.map(
               (entry) => _FeatureCategory(
                 category: entry.key,
                 features: entry.value,
+              ),
+            ),
+          ],
+          if ((room.establishmentDescription == null ||
+                  room.establishmentDescription!.trim().isEmpty) &&
+              grouped.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'Aucune information supplémentaire sur l’établissement.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccommodationDescriptionSection extends StatelessWidget {
+  final RoomDetail room;
+
+  const _AccommodationDescriptionSection({required this.room});
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = room.featuresByCategory;
+    return _SectionCard(
+      margin: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionTitle('Détails et description hébergement'),
+          if (room.description != null && room.description!.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                room.description!,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textPrimary,
+                  height: 1.45,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (grouped.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Équipements de la chambre',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ...grouped.entries.map(
+              (entry) => _FeatureCategory(
+                category: entry.key,
+                features: entry.value,
+              ),
+            ),
+          ],
+          if ((room.description == null || room.description!.trim().isEmpty) &&
+              grouped.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'Aucune information supplémentaire sur cet hébergement.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewsSection extends ConsumerWidget {
+  final String establishmentId;
+
+  const _ReviewsSection({required this.establishmentId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reviews = ref.watch(establishmentReviewsProvider(establishmentId));
+    return _SectionCard(
+      margin: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionTitle('Avis et commentaires'),
+          const SizedBox(height: 12),
+          reviews.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            ),
+            error: (_, __) => TextButton.icon(
+              onPressed: () =>
+                  ref.invalidate(establishmentReviewsProvider(establishmentId)),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Recharger les avis'),
+            ),
+            data: (items) {
+              if (items.isEmpty) {
+                return const Text(
+                  'Aucun avis pour cet établissement pour le moment.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                );
+              }
+              final average =
+                  items.map((review) => review.rating).reduce((a, b) => a + b) /
+                      items.length;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ReviewSummary(average: average, count: items.length),
+                  const SizedBox(height: 12),
+                  ...items.take(2).map(_ReviewCard.new),
+                  if (items.length > 2)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: () => _showAllReviews(context, items),
+                        child: Text('Voir les ${items.length} avis'),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllReviews(BuildContext context, List<Review> reviews) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.45,
+        maxChildSize: 0.95,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          children: [
+            const _SectionTitle('Tous les avis'),
+            const SizedBox(height: 16),
+            ...reviews.map(_ReviewCard.new),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewSummary extends StatelessWidget {
+  final double average;
+  final int count;
+
+  const _ReviewSummary({required this.average, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Icon(Icons.star, color: AppColors.accent, size: 24),
+        const SizedBox(width: 6),
+        Text(
+          average.toStringAsFixed(1),
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          '· $count commentaire${count > 1 ? 's' : ''}',
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReviewCard extends StatelessWidget {
+  final Review review;
+
+  const _ReviewCard(this.review);
+
+  @override
+  Widget build(BuildContext context) {
+    final date = review.createdAt;
+    final visibleTags = review.tags
+        .map((tag) => reviewTagLabels[tag] ?? tag)
+        .take(3)
+        .join(' · ');
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.greyLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  review.reviewerFirstName?.trim().isNotEmpty == true
+                      ? review.reviewerFirstName!
+                      : 'Voyageur O’Passage',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Text(
+                '${date.day.toString().padLeft(2, '0')}/'
+                '${date.month.toString().padLeft(2, '0')}/${date.year}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: List.generate(
+              5,
+              (index) => Icon(
+                index < review.rating ? Icons.star : Icons.star_border,
+                color: AppColors.accent,
+                size: 17,
+              ),
+            ),
+          ),
+          if (review.comment?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            Text(
+              review.comment!,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                height: 1.35,
+              ),
+            ),
+          ],
+          if (visibleTags.isNotEmpty) ...[
+            const SizedBox(height: 7),
+            Text(
+              visibleTags,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -774,6 +1070,25 @@ class _FeatureCategory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelsByFeature = <String, List<String>>{};
+    for (final feature in features) {
+      final values = labelsByFeature.putIfAbsent(
+        feature.featureName,
+        () => <String>[],
+      );
+      final option = feature.featureOptionValue?.trim();
+      final custom = feature.customValue?.trim();
+      if (option != null && option.isNotEmpty) {
+        values.add(option);
+      } else if (custom != null && custom.isNotEmpty) {
+        values.add(custom);
+      }
+    }
+    final labels = labelsByFeature.entries.map((entry) {
+      final values = entry.value.toSet().toList(growable: false);
+      return values.isEmpty ? entry.key : '${entry.key} : ${values.join(', ')}';
+    }).toList(growable: false);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -788,7 +1103,7 @@ class _FeatureCategory extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _TwoColumnList(features: features),
+          _TwoColumnList(labels: labels),
         ],
       ),
     );
@@ -796,28 +1111,27 @@ class _FeatureCategory extends StatelessWidget {
 }
 
 class _TwoColumnList extends StatelessWidget {
-  final List<RoomFeature> features;
+  final List<String> labels;
 
-  const _TwoColumnList({required this.features});
+  const _TwoColumnList({required this.labels});
 
   @override
   Widget build(BuildContext context) {
-    final rows = (features.length / 2).ceil();
+    final rows = (labels.length / 2).ceil();
     return Column(
       children: List.generate(rows, (row) {
-        final left = features[row * 2];
-        final right =
-            row * 2 + 1 < features.length ? features[row * 2 + 1] : null;
+        final left = labels[row * 2];
+        final right = row * 2 + 1 < labels.length ? labels[row * 2 + 1] : null;
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
-              Expanded(child: _FeatureText(feature: left)),
+              Expanded(child: _FeatureText(label: left)),
               const SizedBox(width: 12),
               Expanded(
                 child: right == null
                     ? const SizedBox.shrink()
-                    : _FeatureText(feature: right),
+                    : _FeatureText(label: right),
               ),
             ],
           ),
@@ -828,9 +1142,9 @@ class _TwoColumnList extends StatelessWidget {
 }
 
 class _FeatureText extends StatelessWidget {
-  final RoomFeature feature;
+  final String label;
 
-  const _FeatureText({required this.feature});
+  const _FeatureText({required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -841,7 +1155,7 @@ class _FeatureText extends StatelessWidget {
         const SizedBox(width: 7),
         Expanded(
           child: Text(
-            feature.detailLabel,
+            label,
             style: const TextStyle(
               fontSize: 15,
               color: AppColors.primary,

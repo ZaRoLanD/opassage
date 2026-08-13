@@ -43,7 +43,7 @@ class _HoteAddEstablishmentPageState
   double? _longitude;
   bool _locating = false;
   final Map<String, bool> _booleanFeatureValues = {};
-  final Map<String, String> _selectedOptionIds = {};
+  final Map<String, Set<String>> _selectedOptionIds = {};
   final Map<String, TextEditingController> _customFeatureValues = {};
 
   // ── Étape 2 ──
@@ -254,10 +254,10 @@ class _HoteAddEstablishmentPageState
       }
     }
     for (final entry in _selectedOptionIds.entries) {
-      if (entry.value.isNotEmpty) {
+      for (final optionId in entry.value) {
         payload.add({
           'featureId': entry.key,
-          'featureOptionId': entry.value,
+          'featureOptionId': optionId,
         });
       }
     }
@@ -824,7 +824,7 @@ class _RoomStepper extends StatelessWidget {
 class _FeaturesChecklist extends StatelessWidget {
   final List<EstablishmentFeatureOption> features;
   final Map<String, bool> booleanValues;
-  final Map<String, String> selectedOptionIds;
+  final Map<String, Set<String>> selectedOptionIds;
   final Map<String, TextEditingController> customValues;
   final VoidCallback onChanged;
 
@@ -887,7 +887,7 @@ class _FeaturesChecklist extends StatelessWidget {
 class _EstablishmentFeatureField extends StatelessWidget {
   final EstablishmentFeatureOption feature;
   final Map<String, bool> booleanValues;
-  final Map<String, String> selectedOptionIds;
+  final Map<String, Set<String>> selectedOptionIds;
   final Map<String, TextEditingController> customValues;
   final VoidCallback onChanged;
 
@@ -915,26 +915,31 @@ class _EstablishmentFeatureField extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         switch (valueType) {
-          'SELECT' => DropdownButtonFormField<String>(
-              initialValue: selectedOptionIds[feature.id],
-              items: feature.options
-                  .map(
-                    (option) => DropdownMenuItem(
-                      value: option.id,
-                      child: Text(option.value),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (value) {
-                if (value == null) {
-                  selectedOptionIds.remove(feature.id);
-                } else {
-                  selectedOptionIds[feature.id] = value;
-                }
-                onChanged();
-              },
-              decoration: _featureInputDecoration('Sélectionner'),
-              isExpanded: true,
+          'SELECT' => Column(
+              children: feature.options.map((option) {
+                final selected = selectedOptionIds[feature.id] ?? <String>{};
+                return CheckboxListTile(
+                  value: selected.contains(option.id),
+                  onChanged: (checked) {
+                    final values = selectedOptionIds.putIfAbsent(
+                      feature.id,
+                      () => <String>{},
+                    );
+                    if (checked ?? false) {
+                      values.add(option.id);
+                    } else {
+                      values.remove(option.id);
+                      if (values.isEmpty) selectedOptionIds.remove(feature.id);
+                    }
+                    onChanged();
+                  },
+                  activeColor: AppColors.primary,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  title: Text(option.value),
+                );
+              }).toList(growable: false),
             ),
           'TEXT' || 'NUMBER' => TextField(
               controller: customValues.putIfAbsent(

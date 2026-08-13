@@ -11,6 +11,7 @@ _$RoomDetailDtoImpl _$$RoomDetailDtoImplFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       establishmentId: json['establishmentId'] as String,
       establishmentName: json['establishmentName'] as String?,
+      establishmentDescription: json['establishmentDescription'] as String?,
       city: json['city'] as String?,
       neighborhood: json['neighborhood'] as String?,
       latitude: (json['latitude'] as num?)?.toDouble(),
@@ -36,6 +37,10 @@ _$RoomDetailDtoImpl _$$RoomDetailDtoImplFromJson(Map<String, dynamic> json) =>
               ?.map((e) => RoomFeatureDto.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const [],
+      establishmentFeatures: (json['establishmentFeatures'] as List<dynamic>?)
+              ?.map((e) => RoomFeatureDto.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
     );
 
 Map<String, dynamic> _$$RoomDetailDtoImplToJson(_$RoomDetailDtoImpl instance) =>
@@ -43,6 +48,7 @@ Map<String, dynamic> _$$RoomDetailDtoImplToJson(_$RoomDetailDtoImpl instance) =>
       'id': instance.id,
       'establishmentId': instance.establishmentId,
       'establishmentName': instance.establishmentName,
+      'establishmentDescription': instance.establishmentDescription,
       'city': instance.city,
       'neighborhood': instance.neighborhood,
       'latitude': instance.latitude,
@@ -58,6 +64,7 @@ Map<String, dynamic> _$$RoomDetailDtoImplToJson(_$RoomDetailDtoImpl instance) =>
       'photos': instance.photos,
       'pricings': instance.pricings,
       'features': instance.features,
+      'establishmentFeatures': instance.establishmentFeatures,
     };
 
 _$RoomPhotoDtoImpl _$$RoomPhotoDtoImplFromJson(Map<String, dynamic> json) =>

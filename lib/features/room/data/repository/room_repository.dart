@@ -14,6 +14,7 @@ class RoomRepository {
       id: dto.id,
       establishmentId: dto.establishmentId,
       establishmentName: dto.establishmentName,
+      establishmentDescription: dto.establishmentDescription,
       city: dto.city,
       neighborhood: dto.neighborhood,
       latitude: dto.latitude,
@@ -45,6 +46,14 @@ class RoomRepository {
               ))
           .toList(),
       features: dto.features
+          .map((f) => RoomFeature(
+                featureName: f.featureName,
+                categoryName: f.categoryName,
+                featureOptionValue: f.featureOptionValue,
+                customValue: f.customValue,
+              ))
+          .toList(),
+      establishmentFeatures: dto.establishmentFeatures
           .map((f) => RoomFeature(
                 featureName: f.featureName,
                 categoryName: f.categoryName,

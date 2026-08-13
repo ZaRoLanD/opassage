@@ -458,7 +458,7 @@ class _RoomCard extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(
-                    width: 145,
+                    width: 165,
                     child: AspectRatio(
                       aspectRatio: 0.78,
                       child: photo != null
@@ -472,7 +472,7 @@ class _RoomCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 SizedBox(
-                  width: 145,
+                  width: 165,
                   child: Text(
                     room.establishmentName,
                     maxLines: 1,

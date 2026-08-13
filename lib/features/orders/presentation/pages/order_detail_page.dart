@@ -100,8 +100,7 @@ class OrderDetailPage extends ConsumerWidget {
     Reservation reservation,
   ) async {
     final displayDeadline = reservation.paymentDisplayDeadline;
-    if (displayDeadline == null ||
-        !displayDeadline.isAfter(DateTime.now())) {
+    if (displayDeadline == null || !displayDeadline.isAfter(DateTime.now())) {
       ToastService.error(
         context,
         'Le délai pour commencer le paiement est écoulé.',
@@ -190,8 +189,7 @@ class OrderDetailPage extends ConsumerWidget {
       await showSuccessDialog(
         context,
         title: 'Commande annulée',
-        message:
-            'La commande a été annulée. Aucun montant n’a été débité.',
+        message: 'La commande a été annulée. Aucun montant n’a été débité.',
       );
       if (!context.mounted) return;
       ref.invalidate(reservationDetailProvider(reservationId));
@@ -626,20 +624,39 @@ class _OrderDetailContent extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onPay,
                     icon: const Icon(Icons.payment_outlined),
-                    label: const Text('Payer l’acompte'),
+                    label: const Text('Procéder au paiement'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.accent,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: OutlinedButton.icon(
+                  child: ElevatedButton.icon(
                     onPressed: onCancelApproved,
                     icon: const Icon(Icons.close),
                     label: const Text('Annuler la commande'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFE90B2F),
-                      side: const BorderSide(color: Color(0xFFE90B2F)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE90B2F),
+                      foregroundColor: AppColors.white,
+                      elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 16),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ),

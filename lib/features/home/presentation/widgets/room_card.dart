@@ -80,12 +80,17 @@ class RoomCard extends StatelessWidget {
                 ),
               ),
               if (room.displayPrice != null)
-                Text(
-                  '${_formatPrice(room.displayPrice!)} FCFA / nuit',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    room.cardPriceLabel,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
             ],
@@ -97,7 +102,7 @@ class RoomCard extends StatelessWidget {
           Text(
             room.establishmentName,
             style: const TextStyle(
-              color: AppColors.textPrimary,
+              color: AppColors.primary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -105,6 +110,8 @@ class RoomCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
 
+          const SizedBox(height: 5),
+          _RatingLine(room: room),
           const SizedBox(height: 8),
           const Divider(height: 1, color: AppColors.greyLight),
         ],
@@ -124,11 +131,42 @@ class RoomCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  String _formatPrice(double price) {
-    if (price >= 1000) {
-      return '${(price / 1000).toStringAsFixed(0)} 000';
-    }
-    return price.toStringAsFixed(0);
+class _RatingLine extends StatelessWidget {
+  final HomeRoom room;
+
+  const _RatingLine({required this.room});
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = room.averageRating ?? 0;
+    return Row(
+      children: [
+        ...List.generate(
+          5,
+          (index) => Icon(
+            index < rating.round() ? Icons.star : Icons.star_border,
+            size: 14,
+            color: AppColors.accent,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            room.reviewCount > 0
+                ? '${rating.toStringAsFixed(1)} · ${room.reviewCount} commentaire${room.reviewCount > 1 ? 's' : ''}'
+                : 'Aucun commentaire',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

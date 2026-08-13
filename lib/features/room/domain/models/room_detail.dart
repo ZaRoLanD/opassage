@@ -5,6 +5,7 @@ class RoomDetail {
   final String id;
   final String establishmentId;
   final String? establishmentName;
+  final String? establishmentDescription;
   final String? city;
   final String? neighborhood;
   final double? latitude;
@@ -20,11 +21,13 @@ class RoomDetail {
   final List<RoomPhoto> photos;
   final List<RoomPricing> pricings;
   final List<RoomFeature> features;
+  final List<RoomFeature> establishmentFeatures;
 
   const RoomDetail({
     required this.id,
     required this.establishmentId,
     this.establishmentName,
+    this.establishmentDescription,
     this.city,
     this.neighborhood,
     this.latitude,
@@ -40,6 +43,7 @@ class RoomDetail {
     this.photos = const [],
     this.pricings = const [],
     this.features = const [],
+    this.establishmentFeatures = const [],
   });
 
   List<RoomPhoto> get sortedPhotos {
@@ -64,6 +68,14 @@ class RoomDetail {
     final map = <String, List<RoomFeature>>{};
     for (final f in features) {
       map.putIfAbsent(f.categoryName, () => []).add(f);
+    }
+    return map;
+  }
+
+  Map<String, List<RoomFeature>> get establishmentFeaturesByCategory {
+    final map = <String, List<RoomFeature>>{};
+    for (final feature in establishmentFeatures) {
+      map.putIfAbsent(feature.categoryName, () => []).add(feature);
     }
     return map;
   }

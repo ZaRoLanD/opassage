@@ -23,6 +23,7 @@ mixin _$RoomDetailDto {
   String get id => throw _privateConstructorUsedError;
   String get establishmentId => throw _privateConstructorUsedError;
   String? get establishmentName => throw _privateConstructorUsedError;
+  String? get establishmentDescription => throw _privateConstructorUsedError;
   String? get city => throw _privateConstructorUsedError;
   String? get neighborhood => throw _privateConstructorUsedError;
   double? get latitude => throw _privateConstructorUsedError;
@@ -38,6 +39,8 @@ mixin _$RoomDetailDto {
   List<RoomPhotoDto> get photos => throw _privateConstructorUsedError;
   List<RoomPricingDto> get pricings => throw _privateConstructorUsedError;
   List<RoomFeatureDto> get features => throw _privateConstructorUsedError;
+  List<RoomFeatureDto> get establishmentFeatures =>
+      throw _privateConstructorUsedError;
 
   /// Serializes this RoomDetailDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -59,6 +62,7 @@ abstract class $RoomDetailDtoCopyWith<$Res> {
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? establishmentDescription,
       String? city,
       String? neighborhood,
       double? latitude,
@@ -73,7 +77,8 @@ abstract class $RoomDetailDtoCopyWith<$Res> {
       int cancellationBeforeMinutes,
       List<RoomPhotoDto> photos,
       List<RoomPricingDto> pricings,
-      List<RoomFeatureDto> features});
+      List<RoomFeatureDto> features,
+      List<RoomFeatureDto> establishmentFeatures});
 }
 
 /// @nodoc
@@ -94,6 +99,7 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? establishmentDescription = freezed,
     Object? city = freezed,
     Object? neighborhood = freezed,
     Object? latitude = freezed,
@@ -109,6 +115,7 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
     Object? photos = null,
     Object? pricings = null,
     Object? features = null,
+    Object? establishmentFeatures = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -122,6 +129,10 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
       establishmentName: freezed == establishmentName
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      establishmentDescription: freezed == establishmentDescription
+          ? _value.establishmentDescription
+          : establishmentDescription // ignore: cast_nullable_to_non_nullable
               as String?,
       city: freezed == city
           ? _value.city
@@ -183,6 +194,10 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
           ? _value.features
           : features // ignore: cast_nullable_to_non_nullable
               as List<RoomFeatureDto>,
+      establishmentFeatures: null == establishmentFeatures
+          ? _value.establishmentFeatures
+          : establishmentFeatures // ignore: cast_nullable_to_non_nullable
+              as List<RoomFeatureDto>,
     ) as $Val);
   }
 }
@@ -199,6 +214,7 @@ abstract class _$$RoomDetailDtoImplCopyWith<$Res>
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? establishmentDescription,
       String? city,
       String? neighborhood,
       double? latitude,
@@ -213,7 +229,8 @@ abstract class _$$RoomDetailDtoImplCopyWith<$Res>
       int cancellationBeforeMinutes,
       List<RoomPhotoDto> photos,
       List<RoomPricingDto> pricings,
-      List<RoomFeatureDto> features});
+      List<RoomFeatureDto> features,
+      List<RoomFeatureDto> establishmentFeatures});
 }
 
 /// @nodoc
@@ -232,6 +249,7 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? establishmentDescription = freezed,
     Object? city = freezed,
     Object? neighborhood = freezed,
     Object? latitude = freezed,
@@ -247,6 +265,7 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
     Object? photos = null,
     Object? pricings = null,
     Object? features = null,
+    Object? establishmentFeatures = null,
   }) {
     return _then(_$RoomDetailDtoImpl(
       id: null == id
@@ -260,6 +279,10 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
       establishmentName: freezed == establishmentName
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      establishmentDescription: freezed == establishmentDescription
+          ? _value.establishmentDescription
+          : establishmentDescription // ignore: cast_nullable_to_non_nullable
               as String?,
       city: freezed == city
           ? _value.city
@@ -321,6 +344,10 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
           ? _value._features
           : features // ignore: cast_nullable_to_non_nullable
               as List<RoomFeatureDto>,
+      establishmentFeatures: null == establishmentFeatures
+          ? _value._establishmentFeatures
+          : establishmentFeatures // ignore: cast_nullable_to_non_nullable
+              as List<RoomFeatureDto>,
     ));
   }
 }
@@ -332,6 +359,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       {required this.id,
       required this.establishmentId,
       this.establishmentName,
+      this.establishmentDescription,
       this.city,
       this.neighborhood,
       this.latitude,
@@ -346,10 +374,12 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       this.cancellationBeforeMinutes = 0,
       final List<RoomPhotoDto> photos = const [],
       final List<RoomPricingDto> pricings = const [],
-      final List<RoomFeatureDto> features = const []})
+      final List<RoomFeatureDto> features = const [],
+      final List<RoomFeatureDto> establishmentFeatures = const []})
       : _photos = photos,
         _pricings = pricings,
-        _features = features;
+        _features = features,
+        _establishmentFeatures = establishmentFeatures;
 
   factory _$RoomDetailDtoImpl.fromJson(Map<String, dynamic> json) =>
       _$$RoomDetailDtoImplFromJson(json);
@@ -360,6 +390,8 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
   final String establishmentId;
   @override
   final String? establishmentName;
+  @override
+  final String? establishmentDescription;
   @override
   final String? city;
   @override
@@ -417,9 +449,19 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
     return EqualUnmodifiableListView(_features);
   }
 
+  final List<RoomFeatureDto> _establishmentFeatures;
+  @override
+  @JsonKey()
+  List<RoomFeatureDto> get establishmentFeatures {
+    if (_establishmentFeatures is EqualUnmodifiableListView)
+      return _establishmentFeatures;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_establishmentFeatures);
+  }
+
   @override
   String toString() {
-    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, city: $city, neighborhood: $neighborhood, latitude: $latitude, longitude: $longitude, name: $name, description: $description, capacity: $capacity, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features)';
+    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentDescription: $establishmentDescription, city: $city, neighborhood: $neighborhood, latitude: $latitude, longitude: $longitude, name: $name, description: $description, capacity: $capacity, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features, establishmentFeatures: $establishmentFeatures)';
   }
 
   @override
@@ -432,6 +474,9 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
                 other.establishmentId == establishmentId) &&
             (identical(other.establishmentName, establishmentName) ||
                 other.establishmentName == establishmentName) &&
+            (identical(
+                    other.establishmentDescription, establishmentDescription) ||
+                other.establishmentDescription == establishmentDescription) &&
             (identical(other.city, city) || other.city == city) &&
             (identical(other.neighborhood, neighborhood) ||
                 other.neighborhood == neighborhood) &&
@@ -457,31 +502,36 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
                 other.cancellationBeforeMinutes == cancellationBeforeMinutes) &&
             const DeepCollectionEquality().equals(other._photos, _photos) &&
             const DeepCollectionEquality().equals(other._pricings, _pricings) &&
-            const DeepCollectionEquality().equals(other._features, _features));
+            const DeepCollectionEquality().equals(other._features, _features) &&
+            const DeepCollectionEquality()
+                .equals(other._establishmentFeatures, _establishmentFeatures));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      id,
-      establishmentId,
-      establishmentName,
-      city,
-      neighborhood,
-      latitude,
-      longitude,
-      name,
-      description,
-      capacity,
-      quantity,
-      isExpress,
-      isAvailable,
-      accessBeforeMinutes,
-      cancellationBeforeMinutes,
-      const DeepCollectionEquality().hash(_photos),
-      const DeepCollectionEquality().hash(_pricings),
-      const DeepCollectionEquality().hash(_features));
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        id,
+        establishmentId,
+        establishmentName,
+        establishmentDescription,
+        city,
+        neighborhood,
+        latitude,
+        longitude,
+        name,
+        description,
+        capacity,
+        quantity,
+        isExpress,
+        isAvailable,
+        accessBeforeMinutes,
+        cancellationBeforeMinutes,
+        const DeepCollectionEquality().hash(_photos),
+        const DeepCollectionEquality().hash(_pricings),
+        const DeepCollectionEquality().hash(_features),
+        const DeepCollectionEquality().hash(_establishmentFeatures)
+      ]);
 
   /// Create a copy of RoomDetailDto
   /// with the given fields replaced by the non-null parameter values.
@@ -504,6 +554,7 @@ abstract class _RoomDetailDto implements RoomDetailDto {
       {required final String id,
       required final String establishmentId,
       final String? establishmentName,
+      final String? establishmentDescription,
       final String? city,
       final String? neighborhood,
       final double? latitude,
@@ -518,7 +569,8 @@ abstract class _RoomDetailDto implements RoomDetailDto {
       final int cancellationBeforeMinutes,
       final List<RoomPhotoDto> photos,
       final List<RoomPricingDto> pricings,
-      final List<RoomFeatureDto> features}) = _$RoomDetailDtoImpl;
+      final List<RoomFeatureDto> features,
+      final List<RoomFeatureDto> establishmentFeatures}) = _$RoomDetailDtoImpl;
 
   factory _RoomDetailDto.fromJson(Map<String, dynamic> json) =
       _$RoomDetailDtoImpl.fromJson;
@@ -529,6 +581,8 @@ abstract class _RoomDetailDto implements RoomDetailDto {
   String get establishmentId;
   @override
   String? get establishmentName;
+  @override
+  String? get establishmentDescription;
   @override
   String? get city;
   @override
@@ -559,6 +613,8 @@ abstract class _RoomDetailDto implements RoomDetailDto {
   List<RoomPricingDto> get pricings;
   @override
   List<RoomFeatureDto> get features;
+  @override
+  List<RoomFeatureDto> get establishmentFeatures;
 
   /// Create a copy of RoomDetailDto
   /// with the given fields replaced by the non-null parameter values.

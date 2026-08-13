@@ -40,6 +40,12 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   late String? _selectedStatus;
   final Set<String> _hiddenOrderIds = {};
 
+  bool get _isHost =>
+      ref.read(sessionManagerProvider).currentUser?.roles.contains(
+            UserRole.hote,
+          ) ??
+      false;
+
   @override
   void initState() {
     super.initState();
@@ -165,23 +171,20 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                                 const SizedBox(height: 14),
                             itemBuilder: (_, index) {
                               final order = orders[index];
+                              final card = _OrderCard(
+                                reservation: order,
+                                onTap: () => context.push(
+                                  AppRoutes.orderDetailPath(order.id),
+                                ),
+                              );
+                              if (_isHost) return card;
                               return Dismissible(
                                 key: ValueKey(order.id),
                                 direction: DismissDirection.endToStart,
-                                background: const _DeleteSwipeBackground(),
-                                confirmDismiss: (_) => showConfirmDialog(
-                                  context,
-                                  icon: Icons.delete_outline,
-                                  title:
-                                      'Supprimer cette commande\nde la liste ?',
-                                ),
+                                background: const _HideSwipeBackground(),
+                                confirmDismiss: (_) => _confirmHideOrder(order),
                                 onDismissed: (_) => _hideOrder(order),
-                                child: _OrderCard(
-                                  reservation: order,
-                                  onTap: () => context.push(
-                                    AppRoutes.orderDetailPath(order.id),
-                                  ),
-                                ),
+                                child: card,
                               );
                             },
                           ),
@@ -231,6 +234,32 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     return filtered;
   }
 
+  Future<bool> _confirmHideOrder(Reservation reservation) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: Icons.visibility_off_outlined,
+      title: 'Cacher cette commande\nde la liste ?',
+    );
+    if (confirmed != true || !mounted) return false;
+
+    try {
+      await ref.read(reservationRepositoryProvider).setReservationHidden(
+            reservationId: reservation.id,
+            hidden: true,
+          );
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Impossible de cacher cette commande.'),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
   void _hideOrder(Reservation reservation) {
     setState(() => _hiddenOrderIds.add(reservation.id));
 
@@ -238,13 +267,11 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     messenger.hideCurrentSnackBar();
     final controller = messenger.showSnackBar(
       SnackBar(
-        content: const Text('Commande retirée de la liste'),
+        content: const Text('Commande cachée de vos listes'),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Annuler',
-          onPressed: () => setState(
-            () => _hiddenOrderIds.remove(reservation.id),
-          ),
+          onPressed: () => _restoreOrder(reservation),
         ),
       ),
     );
@@ -252,6 +279,26 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       const Duration(seconds: 4),
       controller.close,
     );
+  }
+
+  Future<void> _restoreOrder(Reservation reservation) async {
+    try {
+      await ref.read(reservationRepositoryProvider).setReservationHidden(
+            reservationId: reservation.id,
+            hidden: false,
+          );
+      if (mounted) {
+        setState(() => _hiddenOrderIds.remove(reservation.id));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Impossible de restaurer cette commande.'),
+          ),
+        );
+      }
+    }
   }
 }
 
@@ -564,8 +611,8 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-class _DeleteSwipeBackground extends StatelessWidget {
-  const _DeleteSwipeBackground();
+class _HideSwipeBackground extends StatelessWidget {
+  const _HideSwipeBackground();
 
   @override
   Widget build(BuildContext context) {
@@ -573,16 +620,20 @@ class _DeleteSwipeBackground extends StatelessWidget {
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.only(right: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFFE90B2F),
+        color: AppColors.primary,
         borderRadius: BorderRadius.circular(18),
       ),
       child: const Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.delete_outline, color: AppColors.white, size: 30),
+          Icon(
+            Icons.visibility_off_outlined,
+            color: AppColors.white,
+            size: 30,
+          ),
           SizedBox(height: 4),
           Text(
-            'Supprimer',
+            'Cacher',
             style: TextStyle(
               color: AppColors.white,
               fontWeight: FontWeight.w800,

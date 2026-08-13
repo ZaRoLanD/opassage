@@ -48,9 +48,18 @@ class SponsorshipRepository {
       roomId: j['roomId']?.toString() ?? '',
       roomName: j['roomName']?.toString() ?? '',
       roomCoverPhotoUrl: j['roomCoverPhotoUrl']?.toString(),
+      establishmentId: j['establishmentId']?.toString() ?? '',
       establishmentName: j['establishmentName']?.toString() ?? '',
+      establishmentType: j['establishmentType']?.toString() ?? '',
       city: j['city']?.toString() ?? '',
       neighborhood: j['neighborhood']?.toString() ?? '',
+      pricingType: j['pricingType']?.toString(),
+      durationValue: _toInt(j['durationValue']),
+      startTime: j['startTime']?.toString(),
+      endTime: j['endTime']?.toString(),
+      weekdayPrice: _toDouble(j['weekdayPrice']),
+      averageRating: _toDouble(j['averageRating']),
+      reviewCount: _toInt(j['reviewCount']) ?? 0,
     );
   }
 
@@ -59,5 +68,11 @@ class SponsorshipRepository {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return int.tryParse(v.toString());
+  }
+
+  double? _toDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
   }
 }

@@ -203,8 +203,8 @@ class ReservationRemoteDatasource {
     final response = await _dio.get('/reservations/my/arrival-confirmation');
     final body = response.data as Map<String, dynamic>;
     if (body['success'] != true) {
-      throw Exception(body['message']?.toString() ??
-          'Confirmation de venue indisponible');
+      throw Exception(
+          body['message']?.toString() ?? 'Confirmation de venue indisponible');
     }
     final data = body['data'];
     return data is Map<String, dynamic> ? data : null;
@@ -221,8 +221,8 @@ class ReservationRemoteDatasource {
     final body = response.data as Map<String, dynamic>;
     final data = body['data'];
     if (body['success'] != true || data is! Map<String, dynamic>) {
-      throw Exception(body['message']?.toString() ??
-          'Réponse impossible à enregistrer');
+      throw Exception(
+          body['message']?.toString() ?? 'Réponse impossible à enregistrer');
     }
     return data;
   }
@@ -286,41 +286,70 @@ class ReservationRemoteDatasource {
   }
 
   Future<List<Map<String, dynamic>>> getMyReservations({
-    int page = 0,
-    int size = 30,
+    int size = 50,
   }) async {
-    return _getReservationPage('/reservations/my', page: page, size: size);
+    return _getAllReservationPages('/reservations/my', size: size);
   }
 
   Future<List<Map<String, dynamic>>> getHostReservations({
-    int page = 0,
-    int size = 30,
+    int size = 50,
   }) async {
-    return _getReservationPage('/reservations/host', page: page, size: size);
+    return _getAllReservationPages('/reservations/host', size: size);
   }
 
-  Future<List<Map<String, dynamic>>> _getReservationPage(
+  Future<void> setReservationHidden({
+    required String reservationId,
+    required bool hidden,
+  }) async {
+    final response = await _dio.put(
+      '/reservations/$reservationId/visibility',
+      queryParameters: {'hidden': hidden},
+    );
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) {
+      throw Exception(
+        body['message']?.toString() ??
+            'Impossible de modifier la visibilité de la réservation',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _getAllReservationPages(
     String path, {
-    required int page,
     required int size,
   }) async {
-    final response = await _dio.get(
-      path,
-      queryParameters: {'page': page, 'size': size},
-    );
+    final reservationsById = <String, Map<String, dynamic>>{};
+    var page = 0;
+    var totalPages = 1;
 
-    final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
-      response.data as Map<String, dynamic>,
-      (json) => json as Map<String, dynamic>,
-    );
+    while (page < totalPages) {
+      final response = await _dio.get(
+        path,
+        queryParameters: {'page': page, 'size': size},
+      );
 
-    if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Réservations indisponibles');
+      final apiResponse = ApiResponse<Map<String, dynamic>>.fromJson(
+        response.data as Map<String, dynamic>,
+        (json) => json as Map<String, dynamic>,
+      );
+
+      if (!apiResponse.success || apiResponse.data == null) {
+        throw Exception(apiResponse.message ?? 'Réservations indisponibles');
+      }
+
+      final payload = apiResponse.data!;
+      final content = payload['content'];
+      if (content is! List) break;
+
+      for (final reservation in content.whereType<Map<String, dynamic>>()) {
+        final id = reservation['id']?.toString();
+        if (id != null && id.isNotEmpty) reservationsById[id] = reservation;
+      }
+
+      totalPages = (payload['totalPages'] as num?)?.toInt() ?? 1;
+      page++;
     }
 
-    final content = apiResponse.data!['content'];
-    if (content is! List) return const [];
-
-    return content.whereType<Map<String, dynamic>>().toList(growable: false);
+    return reservationsById.values.toList(growable: false);
   }
 }

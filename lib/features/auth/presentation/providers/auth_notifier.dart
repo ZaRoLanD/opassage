@@ -168,6 +168,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? phoneNumber,
     required String password,
     required String role,
+    String? referralCode,
   }) async {
     state = const AuthState.loading();
 
@@ -178,6 +179,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       phoneNumber: phoneNumber,
       password: password,
       role: role,
+      referralCode: referralCode,
     );
 
     if (failure != null) {

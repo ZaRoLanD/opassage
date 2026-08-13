@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,12 +7,12 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
-import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/shared/models/user_role.dart';
+import 'package:share_plus/share_plus.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -486,7 +487,7 @@ class _InfoCardsCarousel extends StatelessWidget {
     (
       icon: Icons.card_giftcard,
       title: 'Parraine tes amis',
-      subtitle: 'Le programme de parrainage arrive bientôt.',
+      subtitle: 'Partage ton code et gagne 1 000 FCFA.',
     ),
     (
       icon: Icons.support_agent,
@@ -497,10 +498,19 @@ class _InfoCardsCarousel extends StatelessWidget {
 
   void _openCard(BuildContext context, int index) {
     if (index == 0) {
-      ToastService.info(context, 'Parrainage bientôt disponible');
+      _showReferralSheet(context);
       return;
     }
     context.push(AppRoutes.contactUs);
+  }
+
+  void _showReferralSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => const _ReferralSheet(),
+    );
   }
 
   @override
@@ -569,4 +579,190 @@ class _InfoCardsCarousel extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ReferralSheet extends ConsumerStatefulWidget {
+  const _ReferralSheet();
+
+  @override
+  ConsumerState<_ReferralSheet> createState() => _ReferralSheetState();
+}
+
+class _ReferralSheetState extends ConsumerState<_ReferralSheet> {
+  late Future<Map<String, dynamic>> _overviewFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _overviewFuture = _loadOverview();
+  }
+
+  Future<Map<String, dynamic>> _loadOverview() async {
+    final response = await ref.read(dioProvider).get('/referrals/me');
+    final body = response.data as Map<String, dynamic>;
+    final data = body['data'];
+    if (body['success'] != true || data is! Map<String, dynamic>) {
+      throw Exception(body['message']?.toString() ?? 'Parrainage indisponible');
+    }
+    return data;
+  }
+
+  Future<void> _copy(BuildContext context, String value, String label) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label copié')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _overviewFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const _ReferralSheetBody(
+              child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary)));
+        }
+        if (snapshot.hasError || snapshot.data == null) {
+          return _ReferralSheetBody(
+            child: Center(
+                child: TextButton.icon(
+              onPressed: () =>
+                  setState(() => _overviewFuture = _loadOverview()),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Impossible de charger. Réessayer'),
+            )),
+          );
+        }
+        final overview = snapshot.data!;
+        final code = overview['referralCode']?.toString() ?? '';
+        final inviteUrl = overview['inviteUrl']?.toString() ?? '';
+        return _ReferralSheetBody(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.card_giftcard,
+                  color: AppColors.primary, size: 48),
+              const SizedBox(height: 12),
+              const Text('Parraine tes amis',
+                  style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              const Text(
+                  "Vous gagnez 1 000 FCFA lorsque toi et ton ami(e) avez chacun terminé une réservation d'au moins 15 000 FCFA.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textPrimary, height: 1.35)),
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(12)),
+                child: Column(children: [
+                  const Text('TON CODE',
+                      style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(code,
+                      style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5)),
+                  TextButton.icon(
+                      onPressed: () => _copy(context, code, 'Code'),
+                      icon: const Icon(Icons.copy_outlined, size: 18),
+                      label: const Text('Copier le code')),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                _ReferralStat(
+                    label: 'Invités',
+                    value: '${overview['invitedCount'] ?? 0}'),
+                const SizedBox(width: 8),
+                _ReferralStat(
+                    label: 'En attente',
+                    value: '${overview['pendingCount'] ?? 0}'),
+                const SizedBox(width: 8),
+                _ReferralStat(
+                    label: 'Bonus', value: '${overview['rewardedCount'] ?? 0}'),
+              ]),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton.icon(
+                  onPressed: () => Share.share(
+                      "Rejoins-moi sur O'Passage avec mon lien : $inviteUrl"),
+                  icon: const Icon(Icons.share_outlined),
+                  label: const Text("J'invite mon ami(e)"),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.accent,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12))),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ReferralSheetBody extends StatelessWidget {
+  final Widget child;
+  const _ReferralSheetBody({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+        decoration: const BoxDecoration(
+          color: Color(0xFFFCF5DE),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SingleChildScrollView(child: child),
+      ),
+    );
+  }
+}
+
+class _ReferralStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _ReferralStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+              color: AppColors.white.withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(10)),
+          child: Column(children: [
+            Text(value,
+                style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900)),
+            Text(label,
+                style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
 }
