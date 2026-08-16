@@ -233,12 +233,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  Future<void> sendWhatsappOtp() async {
-    await _runVerificationUpdate(_repository.sendWhatsappOtp);
+  Future<void> sendSmsOtp() async {
+    await _runVerificationUpdate(_repository.sendSmsOtp);
   }
 
-  Future<void> verifyWhatsappOtp(String code) async {
-    await _runVerificationUpdate(() => _repository.verifyWhatsappOtp(code));
+  Future<void> verifySmsOtp(String code) async {
+    await _runVerificationUpdate(() => _repository.verifySmsOtp(code));
   }
 
   Future<void> refreshVerificationStatus() async {

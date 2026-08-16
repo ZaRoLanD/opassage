@@ -17,7 +17,6 @@ class ForgotPasswordPage extends ConsumerStatefulWidget {
 class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   final _emailController = TextEditingController();
   bool _loading = false;
-  bool _emailSent = false;
   String? _emailError;
 
   @override
@@ -54,11 +53,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           .read(firebaseIdentityServiceProvider)
           .sendPasswordResetEmail(email);
       if (!mounted) return;
-      setState(() => _emailSent = true);
       ToastService.success(
         context,
-        'Si un compte correspond, un lien vient d\'etre envoye.',
+        'Si un compte correspond, un lien a été envoyé. Vérifie aussi tes spams.',
       );
+      context.go(AppRoutes.login);
     } catch (error) {
       if (!mounted) return;
       ToastService.error(
@@ -173,18 +172,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _emailSent
-                          ? 'Consulte ta boite mail'
-                          : 'Mot de passe oublie ?',
+                    const Text(
+                      'Mot de passe oublié ?',
                       style: AppTextStyles.welcomeTitle,
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      _emailSent
-                          ? 'Ouvre le lien recu pour choisir un nouveau mot de passe, puis reviens te connecter.'
-                          : 'Entre l\'adresse email associee a ton compte. Nous t\'enverrons un lien de reinitialisation.',
-                      style: const TextStyle(
+                    const Text(
+                      'Entre l’adresse email associée à ton compte. Nous t’enverrons un lien de réinitialisation. Pense à vérifier aussi le dossier spam ou courrier indésirable.',
+                      style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 14,
                         height: 1.4,
@@ -225,10 +220,8 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                                   color: AppColors.accent,
                                 ),
                               )
-                            : Text(
-                                _emailSent
-                                    ? 'Renvoyer le lien'
-                                    : 'Envoyer le lien',
+                            : const Text(
+                                'Envoyer le lien',
                                 style: AppTextStyles.buttonText,
                               ),
                       ),

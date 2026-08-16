@@ -144,7 +144,7 @@ class AuthRepository {
         firebaseIdToken: firebaseIdToken,
       );
 
-      return _openSessionFromAuthResponse(
+      return await _openSessionFromAuthResponse(
         response,
         fallbackMessage: 'Connexion Google impossible',
       );
@@ -328,12 +328,12 @@ class AuthRepository {
     );
   }
 
-  Future<User> sendWhatsappOtp() async {
-    return _runVerificationRequest(_datasource.sendWhatsappOtp);
+  Future<User> sendSmsOtp() async {
+    return _runVerificationRequest(_datasource.sendSmsOtp);
   }
 
-  Future<User> verifyWhatsappOtp(String code) async {
-    return _runVerificationRequest(() => _datasource.verifyWhatsappOtp(code));
+  Future<User> verifySmsOtp(String code) async {
+    return _runVerificationRequest(() => _datasource.verifySmsOtp(code));
   }
 
   Future<User> refreshVerificationStatus() async {
@@ -345,7 +345,7 @@ class AuthRepository {
   ) async {
     try {
       final status = await request();
-      return _applyVerificationStatus(status);
+      return await _applyVerificationStatus(status);
     } on DioException catch (error) {
       final failure = await _mapDioError(error);
       throw Exception(failure.message);
@@ -431,7 +431,7 @@ class AuthRepository {
         phoneNumber: phoneNumber,
         email: email,
       );
-      return getCurrentUser();
+      return await getCurrentUser();
     } on DioException catch (error) {
       if (_isAmbiguousWriteFailure(error)) {
         final recovered = await _recoverProfileUpdate(

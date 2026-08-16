@@ -159,22 +159,21 @@ class AuthRemoteDatasource {
     return apiResponse.data!;
   }
 
-  Future<VerificationStatus> sendWhatsappOtp() async {
-    final response = await _dio.post('/auth/verification/whatsapp/send');
+  Future<VerificationStatus> sendSmsOtp() async {
+    final response = await _dio.post('/auth/verification/sms/send');
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
       response.data as Map<String, dynamic>,
       (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
     );
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(
-          apiResponse.message ?? 'Envoi du code WhatsApp impossible');
+      throw Exception(apiResponse.message ?? 'Envoi du code SMS impossible');
     }
     return apiResponse.data!;
   }
 
-  Future<VerificationStatus> verifyWhatsappOtp(String code) async {
+  Future<VerificationStatus> verifySmsOtp(String code) async {
     final response = await _dio.post(
-      '/auth/verification/whatsapp/verify',
+      '/auth/verification/sms/verify',
       data: {'code': code},
     );
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
@@ -182,7 +181,7 @@ class AuthRemoteDatasource {
       (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
     );
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Code WhatsApp invalide');
+      throw Exception(apiResponse.message ?? 'Code SMS invalide');
     }
     return apiResponse.data!;
   }

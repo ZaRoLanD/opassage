@@ -9,7 +9,9 @@ plugins {
 android {
     namespace = "com.opassage.opassage"
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    // NDK r28+ produit par défaut des bibliothèques ELF compatibles avec les
+    // appareils Android utilisant des pages mémoire de 16 Ko.
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -20,7 +22,8 @@ android {
     defaultConfig {
         applicationId = "com.opassage.opassage"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Android 16 (API 36) et les exigences Google Play associées.
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true

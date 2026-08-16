@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
@@ -11,6 +13,7 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/shared/models/user.dart';
+import 'package:smart_auth/smart_auth.dart';
 
 class AccountVerificationPage extends ConsumerStatefulWidget {
   const AccountVerificationPage({super.key});
@@ -22,16 +25,22 @@ class AccountVerificationPage extends ConsumerStatefulWidget {
 
 class _AccountVerificationPageState
     extends ConsumerState<AccountVerificationPage> {
+  static const _maxOtpRequestsPerHour = 5;
+  static const _otpCooldownSeconds = 60;
+
   final _otpController = TextEditingController();
-  String? _phoneVerificationId;
   String? _phoneMessage;
   String? _emailMessage;
   bool _phoneCodeSent = false;
   bool _phoneSending = false;
+  bool _phoneVerifying = false;
   bool _emailSending = false;
   bool _contactsSaving = false;
   bool _statusRefreshing = false;
   bool _isLeaving = false;
+  int _otpRequestsThisSession = 0;
+  int _otpCooldownRemaining = 0;
+  Timer? _otpCooldownTimer;
 
   Future<void> _editContacts(User user) async {
     final result = await showModalBottomSheet<({String email, String phone})>(
@@ -59,7 +68,6 @@ class _AccountVerificationPageState
     }
 
     setState(() {
-      _phoneVerificationId = null;
       _phoneCodeSent = false;
       _phoneMessage = null;
       _emailMessage = null;
@@ -97,7 +105,7 @@ class _AccountVerificationPageState
           );
       setState(() {
         _emailMessage = error ??
-            'Email envoyé. Ouvre le lien reçu, puis actualise le statut.';
+            'Email envoyé. Vérifie ta boîte de réception et tes spams, ouvre le lien, puis actualise le statut.';
       });
     } finally {
       if (mounted) setState(() => _emailSending = false);
@@ -122,15 +130,66 @@ class _AccountVerificationPageState
 
   @override
   void dispose() {
+    _otpCooldownTimer?.cancel();
+    unawaited(SmartAuth.instance.removeUserConsentApiListener());
     _otpController.dispose();
     super.dispose();
   }
 
-  Future<void> _sendFirebasePhoneCode(String? phoneNumber) async {
+  bool get _canRequestOtp =>
+      !_phoneSending &&
+      _otpCooldownRemaining == 0 &&
+      _otpRequestsThisSession < _maxOtpRequestsPerHour;
+
+  String get _otpActionLabel {
+    if (_otpRequestsThisSession >= _maxOtpRequestsPerHour) {
+      return 'Limite atteinte';
+    }
+    if (_otpCooldownRemaining > 0) {
+      return 'Renvoyer dans ${_otpCooldownRemaining}s';
+    }
+    return _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS';
+  }
+
+  void _startOtpCooldown() {
+    _otpCooldownTimer?.cancel();
+    setState(() => _otpCooldownRemaining = _otpCooldownSeconds);
+    _otpCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_otpCooldownRemaining <= 1) {
+        timer.cancel();
+        setState(() => _otpCooldownRemaining = 0);
+      } else {
+        setState(() => _otpCooldownRemaining--);
+      }
+    });
+  }
+
+  Future<void> _startAutomaticOtpListening() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    await SmartAuth.instance.removeUserConsentApiListener();
+    final resultFuture = SmartAuth.instance.getSmsWithUserConsentApi(
+      matcher: r'\d{6}',
+    );
+    unawaited(resultFuture.then((result) async {
+      if (!mounted || !result.hasData) return;
+      final code = result.requireData.code;
+      if (code == null || !RegExp(r'^\d{6}$').hasMatch(code)) return;
+      _otpController.text = code;
+      TextInput.finishAutofillContext();
+      await _verifySmsOtp();
+    }));
+  }
+
+  Future<void> _sendSmsOtp(String? phoneNumber) async {
     if (phoneNumber == null || phoneNumber.trim().isEmpty) {
       setState(() => _phoneMessage = 'Aucun numéro renseigné');
       return;
     }
+    if (!_canRequestOtp) return;
 
     setState(() {
       _phoneSending = true;
@@ -138,92 +197,66 @@ class _AccountVerificationPageState
     });
 
     try {
-      await ref.read(authNotifierProvider.notifier).ensureFirebaseSession();
-      await ref.read(firebasePhoneAuthServiceProvider).sendCode(
-            phoneNumber: phoneNumber,
-            onCodeSent: (verificationId) {
-              if (!mounted) return;
-              setState(() {
-                _phoneVerificationId = verificationId;
-                _phoneCodeSent = true;
-                _phoneSending = false;
-                _phoneMessage = 'Code SMS envoyé';
-              });
-            },
-            onAutoVerified: (firebaseIdToken) {
-              unawaited(_confirmAutoVerifiedPhone(firebaseIdToken));
-            },
-            onError: (message) {
-              if (!mounted) return;
-              setState(() {
-                _phoneSending = false;
-                _phoneMessage = message;
-              });
-            },
+      await _startAutomaticOtpListening();
+      await ref.read(authNotifierProvider.notifier).sendSmsOtp();
+      if (!mounted) return;
+      final error = ref.read(authNotifierProvider).whenOrNull(
+            failure: (message) => message,
           );
+      if (error != null) {
+        setState(() => _phoneMessage = error);
+        return;
+      }
+      setState(() {
+        _phoneCodeSent = true;
+        _otpRequestsThisSession++;
+        _phoneMessage =
+            'Code SMS envoyé. Il peut être proposé automatiquement par ton téléphone.';
+      });
+      _startOtpCooldown();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _phoneSending = false;
         _phoneMessage = e.toString().replaceFirst('Exception: ', '');
       });
+    } finally {
+      if (mounted) setState(() => _phoneSending = false);
     }
   }
 
-  Future<void> _confirmAutoVerifiedPhone(String firebaseIdToken) async {
-    await ref
-        .read(authNotifierProvider.notifier)
-        .confirmFirebasePhone(firebaseIdToken);
-    if (!mounted) return;
-    final error = ref.read(authNotifierProvider).whenOrNull(
-          failure: (message) => message,
-        );
-    setState(() {
-      _phoneSending = false;
-      _phoneMessage = error ?? 'Numéro vérifié automatiquement';
-    });
-  }
-
-  Future<void> _verifyFirebasePhoneCode() async {
-    final verificationId = _phoneVerificationId;
+  Future<void> _verifySmsOtp() async {
+    if (_phoneVerifying) return;
     final code = _otpController.text.trim();
-    if (verificationId == null || verificationId.isEmpty) {
+    if (!_phoneCodeSent) {
       setState(() => _phoneMessage = 'Demande d’abord un code SMS');
       return;
     }
-    if (code.length < 6) {
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       setState(() => _phoneMessage = 'Saisis le code SMS à 6 chiffres');
       return;
     }
 
     setState(() {
-      _phoneSending = true;
+      _phoneVerifying = true;
       _phoneMessage = null;
     });
 
     try {
-      final firebaseIdToken =
-          await ref.read(firebasePhoneAuthServiceProvider).verifyCode(
-                verificationId: verificationId,
-                smsCode: code,
-              );
-      await ref
-          .read(authNotifierProvider.notifier)
-          .confirmFirebasePhone(firebaseIdToken);
+      await ref.read(authNotifierProvider.notifier).verifySmsOtp(code);
       if (!mounted) return;
       final error = ref.read(authNotifierProvider).whenOrNull(
             failure: (message) => message,
           );
       setState(() {
-        _phoneSending = false;
         _phoneMessage = error ?? 'Numéro vérifié';
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _phoneSending = false;
         _phoneMessage = e.toString().replaceFirst('Exception: ', '');
       });
+    } finally {
+      if (mounted) setState(() => _phoneVerifying = false);
     }
   }
 
@@ -311,6 +344,15 @@ class _AccountVerificationPageState
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Si tu ne trouves pas le message, vérifie aussi le dossier spam ou courrier indésirable.',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                              height: 1.35,
+                            ),
+                          ),
                           if (_emailMessage != null) ...[
                             const SizedBox(height: 10),
                             Text(
@@ -350,32 +392,50 @@ class _AccountVerificationPageState
                     ? user!.phoneNumber!
                     : 'Aucun numéro renseigné',
                 verified: user?.phoneVerified ?? false,
-                actionLabel:
-                    _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS',
+                actionLabel: _otpActionLabel,
                 isLoading: _phoneSending,
-                onPressed: () => _sendFirebasePhoneCode(user?.phoneNumber),
+                onPressed: _canRequestOtp
+                    ? () => _sendSmsOtp(user?.phoneNumber)
+                    : null,
                 child: (user?.phoneVerified ?? false)
                     ? null
                     : Column(
                         children: [
                           const SizedBox(height: 16),
-                          TextField(
-                            controller: _otpController,
-                            keyboardType: TextInputType.number,
-                            maxLength: 6,
-                            decoration: InputDecoration(
-                              counterText: '',
-                              hintText: 'Code SMS',
-                              filled: true,
-                              fillColor: Colors.white,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: AppColors.primary,
-                                  width: 2,
+                          AutofillGroup(
+                            child: TextField(
+                              controller: _otpController,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(6),
+                              ],
+                              maxLength: 6,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              onChanged: (value) {
+                                if (value.length == 6) {
+                                  TextInput.finishAutofillContext();
+                                  unawaited(_verifySmsOtp());
+                                }
+                              },
+                              onSubmitted: (_) => _verifySmsOtp(),
+                              decoration: InputDecoration(
+                                counterText: '',
+                                hintText: 'Code SMS',
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.primary,
+                                    width: 2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -385,9 +445,7 @@ class _AccountVerificationPageState
                             width: double.infinity,
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: _phoneSending
-                                  ? null
-                                  : _verifyFirebasePhoneCode,
+                              onPressed: _phoneVerifying ? null : _verifySmsOtp,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: AppColors.accent,
@@ -395,7 +453,7 @@ class _AccountVerificationPageState
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
-                              child: _phoneSending
+                              child: _phoneVerifying
                                   ? const SizedBox.square(
                                       dimension: 20,
                                       child: CircularProgressIndicator(
@@ -422,6 +480,17 @@ class _AccountVerificationPageState
                               ),
                             ),
                           ],
+                          const SizedBox(height: 8),
+                          Text(
+                            'Maximum $_maxOtpRequestsPerHour codes par heure, avec 60 secondes entre deux envois. '
+                            'Demandes effectuées ici : $_otpRequestsThisSession/$_maxOtpRequestsPerHour.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                              height: 1.35,
+                            ),
+                          ),
                         ],
                       ),
               ),
@@ -683,7 +752,7 @@ class _VerificationStepCard extends StatelessWidget {
   final bool verified;
   final String actionLabel;
   final bool isLoading;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Widget? child;
 
   const _VerificationStepCard({

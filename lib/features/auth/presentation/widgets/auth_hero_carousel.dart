@@ -61,10 +61,23 @@ class _AuthHeroCarouselState extends State<AuthHeroCarousel> {
       children: [
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 700),
-          child: Image.asset(
-            slide.image,
+          layoutBuilder: (currentChild, previousChildren) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            );
+          },
+          child: SizedBox.expand(
             key: ValueKey(slide.image),
-            fit: BoxFit.cover,
+            child: Image.asset(
+              slide.image,
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.high,
+            ),
           ),
         ),
         DecoratedBox(
