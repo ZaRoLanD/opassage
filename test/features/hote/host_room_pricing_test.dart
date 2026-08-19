@@ -3,6 +3,36 @@ import 'package:opassage/features/hote/domain/models/host_models.dart';
 
 void main() {
   group('HostRoom displayPricings', () {
+    test('cardFeatures conserve uniquement les cinq équipements du mockup', () {
+      final room = HostRoom.fromJson({
+        'id': 'room-1',
+        'name': 'Suite',
+        'establishmentName': 'Résidence test',
+        'capacity': 2,
+        'isAvailable': true,
+        'isSponsored': true,
+        'features': [
+          {'featureName': 'Wi-Fi'},
+          {'featureName': 'Climatisation'},
+          {'featureName': 'Télévision'},
+          {'featureName': 'Douche', 'featureOptionValue': 'Italienne'},
+          {
+            'featureName': 'Type de lit',
+            'featureOptionValue': 'Lit double',
+          },
+          {'featureName': 'Mini-bar'},
+        ],
+        'pricings': const [],
+      });
+
+      expect(room.isSponsored, isTrue);
+      expect(
+        room.cardFeatures,
+        ['Wi-Fi', 'Climatisation', 'TV', 'Douche', 'Lit double'],
+      );
+      expect(room.cardFeatures, isNot(contains('Mini-bar')));
+    });
+
     test('affiche la premiere heure pour une chambre repos', () {
       final room = _room([
         _pricing(type: 'REPOS', duration: 2, price: 900),

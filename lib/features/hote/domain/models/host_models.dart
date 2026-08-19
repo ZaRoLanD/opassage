@@ -335,6 +335,7 @@ class HostRoom {
   final String? neighborhood;
   final int capacity;
   final bool isAvailable;
+  final bool isSponsored;
   final String? description;
   final String? coverPhotoUrl;
   final List<String> features;
@@ -351,6 +352,7 @@ class HostRoom {
     this.neighborhood,
     required this.capacity,
     required this.isAvailable,
+    this.isSponsored = false,
     this.description,
     this.coverPhotoUrl,
     required this.features,
@@ -362,7 +364,7 @@ class HostRoom {
   factory HostRoom.fromJson(Map<String, dynamic> json) {
     final photos =
         (json['photos'] as List?)?.whereType<Map<String, dynamic>>().toList() ??
-            const [];
+            <Map<String, dynamic>>[];
     photos.sort((a, b) => ((a['displayOrder'] as num?)?.toInt() ?? 0)
         .compareTo((b['displayOrder'] as num?)?.toInt() ?? 0));
 
@@ -375,13 +377,18 @@ class HostRoom {
       neighborhood: json['neighborhood'] as String?,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,
       isAvailable: json['isAvailable'] as bool? ?? true,
+      isSponsored: json['isSponsored'] as bool? ?? false,
       description: json['description'] as String?,
       coverPhotoUrl:
           photos.isNotEmpty ? photos.first['photoUrl'] as String? : null,
       features: (json['features'] as List?)
               ?.whereType<Map<String, dynamic>>()
-              .map((f) => f['featureName'] as String? ?? '')
+              .expand((feature) => [
+                    feature['featureName']?.toString() ?? '',
+                    feature['featureOptionValue']?.toString() ?? '',
+                  ])
               .where((name) => name.isNotEmpty)
+              .toSet()
               .toList() ??
           const [],
       pricings: (json['pricings'] as List?)
@@ -416,6 +423,42 @@ class HostRoom {
 
     if (primary.pricingType == 'HALF_DAY') return matching;
     return [matching.first];
+  }
+
+  /// Les seuls équipements mis en avant dans le card de la liste hôte.
+  /// Une option (par exemple « Lit double ») est traitée comme un équipement
+  /// affichable au même titre que le nom principal de la caractéristique.
+  List<String> get cardFeatures {
+    const allowed = <String, Set<String>>{
+      'Wi-Fi': {'wifi', 'wi fi'},
+      'Climatisation': {
+        'climatisation',
+        'climatiseur',
+        'air conditionne',
+      },
+      'TV': {'tv', 'television', 'televiseur'},
+      'Douche': {'douche'},
+      'Lit double': {'lit double'},
+    };
+    final normalized = features.map(_normalizeFeatureLabel).toSet();
+
+    return allowed.entries
+        .where((entry) => entry.value.any(normalized.contains))
+        .map((entry) => entry.key)
+        .toList(growable: false);
+  }
+
+  static String _normalizeFeatureLabel(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[éèêë]'), 'e')
+        .replaceAll(RegExp(r'[àâä]'), 'a')
+        .replaceAll(RegExp(r'[îï]'), 'i')
+        .replaceAll(RegExp(r'[ôö]'), 'o')
+        .replaceAll(RegExp(r'[ùûü]'), 'u')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
   }
 }
 

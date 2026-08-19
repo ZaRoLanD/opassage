@@ -434,8 +434,12 @@ class _RoomCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ImageUrl.resolve(room.coverPhotoUrl);
     final displayPricings = room.displayPricings;
+    final cardFeatures = room.cardFeatures;
     final location =
         [room.neighborhood, room.city].whereType<String>().join(', ');
+    final imageWidth = (MediaQuery.sizeOf(context).width * 0.48)
+        .clamp(175.0, 190.0)
+        .toDouble();
 
     return Dismissible(
       key: ValueKey('host-room-${room.id}'),
@@ -458,7 +462,7 @@ class _RoomCard extends ConsumerWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: SizedBox(
-                    width: 165,
+                    width: imageWidth,
                     child: AspectRatio(
                       aspectRatio: 0.78,
                       child: photo != null
@@ -472,15 +476,15 @@ class _RoomCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 SizedBox(
-                  width: 165,
+                  width: imageWidth,
                   child: Text(
                     room.establishmentName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppColors.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
                     ),
                   ),
                 ),
@@ -547,31 +551,18 @@ class _RoomCard extends ConsumerWidget {
                       ),
                     ),
                   const SizedBox(height: 8),
-                  if (room.features.isNotEmpty)
+                  if (cardFeatures.isNotEmpty)
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
-                      children: room.features
-                          .take(5)
+                      children: cardFeatures
                           .map(
-                            (f) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                f,
-                                style: const TextStyle(
-                                  color: AppColors.accent,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                            (feature) => _RoomCardBadge(
+                              label: feature,
+                              icon: _iconForCardFeature(feature),
                             ),
                           )
-                          .toList(),
+                          .toList(growable: false),
                     ),
                   const SizedBox(height: 8),
                   Text(
@@ -583,36 +574,47 @@ class _RoomCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () =>
-                            context.push(AppRoutes.hoteRoomDetailPath(room.id)),
-                        icon: const Icon(Icons.help_outline, size: 16),
-                        label: const Text('Détails'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (room.isSponsored) ...[
+                          const _RoomCardBadge(
+                            label: 'Sponsorisé',
+                            icon: Icons.star_rounded,
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            context.push(AppRoutes.hoteEditRoomPath(room.id)),
-                        icon: const Icon(Icons.edit_note, size: 18),
-                        label: const Text('Modifier'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                          const SizedBox(width: 2),
+                        ],
+                        TextButton.icon(
+                          onPressed: () => context
+                              .push(AppRoutes.hoteRoomDetailPath(room.id)),
+                          icon: const Icon(Icons.help_outline, size: 16),
+                          label: const Text('Détails'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                      ),
-                    ],
+                        TextButton.icon(
+                          onPressed: () =>
+                              context.push(AppRoutes.hoteEditRoomPath(room.id)),
+                          icon: const Icon(Icons.edit_note, size: 18),
+                          label: const Text('Modifier'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            textStyle: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -669,6 +671,48 @@ class _RoomCard extends ConsumerWidget {
     }
   }
 }
+
+class _RoomCardBadge extends StatelessWidget {
+  final String label;
+  final IconData icon;
+
+  const _RoomCardBadge({required this.label, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.accent),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.accent,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData _iconForCardFeature(String feature) => switch (feature) {
+      'Wi-Fi' => Icons.wifi_rounded,
+      'Climatisation' => Icons.ac_unit_rounded,
+      'TV' => Icons.tv_rounded,
+      'Douche' => Icons.shower_rounded,
+      'Lit double' => Icons.bed_rounded,
+      _ => Icons.check_rounded,
+    };
 
 class _PhotoFallback extends StatelessWidget {
   const _PhotoFallback();
