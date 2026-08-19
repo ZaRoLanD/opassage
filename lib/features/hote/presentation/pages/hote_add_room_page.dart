@@ -190,7 +190,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                       maxLines: 7,
                     ),
                     const SizedBox(height: 24),
-                    _SectionTitle(title: 'Type de tarification'),
+                    _SectionTitle(title: 'Mode de commande'),
                     const SizedBox(height: 12),
                     _PricingTypeSelect(
                       value: _pricingType,

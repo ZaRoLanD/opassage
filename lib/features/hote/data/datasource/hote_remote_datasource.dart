@@ -172,7 +172,7 @@ class HoteRemoteDatasource {
   }
 
   Future<Map<String, dynamic>> getEstablishment(String id) async {
-    final response = await _dio.get('/establishments/$id');
+    final response = await _dio.get('/establishments/$id/manage');
     return _unwrap(response, 'Residence indisponible');
   }
 
@@ -182,6 +182,11 @@ class HoteRemoteDatasource {
   ) async {
     final response = await _dio.put('/establishments/$id', data: payload);
     return _unwrap(response, 'Modification impossible');
+  }
+
+  Future<Map<String, dynamic>> resubmitEstablishment(String id) async {
+    final response = await _dio.put('/establishments/$id/resubmit');
+    return _unwrap(response, 'Resoumission impossible');
   }
 
   Future<void> deleteEstablishment(String id) async {

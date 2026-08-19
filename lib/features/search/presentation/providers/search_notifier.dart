@@ -177,10 +177,10 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   // ── Autocomplétion ────────────────────────────
 
-  Future<void> searchLocations(String query) async {
+  Future<bool> searchLocations(String query) async {
     if (query.trim().length < 2) {
       state = state.copyWith(clearSuggestions: true);
-      return;
+      return false;
     }
     state = state.copyWith(isLoadingSuggestions: true);
     try {
@@ -189,11 +189,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
         suggestions: suggestions,
         isLoadingSuggestions: false,
       );
+      return true;
     } catch (_) {
       state = state.copyWith(
         isLoadingSuggestions: false,
         clearSuggestions: true,
       );
+      return false;
     }
   }
 

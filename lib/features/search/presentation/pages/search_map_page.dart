@@ -10,12 +10,18 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/location_service.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
+import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
 
 class SearchMapPage extends ConsumerStatefulWidget {
-  const SearchMapPage({super.key});
+  final String title;
+
+  const SearchMapPage({
+    super.key,
+    this.title = 'Résultats de recherche',
+  });
 
   @override
   ConsumerState<SearchMapPage> createState() => _SearchMapPageState();
@@ -217,6 +223,17 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     );
   }
 
+  void _onBottomNavigationTap(int index) {
+    final route = switch (index) {
+      1 => AppRoutes.orders,
+      2 => AppRoutes.history,
+      3 => AppRoutes.favorites,
+      4 => AppRoutes.profile,
+      _ => AppRoutes.home,
+    };
+    context.go(route);
+  }
+
   @override
   Widget build(BuildContext context) {
     final searchState = ref.watch(searchNotifierProvider);
@@ -243,6 +260,10 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
+        bottomNavigationBar: HomeBottomNavBar(
+          currentIndex: 0,
+          onTap: _onBottomNavigationTap,
+        ),
         body: Stack(
           children: [
             // ── Carte ─────────────────────────────
@@ -276,14 +297,14 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                   ),
                   MarkerLayer(
                     markers: [
+                      if (searchState.userPosition != null)
+                        _buildUserLocationMarker(searchState.userPosition!),
                       ...searchState.establishments
                           .where((e) => e.hasCoordinates)
                           .map((e) => _buildMarker(
                                 e,
                                 searchState.selectedEstablishment?.id == e.id,
                               )),
-                      if (searchState.userPosition != null)
-                        _buildUserLocationMarker(searchState.userPosition!),
                     ],
                   ),
                 ],
@@ -322,23 +343,41 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
             Positioned(
               top: MediaQuery.paddingOf(context).top + 12,
               left: 16,
+              right: 16,
               child: Material(
                 color: AppColors.white,
                 elevation: 4,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back),
-                  color: AppColors.primary,
-                  tooltip: 'Retour',
+                borderRadius: BorderRadius.circular(18),
+                child: SizedBox(
+                  height: 56,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back),
+                        color: AppColors.primary,
+                        tooltip: 'Retour',
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                  ),
                 ),
               ),
             ),
 
-            // ── Suggestions ───────────────────────
-            // ── Loader suggestions ────────────────
-            // ── Barre résultats ───────────────────
-            // ── Bottom sheet établissement ─────────
             if (searchState.selectedEstablishment != null)
               Positioned(
                 left: 0,
@@ -355,6 +394,11 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                   ),
                 ),
               ),
+
+            // ── Suggestions ───────────────────────
+            // ── Loader suggestions ────────────────
+            // ── Barre résultats ───────────────────
+            // ── Bottom sheet établissement ─────────
           ],
         ),
       ),
@@ -383,29 +427,15 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     return Marker(
       point: position,
       width: 44,
-      height: 44,
+      height: 50,
+      alignment: Alignment.bottomCenter,
       child: Semantics(
         label: 'Votre position',
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primary, width: 3),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(7),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
+        child: const Icon(
+          Icons.location_pin,
+          color: Colors.red,
+          size: 46,
+          shadows: [Shadow(color: Colors.black38, blurRadius: 6)],
         ),
       ),
     );

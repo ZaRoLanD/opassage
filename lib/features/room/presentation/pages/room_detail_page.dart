@@ -770,12 +770,7 @@ class _EstablishmentDescriptionSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            ...grouped.entries.map(
-              (entry) => _FeatureCategory(
-                category: entry.key,
-                features: entry.value,
-              ),
-            ),
+            _ExpandableFeatureGroups(grouped: grouped),
           ],
           if ((room.establishmentDescription == null ||
                   room.establishmentDescription!.trim().isEmpty) &&
@@ -831,12 +826,7 @@ class _AccommodationDescriptionSection extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            ...grouped.entries.map(
-              (entry) => _FeatureCategory(
-                category: entry.key,
-                features: entry.value,
-              ),
-            ),
+            _ExpandableFeatureGroups(grouped: grouped),
           ],
           if ((room.description == null || room.description!.trim().isEmpty) &&
               grouped.isEmpty)
@@ -1106,6 +1096,107 @@ class _FeatureCategory extends StatelessWidget {
           _TwoColumnList(labels: labels),
         ],
       ),
+    );
+  }
+}
+
+class _ExpandableFeatureGroups extends StatefulWidget {
+  static const collapsedItemCount = 6;
+
+  final Map<String, List<RoomFeature>> grouped;
+
+  const _ExpandableFeatureGroups({required this.grouped});
+
+  @override
+  State<_ExpandableFeatureGroups> createState() =>
+      _ExpandableFeatureGroupsState();
+}
+
+class _ExpandableFeatureGroupsState extends State<_ExpandableFeatureGroups> {
+  bool _expanded = false;
+
+  int get _totalItemCount => widget.grouped.values.fold<int>(
+        0,
+        (total, features) =>
+            total +
+            features.map((feature) => feature.featureName).toSet().length,
+      );
+
+  Map<String, List<RoomFeature>> get _visibleGroups {
+    if (_expanded ||
+        _totalItemCount <= _ExpandableFeatureGroups.collapsedItemCount) {
+      return widget.grouped;
+    }
+
+    var remaining = _ExpandableFeatureGroups.collapsedItemCount;
+    final visible = <String, List<RoomFeature>>{};
+
+    for (final entry in widget.grouped.entries) {
+      if (remaining == 0) break;
+
+      final visibleNames = <String>{};
+      for (final feature in entry.value) {
+        if (visibleNames.contains(feature.featureName)) continue;
+        if (remaining == 0) break;
+        visibleNames.add(feature.featureName);
+        remaining--;
+      }
+
+      if (visibleNames.isNotEmpty) {
+        visible[entry.key] = entry.value
+            .where((feature) => visibleNames.contains(feature.featureName))
+            .toList(growable: false);
+      }
+    }
+
+    return visible;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canExpand =
+        _totalItemCount > _ExpandableFeatureGroups.collapsedItemCount;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: _visibleGroups.entries
+                .map(
+                  (entry) => _FeatureCategory(
+                    category: entry.key,
+                    features: entry.value,
+                  ),
+                )
+                .toList(growable: false),
+          ),
+        ),
+        if (canExpand)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _expanded = !_expanded),
+              icon: Icon(
+                _expanded ? Icons.expand_less : Icons.expand_more,
+                color: AppColors.primary,
+              ),
+              label: Text(_expanded ? 'Voir moins' : 'Voir plus'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                padding: EdgeInsets.zero,
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

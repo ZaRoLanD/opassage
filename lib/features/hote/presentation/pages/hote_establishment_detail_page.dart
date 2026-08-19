@@ -57,7 +57,10 @@ class HoteEstablishmentDetailPage extends ConsumerWidget {
         ),
         data: (item) => _DetailScaffold(
           establishment: item,
-          body: _DetailContent(establishment: item),
+          body: _DetailContent(
+            establishment: item,
+            onResubmit: () => _resubmit(context, ref, item),
+          ),
         ),
       ),
     );
@@ -74,6 +77,33 @@ class HoteEstablishmentDetailPage extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => _EditEstablishmentSheet(establishment: establishment),
     );
+  }
+
+  Future<void> _resubmit(
+    BuildContext context,
+    WidgetRef ref,
+    HostEstablishment establishment,
+  ) async {
+    try {
+      await ref
+          .read(hoteRepositoryProvider)
+          .resubmitEstablishment(establishment.id);
+      ref.invalidate(hoteEstablishmentDetailProvider(establishment.id));
+      ref.invalidate(hoteEstablishmentsProvider);
+      if (context.mounted) {
+        ToastService.success(
+          context,
+          'Établissement resoumis pour validation',
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ToastService.error(
+          context,
+          hoteFriendlyError(error, fallback: 'Resoumission impossible'),
+        );
+      }
+    }
   }
 }
 
@@ -115,8 +145,12 @@ class _DetailScaffold extends StatelessWidget {
 
 class _DetailContent extends StatelessWidget {
   final HostEstablishment establishment;
+  final VoidCallback onResubmit;
 
-  const _DetailContent({required this.establishment});
+  const _DetailContent({
+    required this.establishment,
+    required this.onResubmit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -130,6 +164,31 @@ class _DetailContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _StatusRow(establishment: establishment),
+        if (establishment.validationStatus == 'REVISION_REQUIRED') ...[
+          const SizedBox(height: 14),
+          _InfoCard(
+            title: 'Corrections demandées',
+            children: [
+              Text(
+                establishment.validationComment ??
+                    'Notre équipe demande une mise à jour de cette fiche.',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onResubmit,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Resoumettre après correction'),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         _InfoCard(
           children: [
@@ -542,6 +601,7 @@ class _StatusRow extends StatelessWidget {
     final color = switch (status) {
       'APPROVED' || 'VALIDATED' => const Color(0xFF2E7D32),
       'REJECTED' => const Color(0xFFE90B2F),
+      'REVISION_REQUIRED' => const Color(0xFFB06A00),
       _ => AppColors.primary,
     };
     return Row(
@@ -688,6 +748,7 @@ String _typeLabel(String? type) => switch (type) {
 String _statusLabel(String status) => switch (status) {
       'APPROVED' || 'VALIDATED' => 'Validee',
       'REJECTED' => 'Rejetee',
+      'REVISION_REQUIRED' => 'Corrections demandees',
       'PENDING' => 'En attente',
       _ => status,
     };

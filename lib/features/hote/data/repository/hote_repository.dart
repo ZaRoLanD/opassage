@@ -93,6 +93,11 @@ class HoteRepository {
         await _datasource.updateEstablishment(id, payload),
       );
 
+  Future<HostEstablishment> resubmitEstablishment(String id) async =>
+      HostEstablishment.fromJson(
+        await _datasource.resubmitEstablishment(id),
+      );
+
   Future<void> deleteEstablishment(String id) =>
       _datasource.deleteEstablishment(id);
 

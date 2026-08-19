@@ -251,14 +251,21 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       _hiddenReservationIds.add(reservation.id);
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
       SnackBar(
         content: const Text('Réservation cachée de vos listes'),
+        duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Annuler',
           onPressed: () => _restoreReservation(reservation),
         ),
       ),
+    );
+    Future<void>.delayed(
+      const Duration(seconds: 4),
+      controller.close,
     );
   }
 

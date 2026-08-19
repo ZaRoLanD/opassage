@@ -25,6 +25,7 @@ class SearchPage extends ConsumerStatefulWidget {
 }
 
 class _SearchPageState extends ConsumerState<SearchPage> {
+  static const _minimumBudget = 2000.0;
   static const _radiusOptions = [2.0, 5.0, 10.0, 15.0, 20.0];
   static const _budgetOptions = <double?>[
     5000,
@@ -47,8 +48,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   int? _minimumRoomCount;
   bool _isSubmitting = false;
   bool _isInitializing = false;
+  String? _completedCommuneQuery;
 
   bool get _isCriteriaSearch => widget.initialType != null;
+
+  bool get _hasInvalidBudgetInput {
+    final value = _budgetController.text.trim();
+    if (value.isEmpty) return false;
+    final amount = double.tryParse(value.replaceAll(' ', ''));
+    return amount == null || amount < _minimumBudget;
+  }
 
   @override
   void initState() {
@@ -129,8 +138,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void _onCommuneChanged(String value) {
     if (_selectedLocation?.displayName != value) _selectedLocation = null;
     _communeDebounce?.cancel();
-    _communeDebounce = Timer(const Duration(milliseconds: 350), () {
-      ref.read(searchNotifierProvider.notifier).searchLocations(value);
+    setState(() => _completedCommuneQuery = null);
+    final query = value.trim();
+    _communeDebounce = Timer(const Duration(milliseconds: 350), () async {
+      final completed = await ref
+          .read(searchNotifierProvider.notifier)
+          .searchLocations(query);
+      if (!mounted || _communeController.text.trim() != query) return;
+      setState(() => _completedCommuneQuery = completed ? query : null);
     });
   }
 
@@ -138,6 +153,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     setState(() {
       _selectedLocation = location;
       _communeController.text = location.displayName;
+      _completedCommuneQuery = null;
     });
     ref.read(searchNotifierProvider.notifier).clearSuggestions();
     FocusScope.of(context).unfocus();
@@ -145,6 +161,28 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
+
+    if (_hasInvalidBudgetInput) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Le montant minimum est de 2 000 F CFA.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (_isCriteriaSearch &&
+        _communeController.text.trim().isNotEmpty &&
+        _selectedLocation == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sélectionne une commune parmi les propositions.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isSubmitting = true);
     final notifier = ref.read(searchNotifierProvider.notifier);
@@ -193,7 +231,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
       return;
     }
-    context.push(AppRoutes.searchMap);
+    context.push(
+      AppRoutes.searchMap,
+      extra: _isCriteriaSearch
+          ? 'Résultats de recherche'
+          : 'Rechercher près de moi',
+    );
   }
 
   @override
@@ -328,6 +371,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: InputDecoration(
               hintText: 'Saisir un montant',
+              helperText: 'Minimum 2 000 F CFA',
+              errorText: _hasInvalidBudgetInput
+                  ? 'Le montant doit être au moins de 2 000 F CFA'
+                  : null,
               suffixText: 'F CFA',
               prefixIcon: const Icon(
                 Icons.payments_outlined,
@@ -340,17 +387,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               focusedBorder: _fieldBorder(AppColors.primary, width: 1.5),
             ),
           ),
-          if (_maxBudget != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Chambres entre ${_formatAmount(_maxBudget! * 0.7)} et ${_formatAmount(_maxBudget!)}',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
         ],
       ),
       bottomNavigationBar: SafeArea(
@@ -456,7 +492,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
                   const SizedBox(height: 2),
                   const Text(
-                    'Affinez votre recherche pour réserver',
+                    'Affine ta recherche pour réserver',
                     style: TextStyle(
                       color: AppColors.primary,
                       fontSize: 16,
@@ -464,32 +500,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = (constraints.maxWidth - 10) / 2;
-                      return Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: const [
-                          PricingFilter.repos,
-                          PricingFilter.halfDay,
-                          PricingFilter.courtLong,
-                        ]
-                            .map(
-                              (pricing) => SizedBox(
-                                width: width,
-                                child: _StayChoice(
-                                  label: _pricingLabel(pricing),
-                                  icon: pricing.icon,
-                                  selected: _pricing == pricing,
-                                  onTap: () => setState(() => _pricing =
-                                      _pricing == pricing ? null : pricing),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      );
-                    },
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: const [
+                      PricingFilter.repos,
+                      PricingFilter.halfDay,
+                      PricingFilter.courtLong,
+                    ]
+                        .map(
+                          (pricing) => _StayChoice(
+                            label: _pricingLabel(pricing),
+                            icon: pricing.icon,
+                            selected: _pricing == pricing,
+                            onTap: () => setState(() => _pricing =
+                                _pricing == pricing ? null : pricing),
+                          ),
+                        )
+                        .toList(),
                   ),
                   const SizedBox(height: 22),
                   const _SectionTitle(
@@ -537,10 +565,25 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         },
                       ),
                     ),
+                  if (_completedCommuneQuery != null &&
+                      !searchState.isLoadingSuggestions &&
+                      searchState.suggestions.isEmpty &&
+                      _selectedLocation == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Aucune commune trouvée pour « $_completedCommuneQuery ».',
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 20),
                   const _SectionTitle(
                     title: 'Budget',
-                    subtitle: 'La recherche couvre 70 % à 100 % du montant',
+                    subtitle: 'Choisissez ou saisissez un montant',
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -566,6 +609,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: InputDecoration(
                       hintText: 'Saisir un montant',
+                      helperText: 'Minimum 2 000 F CFA',
+                      errorText: _hasInvalidBudgetInput
+                          ? 'Le montant doit être au moins de 2 000 F CFA'
+                          : null,
                       suffixText: 'F CFA',
                       prefixIcon: const Icon(
                         Icons.payments_outlined,
@@ -579,17 +626,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           _fieldBorder(AppColors.primary, width: 1.5),
                     ),
                   ),
-                  if (_maxBudget != null) ...[
-                    const SizedBox(height: 7),
-                    Text(
-                      'De ${_formatAmount(_maxBudget! * 0.7)} à ${_formatAmount(_maxBudget!)}',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
                   if (_type == 'RESIDENCE_MEUBLEE') ...[
                     const SizedBox(height: 20),
                     const _SectionTitle(
@@ -663,7 +699,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   static String _pricingLabel(PricingFilter pricing) {
     return switch (pricing) {
-      PricingFilter.repos => 'À l’heure',
+      PricingFilter.repos => 'Repos / Dayuse',
       PricingFilter.halfDay => 'Demi-journée',
       PricingFilter.courtLong => 'Court / long séjour',
     };
@@ -709,11 +745,11 @@ class _NearbyPreviewMap extends StatelessWidget {
             ),
             MarkerLayer(
               markers: [
+                if (userPosition != null) _userMarker(userPosition!),
                 ...establishments
                     .where((establishment) => establishment.hasCoordinates)
                     .take(6)
                     .map(_establishmentMarker),
-                if (userPosition != null) _userMarker(userPosition!),
               ],
             ),
           ],
@@ -804,20 +840,15 @@ class _NearbyPreviewMap extends StatelessWidget {
     return Marker(
       point: position,
       width: 42,
-      height: 42,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.primary, width: 3),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 7)],
-        ),
-        padding: const EdgeInsets.all(7),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            shape: BoxShape.circle,
-          ),
+      height: 48,
+      alignment: Alignment.bottomCenter,
+      child: Semantics(
+        label: 'Votre position',
+        child: const Icon(
+          Icons.location_pin,
+          color: Colors.red,
+          size: 44,
+          shadows: [Shadow(color: Colors.black38, blurRadius: 6)],
         ),
       ),
     );
@@ -890,21 +921,16 @@ class _ChoiceTile extends StatelessWidget {
         height: 74,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          color: selected ? AppColors.primary : AppColors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected
-                ? AppColors.accent
-                : AppColors.white.withValues(alpha: 0.35),
-            width: selected ? 1.5 : 1,
-          ),
+          border: Border.all(color: AppColors.accent, width: 1.5),
         ),
         child: Row(
           children: [
             Icon(
               icon,
               size: 25,
-              color: selected ? AppColors.accent : AppColors.white,
+              color: selected ? AppColors.accent : AppColors.primary,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -912,7 +938,7 @@ class _ChoiceTile extends StatelessWidget {
                 label,
                 maxLines: 2,
                 style: TextStyle(
-                  color: selected ? AppColors.accent : AppColors.white,
+                  color: selected ? AppColors.accent : AppColors.primary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -947,39 +973,33 @@ class _StayChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(24),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        width: 156,
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.primary,
-          borderRadius: BorderRadius.circular(8),
+          color: selected ? AppColors.primary : AppColors.white,
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: selected
-                ? AppColors.accent
-                : AppColors.white.withValues(alpha: 0.35),
-            width: selected ? 1.5 : 1,
+            color: selected ? AppColors.primary : AppColors.accent,
+            width: 1.5,
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
               size: 23,
-              color: selected ? AppColors.accent : AppColors.white,
+              color: selected ? AppColors.accent : AppColors.primary,
             ),
             const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                style: TextStyle(
-                  color: selected ? AppColors.accent : AppColors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? AppColors.accent : AppColors.primary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],

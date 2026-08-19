@@ -118,6 +118,9 @@ class HostEstablishment {
   final String? address;
   final int? totalRooms;
   final String validationStatus;
+  final String? validationComment;
+  final String? validatedByName;
+  final DateTime? validatedAt;
   final bool isActive;
   final String? coverPhotoUrl;
   final List<String> photoUrls;
@@ -136,6 +139,9 @@ class HostEstablishment {
     this.address,
     this.totalRooms,
     required this.validationStatus,
+    this.validationComment,
+    this.validatedByName,
+    this.validatedAt,
     required this.isActive,
     this.coverPhotoUrl,
     this.photoUrls = const [],
@@ -166,6 +172,9 @@ class HostEstablishment {
       address: json['address'] as String?,
       totalRooms: (json['totalRooms'] as num?)?.toInt(),
       validationStatus: json['validationStatus'] as String? ?? 'PENDING',
+      validationComment: json['validationComment'] as String?,
+      validatedByName: json['validatedByName'] as String?,
+      validatedAt: DateTime.tryParse(json['validatedAt']?.toString() ?? ''),
       isActive: json['isActive'] as bool? ?? false,
       coverPhotoUrl: coverPhotoUrl,
       photoUrls: photoUrls,

@@ -464,7 +464,7 @@ class _RoomCard extends ConsumerWidget {
                   child: SizedBox(
                     width: imageWidth,
                     child: AspectRatio(
-                      aspectRatio: 0.78,
+                      aspectRatio: 0.92,
                       child: photo != null
                           ? Image.network(photo,
                               fit: BoxFit.cover,
@@ -595,7 +595,8 @@ class _RoomCard extends ConsumerWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.primary,
                             textStyle: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                           ),
@@ -608,7 +609,8 @@ class _RoomCard extends ConsumerWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: AppColors.primary,
                             textStyle: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                           ),

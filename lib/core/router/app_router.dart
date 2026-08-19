@@ -311,7 +311,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => slideTransition(
           context: context,
           state: state,
-          child: const SearchMapPage(),
+          child: SearchMapPage(
+            title: state.extra is String
+                ? state.extra as String
+                : 'Résultats de recherche',
+          ),
         ),
       ),
       GoRoute(
