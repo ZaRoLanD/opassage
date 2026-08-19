@@ -141,9 +141,10 @@ class OrderDetailPage extends ConsumerWidget {
         context,
         title: 'Réservation annulée',
         message: refundChoice == 'PROMO_CREDIT'
-            ? 'Ton paiement a été converti en crédit O\'Passage, '
+            ? 'Ton paiement est disponible en crédit O\'Passage, '
                 'utilisable pour une prochaine réservation.'
-            : 'Ton remboursement Mobile Money sera traité sous 72h.',
+            : 'La part payée par Mobile Money sera remboursée sous 72h. '
+                'Les crédits promo utilisés sont restitués séparément.',
       );
       if (!context.mounted) return;
       ref.invalidate(reservationDetailProvider(reservationId));
@@ -664,8 +665,7 @@ class _OrderDetailContent extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed:
-                        reservation.status == 'CONFIRMED' ? onCancel : null,
+                    onPressed: reservation.canRequestRefund ? onCancel : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       disabledBackgroundColor:

@@ -193,6 +193,9 @@ class ReservationRepository {
       durationValue: (j['durationValue'] as num?)?.toInt() ?? 1,
       checkInAt: _parseDateTime(j['checkInAt']),
       checkOutAt: _parseDateTime(j['checkOutAt']),
+      cancellationDeadlineAt: _parseNullableDateTime(
+        j['cancellationDeadlineAt'],
+      ),
       guestCount: (j['guestCount'] as num?)?.toInt() ?? 1,
       specialRequests: j['specialRequests']?.toString(),
       totalAmount: _toDouble(j['totalAmount']),

@@ -98,7 +98,9 @@ class RoomDetail {
   }
 
   String get cancellationLabel {
-    if (cancellationBeforeMinutes <= 0) return 'Non remboursable';
+    if (cancellationBeforeMinutes <= 0) {
+      return "Jusqu'à l'heure d'arrivée";
+    }
     if (cancellationBeforeMinutes >= 60) {
       return '${cancellationBeforeMinutes ~/ 60}h avant';
     }

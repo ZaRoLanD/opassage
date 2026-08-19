@@ -13,6 +13,7 @@ class Reservation {
   final int durationValue;
   final DateTime checkInAt;
   final DateTime checkOutAt;
+  final DateTime? cancellationDeadlineAt;
   final int guestCount;
   final String? specialRequests;
   final double totalAmount;
@@ -52,6 +53,7 @@ class Reservation {
     required this.durationValue,
     required this.checkInAt,
     required this.checkOutAt,
+    this.cancellationDeadlineAt,
     required this.guestCount,
     this.specialRequests,
     required this.totalAmount,
@@ -83,6 +85,12 @@ class Reservation {
       qrCodeToken != null &&
       qrCodeToken!.isNotEmpty &&
       qrCodeUsed != true;
+
+  bool get canRequestRefund {
+    if (status != 'CONFIRMED') return false;
+    final deadline = cancellationDeadlineAt;
+    return deadline != null && !DateTime.now().isAfter(deadline);
+  }
 
   String get statusLabel {
     switch (status) {
