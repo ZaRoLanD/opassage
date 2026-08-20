@@ -216,6 +216,12 @@ class _EstablishmentCard extends ConsumerWidget {
       establishment.neighborhood,
       establishment.city,
     ].whereType<String>().where((value) => value.trim().isNotEmpty).join(', ');
+    final validation = _EstablishmentValidationPresentation.fromStatus(
+      establishment.validationStatus,
+    );
+    final validationMessage = establishment.validationStatus == 'PENDING'
+        ? null
+        : establishment.validationComment?.trim();
 
     return Dismissible(
       key: ValueKey('host-establishment-${establishment.id}'),
@@ -285,6 +291,74 @@ class _EstablishmentCard extends ConsumerWidget {
                         color: AppColors.textSecondary,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: validation.backgroundColor,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: validation.color),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(validation.icon,
+                            size: 15, color: validation.color),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            validation.label,
+                            style: TextStyle(
+                              color: validation.color,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (validationMessage != null &&
+                      validationMessage.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: validation.backgroundColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: validation.color.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            validation.messageTitle,
+                            style: TextStyle(
+                              color: validation.color,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            validationMessage,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 12,
+                              height: 1.35,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -376,6 +450,59 @@ class _EstablishmentCard extends ConsumerWidget {
         ToastService.error(context, hoteFriendlyError(error));
       }
       return false;
+    }
+  }
+}
+
+class _EstablishmentValidationPresentation {
+  final String label;
+  final String messageTitle;
+  final Color color;
+  final Color backgroundColor;
+  final IconData icon;
+
+  const _EstablishmentValidationPresentation({
+    required this.label,
+    required this.messageTitle,
+    required this.color,
+    required this.backgroundColor,
+    required this.icon,
+  });
+
+  factory _EstablishmentValidationPresentation.fromStatus(String status) {
+    switch (status) {
+      case 'APPROVED':
+        return const _EstablishmentValidationPresentation(
+          label: 'Établissement approuvé',
+          messageTitle: 'Recommandation de l’équipe O’Passage',
+          color: Color(0xFF218739),
+          backgroundColor: Color(0xFFEAF7ED),
+          icon: Icons.verified_outlined,
+        );
+      case 'REVISION_REQUIRED':
+        return const _EstablishmentValidationPresentation(
+          label: 'Corrections demandées',
+          messageTitle: 'Corrections à effectuer',
+          color: Color(0xFFB46900),
+          backgroundColor: Color(0xFFFFF4DD),
+          icon: Icons.build_circle_outlined,
+        );
+      case 'REJECTED':
+        return const _EstablishmentValidationPresentation(
+          label: 'Établissement rejeté',
+          messageTitle: 'Motif du rejet',
+          color: Color(0xFFC62828),
+          backgroundColor: Color(0xFFFFEBEE),
+          icon: Icons.cancel_outlined,
+        );
+      default:
+        return const _EstablishmentValidationPresentation(
+          label: 'En attente de validation',
+          messageTitle: 'État de la demande',
+          color: Color(0xFF7A5A00),
+          backgroundColor: Color(0xFFFFF8E1),
+          icon: Icons.schedule_outlined,
+        );
     }
   }
 }
