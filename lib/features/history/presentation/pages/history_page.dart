@@ -703,10 +703,17 @@ class _ReservationCardStyle {
           pillForeground: AppColors.white,
         );
       case 'CANCELLED':
-      case 'EXPIRED':
         return const _ReservationCardStyle(
           label: 'Indisponible',
           icon: Icons.close,
+          background: AppColors.white,
+          pillBackground: Color(0xFFE90B2F),
+          pillForeground: AppColors.white,
+        );
+      case 'EXPIRED':
+        return const _ReservationCardStyle(
+          label: 'Annulée automatiquement',
+          icon: Icons.timer_off_outlined,
           background: AppColors.white,
           pillBackground: Color(0xFFE90B2F),
           pillForeground: AppColors.white,

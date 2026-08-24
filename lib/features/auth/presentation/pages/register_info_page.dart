@@ -34,6 +34,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   bool _acceptedPolicy = false;
   bool _policyError = false;
   String _completePhoneNumber = '';
+  String _phoneCountryIsoCode = 'CI';
 
   static const _policyLinkColor = Color(0xFFE90B2F);
 
@@ -220,9 +221,17 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                         ),
                         decoration: _inputDecoration('Téléphone'),
                         onChanged: (phone) {
+                          _phoneCountryIsoCode = phone.countryISOCode;
                           _completePhoneNumber = phone.number.trim().isEmpty
                               ? ''
-                              : phone.completeNumber;
+                              : phone.completeNumber.replaceAll(
+                                  RegExp(r'[\s().-]'),
+                                  '',
+                                );
+                        },
+                        onCountryChanged: (country) {
+                          _phoneCountryIsoCode = country.code;
+                          _completePhoneNumber = '';
                         },
                         validator: (_) => _phoneValidator(),
                       ),
@@ -432,6 +441,12 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     }
     if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
       return 'Numéro international invalide';
+    }
+    if (_phoneCountryIsoCode == 'CI' &&
+        !RegExp(
+          r'^\+225(?:01|05|07)\d{8}$',
+        ).hasMatch(_completePhoneNumber)) {
+      return 'Saisis les 10 chiffres du numéro ivoirien';
     }
     return null;
   }

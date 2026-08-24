@@ -47,8 +47,11 @@ class _HoteSponsorshipPageState extends ConsumerState<HoteSponsorshipPage> {
     return DateTime(now.year, now.month);
   }
 
-  SponsorshipPeriod get _periodKey =>
-      SponsorshipPeriod(year: _period.year, month: _period.month);
+  SponsorshipPeriod get _periodKey => SponsorshipPeriod(
+        year: _period.year,
+        month: _period.month,
+        roomId: _roomId,
+      );
 
   @override
   void initState() {
@@ -176,7 +179,10 @@ class _HoteSponsorshipPageState extends ConsumerState<HoteSponsorshipPage> {
                       submitting: _submitting,
                       onPreviousMonth: () => _changeMonth(-1),
                       onNextMonth: () => _changeMonth(1),
-                      onRoomChanged: (value) => setState(() => _roomId = value),
+                      onRoomChanged: (value) => setState(() {
+                        _roomId = value;
+                        _position = null;
+                      }),
                       onPositionChanged: (value) =>
                           setState(() => _position = value),
                       onProviderChanged: (value) =>
@@ -308,32 +314,38 @@ class _PurchaseForm extends ConsumerWidget {
         const SizedBox(height: 22),
         const _SectionLabel('POSITION'),
         const SizedBox(height: 8),
-        availability.when(
-          loading: () => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(color: AppColors.primary),
+        if (selectedRoomId == null)
+          const _EmptyLine(
+            'Sélectionne une chambre pour voir les positions disponibles '
+            'dans sa ville.',
+          )
+        else
+          availability.when(
+            loading: () => const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+            ),
+            error: (error, _) => _InlineError(
+              message:
+                  hoteFriendlyError(error, fallback: 'Positions indisponibles'),
+              onRetry: () =>
+                  ref.invalidate(sponsorshipAvailabilityProvider(periodKey)),
+            ),
+            data: (items) => Column(
+              children: items
+                  .map((item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _PositionTile(
+                          item: item,
+                          selected: item.position == selectedPosition,
+                          onTap: () => onPositionChanged(item.position),
+                        ),
+                      ))
+                  .toList(growable: false),
             ),
           ),
-          error: (error, _) => _InlineError(
-            message:
-                hoteFriendlyError(error, fallback: 'Positions indisponibles'),
-            onRetry: () =>
-                ref.invalidate(sponsorshipAvailabilityProvider(periodKey)),
-          ),
-          data: (items) => Column(
-            children: items
-                .map((item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _PositionTile(
-                        item: item,
-                        selected: item.position == selectedPosition,
-                        onTap: () => onPositionChanged(item.position),
-                      ),
-                    ))
-                .toList(growable: false),
-          ),
-        ),
         const SizedBox(height: 18),
         const _SectionLabel('PAIEMENT'),
         const SizedBox(height: 8),
@@ -421,12 +433,25 @@ class _PositionTile extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  'Position ${item.position}',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: enabled ? null : AppColors.textSecondary,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Position ${item.position}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: enabled ? null : AppColors.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      'Visible à ${item.targetCity}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Text(
@@ -534,6 +559,16 @@ class _HistoryTile extends StatelessWidget {
                   '${_months[item.month - 1]} ${item.year} · ${_fcfa.format(item.amount)} FCFA',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.scope == 'GLOBAL'
+                      ? 'Visibilité nationale'
+                      : 'Visible à ${item.targetCity}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),

@@ -41,7 +41,7 @@ class ReservationHistoryEntry {
       case 'REJECTED':
         return 'Refusée';
       case 'EXPIRED':
-        return 'Expirée';
+        return 'Annulée automatiquement';
       default:
         return status;
     }

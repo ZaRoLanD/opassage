@@ -384,6 +384,12 @@ class _ReservationCard extends StatelessWidget {
     final r = reservation;
     final photo = ImageUrl.resolve(r.roomCoverPhotoUrl);
     final pricing = pricingLabels[r.pricingType];
+    final location = [r.city, r.neighborhood]
+        .whereType<String>()
+        .where((value) => value.trim().isNotEmpty)
+        .join(', ');
+    final isResidence = r.establishmentType == 'RESIDENCE_MEUBLEE';
+    final features = r.roomFeatures.take(3).join(' · ');
 
     return GestureDetector(
       onTap: () => context.push(
@@ -393,12 +399,11 @@ class _ReservationCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.primary,
+          color: const Color(0xFFF2F1F4),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.primary),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.2),
+              color: AppColors.primary.withValues(alpha: 0.18),
               blurRadius: 12,
               offset: const Offset(0, 5),
             ),
@@ -437,42 +442,49 @@ class _ReservationCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: AppColors.accent,
+                                color: AppColors.primary,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,
                               ),
                             ),
                           ),
-                          if (pricing != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                pricing,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      _Bullet(r.roomName),
+                      if (pricing != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              pricing,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (pricing != null) const SizedBox(height: 4),
+                      if (location.isNotEmpty) _Bullet(location),
+                      if (isResidence && r.totalRooms != null)
+                        _Bullet(
+                          '${r.totalRooms} ${r.totalRooms == 1 ? 'pièce' : 'pièces'}',
+                        ),
+                      if (features.isNotEmpty) _Bullet(features),
                       if (r.checkInAt != null && r.checkOutAt != null)
                         _Bullet(
                           '${shortDateFormat.format(r.checkInAt!)} ${timeFormat.format(r.checkInAt!)}'
                           ' → ${shortDateFormat.format(r.checkOutAt!)} ${timeFormat.format(r.checkOutAt!)} ${durationLabel(r)}',
                         ),
-                      _Bullet(r.opasseurName +
-                          (r.opasseurPhone != null
-                              ? ' · ${r.opasseurPhone}'
-                              : '')),
                     ],
                   ),
                 ),
@@ -480,7 +492,36 @@ class _ReservationCard extends StatelessWidget {
             ),
             Divider(
               height: 20,
-              color: AppColors.white.withValues(alpha: 0.72),
+              color: AppColors.white.withValues(alpha: 0.9),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 122),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.person_outline,
+                    size: 17,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      r.opasseurName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.black,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(
+              height: 20,
+              color: AppColors.white.withValues(alpha: 0.9),
             ),
             Row(
               children: [
@@ -493,7 +534,7 @@ class _ReservationCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
-                          color: AppColors.accent,
+                          color: AppColors.black,
                         ),
                       ),
                       Row(
@@ -501,14 +542,14 @@ class _ReservationCard extends StatelessWidget {
                           const Icon(
                             Icons.schedule,
                             size: 12,
-                            color: AppColors.white,
+                            color: AppColors.textSecondary,
                           ),
                           const SizedBox(width: 3),
                           Text(
                             emittedAgo(r.createdAt),
                             style: const TextStyle(
                               fontSize: 11.5,
-                              color: AppColors.white,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -537,8 +578,13 @@ class _ReservationCard extends StatelessWidget {
                               ),
                               onPressed: onApprove,
                               icon: const Icon(Icons.check, size: 16),
-                              label: const Text('Disponible',
-                                  style: TextStyle(fontSize: 12.5)),
+                              label: const Text(
+                                'Disponible',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             FilledButton.icon(
@@ -550,8 +596,13 @@ class _ReservationCard extends StatelessWidget {
                               ),
                               onPressed: onReject,
                               icon: const Icon(Icons.close, size: 16),
-                              label: const Text('Indisponible',
-                                  style: TextStyle(fontSize: 12.5)),
+                              label: const Text(
+                                'Indisponible',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ],
                         )
@@ -598,7 +649,7 @@ class _Bullet extends StatelessWidget {
           const Text(
             '·  ',
             style: TextStyle(
-              color: AppColors.white,
+              color: AppColors.black,
               fontWeight: FontWeight.w900,
             ),
           ),
@@ -610,7 +661,7 @@ class _Bullet extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: AppColors.white,
+                color: AppColors.black,
               ),
             ),
           ),

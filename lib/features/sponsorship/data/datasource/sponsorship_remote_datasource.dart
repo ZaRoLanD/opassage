@@ -6,8 +6,16 @@ class SponsorshipRemoteDatasource {
 
   SponsorshipRemoteDatasource(this._dio);
 
-  Future<List<Map<String, dynamic>>> getActiveSponsorships() async {
-    final response = await _dio.get('/sponsorships/active');
+  Future<List<Map<String, dynamic>>> getActiveSponsorships({
+    String? city,
+  }) async {
+    final normalizedCity = city?.trim();
+    final response = await _dio.get(
+      '/sponsorships/active',
+      queryParameters: normalizedCity == null || normalizedCity.isEmpty
+          ? null
+          : {'city': normalizedCity},
+    );
 
     final apiResponse = ApiResponse<List<dynamic>>.fromJson(
       response.data as Map<String, dynamic>,
@@ -26,10 +34,11 @@ class SponsorshipRemoteDatasource {
   Future<List<Map<String, dynamic>>> getAvailability({
     required int year,
     required int month,
+    required String roomId,
   }) async {
     final response = await _dio.get(
       '/sponsorships/availability',
-      queryParameters: {'year': year, 'month': month},
+      queryParameters: {'year': year, 'month': month, 'roomId': roomId},
     );
     return _readList(response.data, 'Disponibilités indisponibles');
   }

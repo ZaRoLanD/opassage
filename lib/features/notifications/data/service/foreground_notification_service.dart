@@ -7,7 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 class ForegroundNotificationService {
   ForegroundNotificationService._();
 
-  static const channelId = 'opassage_high_importance_v2';
+  static const channelId = 'opassage_general_v3';
   static const newOrderChannelId = 'opassage_new_order_v1';
   static const confirmedReservationChannelId =
       'opassage_reservation_confirmed_v1';
@@ -16,7 +16,7 @@ class ForegroundNotificationService {
     channelId,
     "Notifications O'Passage",
     description: 'Reservations, paiements et informations importantes',
-    importance: Importance.max,
+    importance: Importance.defaultImportance,
     playSound: true,
     enableVibration: true,
   );
@@ -109,7 +109,9 @@ class ForegroundNotificationService {
       return;
     }
 
-    final channel = _channelFor(message.data['type']);
+    final type = message.data['type'];
+    final channel = _channelFor(type);
+    final isPriority = _isHostPriority(type);
     await _plugin.show(
       id: _notificationId(message),
       title: title,
@@ -119,8 +121,9 @@ class ForegroundNotificationService {
           channel.id,
           channel.name,
           channelDescription: channel.description,
-          importance: Importance.max,
-          priority: Priority.high,
+          importance:
+              isPriority ? Importance.max : Importance.defaultImportance,
+          priority: isPriority ? Priority.max : Priority.defaultPriority,
           visibility: NotificationVisibility.public,
           category: AndroidNotificationCategory.message,
           playSound: true,
@@ -134,11 +137,16 @@ class ForegroundNotificationService {
 
   static AndroidNotificationChannel _channelFor(String? type) {
     return switch (type) {
-      'NEW_RESERVATION' => _newOrderChannel,
+      'NEW_RESERVATION' || 'PENDING_RESERVATION_REMINDER' => _newOrderChannel,
       'DEPOSIT_RECEIVED' => _confirmedReservationChannel,
       _ => _defaultChannel,
     };
   }
+
+  static bool _isHostPriority(String? type) =>
+      type == 'NEW_RESERVATION' ||
+      type == 'PENDING_RESERVATION_REMINDER' ||
+      type == 'DEPOSIT_RECEIVED';
 
   static int _notificationId(RemoteMessage message) {
     final seed = message.messageId ??

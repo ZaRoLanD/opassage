@@ -415,6 +415,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 IconData _iconFor(String type) {
   switch (type) {
     case 'NEW_RESERVATION':
+    case 'PENDING_RESERVATION_REMINDER':
       return Icons.workspace_premium_outlined;
     case 'RESERVATION_APPROVED':
       return Icons.key_outlined;
@@ -484,6 +485,7 @@ class _NotificationTile extends StatelessWidget {
 IconData _hostNotificationIcon(String type) {
   switch (type) {
     case 'NEW_RESERVATION':
+    case 'PENDING_RESERVATION_REMINDER':
       return Icons.workspace_premium_outlined;
     case 'RESERVATION_CONFIRMED':
       return Icons.thumb_up_alt_outlined;

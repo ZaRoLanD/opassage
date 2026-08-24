@@ -18,7 +18,7 @@ const statusLabels = <String, String>{
   'CANCELLED': 'Annulée',
   'REFUNDED': 'Remboursée',
   'REJECTED': 'Rejetée',
-  'EXPIRED': 'Expirée',
+  'EXPIRED': 'Expirée automatiquement',
 };
 
 const pricingLabels = <String, String>{

@@ -198,6 +198,8 @@ class HostReservation {
   final String? establishmentType;
   final String? city;
   final String? neighborhood;
+  final int? totalRooms;
+  final List<String> roomFeatures;
   final String opasseurName;
   final String? opasseurPhone;
   final String status;
@@ -220,6 +222,8 @@ class HostReservation {
     this.establishmentType,
     this.city,
     this.neighborhood,
+    this.totalRooms,
+    this.roomFeatures = const [],
     required this.opasseurName,
     this.opasseurPhone,
     required this.status,
@@ -244,6 +248,11 @@ class HostReservation {
         establishmentType: json['establishmentType'] as String?,
         city: json['city'] as String?,
         neighborhood: json['neighborhood'] as String?,
+        totalRooms: (json['totalRooms'] as num?)?.toInt(),
+        roomFeatures: (json['roomFeatures'] as List<dynamic>?)
+                ?.whereType<String>()
+                .toList() ??
+            const [],
         opasseurName: json['opasseurName'] as String? ?? 'Client',
         opasseurPhone: json['opasseurPhone'] as String?,
         status: json['status'] as String? ?? 'PENDING',

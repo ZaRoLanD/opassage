@@ -23,6 +23,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _passwordController = TextEditingController();
   _LoginMethod _loginMethod = _LoginMethod.email;
   String _completePhoneNumber = '';
+  String _phoneCountryIsoCode = 'CI';
   bool _obscurePassword = true;
   String? _identifierError;
   String? _passwordError;
@@ -59,7 +60,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       } else {
         setState(() => _identifierError = null);
       }
-    } else if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+    } else if (!_isValidPhoneNumber()) {
       setState(() => _identifierError = 'Numéro de téléphone invalide');
       valid = false;
     } else {
@@ -75,6 +76,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       setState(() => _passwordError = null);
     }
     return valid;
+  }
+
+  bool _isValidPhoneNumber() {
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+      return false;
+    }
+    if (_phoneCountryIsoCode == 'CI') {
+      return RegExp(
+        r'^\+225(?:01|05|07)\d{8}$',
+      ).hasMatch(_completePhoneNumber);
+    }
+    return true;
   }
 
   Future<void> _submit() async {
@@ -293,12 +306,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           ),
                         ),
                         onChanged: (phone) {
+                          _phoneCountryIsoCode = phone.countryISOCode;
                           _completePhoneNumber = phone.number.trim().isEmpty
                               ? ''
                               : phone.completeNumber.replaceAll(
                                   RegExp(r'[\s().-]'),
                                   '',
                                 );
+                          if (_identifierError != null) {
+                            setState(() => _identifierError = null);
+                          }
+                        },
+                        onCountryChanged: (country) {
+                          _phoneCountryIsoCode = country.code;
+                          _completePhoneNumber = '';
                           if (_identifierError != null) {
                             setState(() => _identifierError = null);
                           }

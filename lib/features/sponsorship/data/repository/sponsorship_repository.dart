@@ -7,8 +7,8 @@ class SponsorshipRepository {
 
   SponsorshipRepository(this._datasource);
 
-  Future<List<ActiveSponsorship>> getActiveSponsorships() async {
-    final items = await _datasource.getActiveSponsorships();
+  Future<List<ActiveSponsorship>> getActiveSponsorships({String? city}) async {
+    final items = await _datasource.getActiveSponsorships(city: city);
     return items.map(_fromJson).toList(growable: false)
       ..sort((a, b) => a.position.compareTo(b.position));
   }
@@ -16,8 +16,13 @@ class SponsorshipRepository {
   Future<List<SponsorshipAvailability>> getAvailability({
     required int year,
     required int month,
+    required String roomId,
   }) async =>
-      (await _datasource.getAvailability(year: year, month: month))
+      (await _datasource.getAvailability(
+        year: year,
+        month: month,
+        roomId: roomId,
+      ))
           .map(SponsorshipAvailability.fromJson)
           .toList(growable: false)
         ..sort((a, b) => a.position.compareTo(b.position));

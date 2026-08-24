@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/features/home/presentation/widgets/room_card.dart';
 import 'package:opassage/features/home/presentation/widgets/popular_rooms_section.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
@@ -133,6 +134,23 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           radiusKm: _radiusKm,
         );
     if (mounted) setState(() => _isInitializing = false);
+  }
+
+  Future<void> _openEstablishmentRooms(
+    MapEstablishment establishment,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _EstablishmentRoomsSheet(
+        establishment: establishment,
+        onRoomTap: (roomId) {
+          Navigator.of(sheetContext).pop();
+          context.push(AppRoutes.roomDetailPath(roomId));
+        },
+      ),
+    );
   }
 
   void _onCommuneChanged(String value) {
@@ -451,6 +469,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     userPosition: searchState.userPosition ?? _userPosition,
                     establishments: searchState.establishments,
                     isLoading: _isInitializing || searchState.isLoadingRooms,
+                    onEstablishmentTap: _openEstablishmentRooms,
                   ),
                 ),
                 Positioned(
@@ -723,12 +742,14 @@ class _NearbyPreviewMap extends StatelessWidget {
   final LatLng? userPosition;
   final List<MapEstablishment> establishments;
   final bool isLoading;
+  final ValueChanged<MapEstablishment> onEstablishmentTap;
 
   const _NearbyPreviewMap({
     required this.center,
     required this.userPosition,
     required this.establishments,
     required this.isLoading,
+    required this.onEstablishmentTap,
   });
 
   @override
@@ -773,64 +794,72 @@ class _NearbyPreviewMap extends StatelessWidget {
       point: LatLng(establishment.latitude!, establishment.longitude!),
       width: 158,
       height: 58,
-      child: Container(
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: AppColors.primary, width: 1.3),
-          boxShadow: const [
-            BoxShadow(color: Colors.black26, blurRadius: 5),
-          ],
-        ),
-        child: Row(
-          children: [
-            ClipOval(
-              child: SizedBox(
-                width: 42,
-                height: 42,
-                child: imageUrl == null
-                    ? _markerPlaceholder(establishment.type)
-                    : Image.network(
-                        imageUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            _markerPlaceholder(establishment.type),
+      child: Semantics(
+        button: true,
+        label: 'Voir les chambres de ${establishment.name}',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onEstablishmentTap(establishment),
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: AppColors.primary, width: 1.3),
+              boxShadow: const [
+                BoxShadow(color: Colors.black26, blurRadius: 5),
+              ],
+            ),
+            child: Row(
+              children: [
+                ClipOval(
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: imageUrl == null
+                        ? _markerPlaceholder(establishment.type)
+                        : Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                _markerPlaceholder(establishment.type),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        establishment.neighborhood.isEmpty
+                            ? establishment.city
+                            : establishment.neighborhood,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-              ),
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    establishment.neighborhood.isEmpty
-                        ? establishment.city
-                        : establishment.neighborhood,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
+                      Text(
+                        establishment.typeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    establishment.typeLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -861,6 +890,145 @@ class _NearbyPreviewMap extends StatelessWidget {
         type == 'HOTEL' ? Icons.hotel : Icons.home_work_outlined,
         color: AppColors.primary,
         size: 20,
+      ),
+    );
+  }
+}
+
+class _EstablishmentRoomsSheet extends StatelessWidget {
+  final MapEstablishment establishment;
+  final ValueChanged<String> onRoomTap;
+
+  const _EstablishmentRoomsSheet({
+    required this.establishment,
+    required this.onRoomTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rooms = establishment.rooms;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.72,
+      minChildSize: 0.42,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: CustomScrollView(
+          controller: scrollController,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.greyLight,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                establishment.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.primary,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${establishment.typeLabel} · ${establishment.neighborhood.isEmpty ? establishment.city : establishment.neighborhood}',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          tooltip: 'Fermer',
+                          icon: const Icon(
+                            Icons.close,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${rooms.length} chambre${rooms.length > 1 ? 's' : ''} disponible${rooms.length > 1 ? 's' : ''}',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, color: AppColors.greyLight),
+                  ],
+                ),
+              ),
+            ),
+            if (rooms.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Text(
+                    'Aucune chambre disponible pour cet établissement.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  16,
+                  20 + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
+                    mainAxisExtent: 250,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 16,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => RoomCard(
+                      room: rooms[index],
+                      onTap: () => onRoomTap(rooms[index].roomId),
+                    ),
+                    childCount: rooms.length,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
