@@ -15,6 +15,8 @@ class PromoCode {
   final double? maxDiscountAmount;
   final int? maxUsageCount;
   final int? usedCount;
+  final bool isDividedBenefit;
+  final double? valuePerUse;
   final DateTime? expiresAt;
   final bool isActive;
   final DateTime createdAt;
@@ -31,6 +33,8 @@ class PromoCode {
     this.maxDiscountAmount,
     this.maxUsageCount,
     this.usedCount,
+    this.isDividedBenefit = false,
+    this.valuePerUse,
     this.expiresAt,
     this.isActive = true,
     required this.createdAt,
@@ -57,6 +61,14 @@ class PromoCode {
       'Date d\'\u00e9mission : ${_formatDate(createdAt)}';
 
   String get detailLabel {
+    if (isDividedBenefit) {
+      final uses = remainingUses ?? maxUsageCount;
+      final unit = isPercentage ? '%' : 'FCFA';
+      final perUse = valuePerUse;
+      if (perUse != null && uses != null) {
+        return '${_formatValue(perUse)} $unit par utilisation - $uses restante${uses > 1 ? 's' : ''}';
+      }
+    }
     if (isPercentage) {
       final maxDiscount = maxDiscountAmount;
       final maxUses = maxUsageCount;
@@ -82,7 +94,7 @@ class PromoCode {
   /// Réplique la logique de PromoCodeService.refreshConsumedState côté
   /// backend (le DTO ne renvoie pas isConsumed directement).
   bool get isConsumed {
-    if (isPercentage) {
+    if (isPercentage || isDividedBenefit) {
       return maxUsageCount != null && (usedCount ?? 0) >= maxUsageCount!;
     }
     final remaining = remainingAmount;
@@ -106,7 +118,9 @@ class PromoCode {
 
   /// Nombre d'utilisations restantes pour les PERCENTAGE, null si illimité.
   int? get remainingUses {
-    if (!isPercentage || maxUsageCount == null) return null;
+    if ((!isPercentage && !isDividedBenefit) || maxUsageCount == null) {
+      return null;
+    }
     final remaining = maxUsageCount! - (usedCount ?? 0);
     return remaining < 0 ? 0 : remaining;
   }
@@ -136,6 +150,11 @@ class PromoCode {
   }
 
   String get valueLabel {
+    if (isDividedBenefit && valuePerUse != null) {
+      return isPercentage
+          ? '${_formatValue(valuePerUse!)} %'
+          : '${_formatAmount(valuePerUse!)} FCFA';
+    }
     if (isPercentage) {
       final value = percentageValue;
       if (value == null) return '';
@@ -164,4 +183,8 @@ class PromoCode {
     }
     return buf.toString();
   }
+
+  static String _formatValue(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(2);
 }

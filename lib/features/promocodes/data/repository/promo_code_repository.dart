@@ -67,6 +67,8 @@ class PromoCodeRepository {
       maxDiscountAmount: _toDouble(j['maxDiscountAmount']),
       maxUsageCount: _toInt(j['maxUsageCount']),
       usedCount: _toInt(j['usedCount']),
+      isDividedBenefit: j['isDividedBenefit'] as bool? ?? false,
+      valuePerUse: _toDouble(j['valuePerUse']),
       expiresAt: j['expiresAt'] != null
           ? DateTime.tryParse(j['expiresAt'].toString())
           : null,
