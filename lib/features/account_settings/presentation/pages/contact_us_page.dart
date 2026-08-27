@@ -18,12 +18,26 @@ class ContactUsPage extends ConsumerWidget {
   static const _fallbackWhatsapp = '2250700000000';
 
   Future<void> _launch(BuildContext context, Uri uri) async {
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    bool launched = false;
+    try {
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      launched = false;
+    }
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Impossible d'ouvrir l'application")),
       );
     }
+  }
+
+  Uri _whatsappUri(String number, {String? message}) {
+    final normalizedNumber = number.replaceAll(RegExp(r'[^0-9]'), '');
+    return Uri.https(
+      'wa.me',
+      '/$normalizedNumber',
+      message == null ? null : <String, String>{'text': message},
+    );
   }
 
   @override
@@ -146,7 +160,7 @@ class ContactUsPage extends ConsumerWidget {
                   filled: false,
                   onTap: () => _launch(
                     context,
-                    Uri.parse('https://wa.me/$whatsapp'),
+                    _whatsappUri(whatsapp),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -164,10 +178,10 @@ class ContactUsPage extends ConsumerWidget {
                   color: const Color(0xFFE5484D),
                   onTap: () => _launch(
                     context,
-                    Uri(
-                      scheme: 'mailto',
-                      path: email,
-                      query: 'subject=Signalement de bug - O\'Passage',
+                    _whatsappUri(
+                      whatsapp,
+                      message: 'Bonjour, je souhaite signaler un bug dans '
+                          "l'application O'Passage.",
                     ),
                   ),
                 ),

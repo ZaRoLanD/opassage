@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/arrival_confirmation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -31,10 +32,9 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
   String? _error;
 
   int get _remainingSeconds {
-    final seconds = widget.confirmation.localDeadline
-            .difference(DateTime.now())
-            .inSeconds +
-        1;
+    final seconds =
+        widget.confirmation.localDeadline.difference(DateTime.now()).inSeconds +
+            1;
     return seconds.clamp(0, 300).toInt();
   }
 
@@ -55,12 +55,11 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
       _error = null;
     });
     try {
-      final initiation = await ref
-          .read(reservationRepositoryProvider)
-          .processFinalPayment(
-            reservationId: widget.confirmation.reservationId,
-            provider: _provider,
-          );
+      final initiation =
+          await ref.read(reservationRepositoryProvider).processFinalPayment(
+                reservationId: widget.confirmation.reservationId,
+                provider: _provider,
+              );
       final url = initiation.paymentUrl;
       if (url == null || url.isEmpty) {
         throw Exception('Lien de paiement indisponible');
@@ -78,7 +77,8 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
       );
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        setState(
+            () => _error = error.toString().replaceFirst('Exception: ', ''));
       }
     } finally {
       if (mounted) setState(() => _paying = false);
@@ -199,13 +199,22 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'WAVE', label: Text('Wave')),
-                  ButtonSegment(value: 'DJAMO', label: Text('Djamo')),
+                  ButtonSegment(
+                    value: 'WAVE',
+                    icon: PaymentProviderLogo(provider: 'WAVE'),
+                    label: Text('Wave'),
+                  ),
+                  ButtonSegment(
+                    value: 'DJAMO',
+                    icon: PaymentProviderLogo(provider: 'DJAMO'),
+                    label: Text('Djamo'),
+                  ),
                 ],
                 selected: {_provider},
                 onSelectionChanged: _paymentStarted
                     ? null
-                    : (selection) => setState(() => _provider = selection.first),
+                    : (selection) =>
+                        setState(() => _provider = selection.first),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
@@ -218,9 +227,10 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: _paying || _paymentStarted || _remainingSeconds == 0
-                      ? null
-                      : _pay,
+                  onPressed:
+                      _paying || _paymentStarted || _remainingSeconds == 0
+                          ? null
+                          : _pay,
                   icon: _paying
                       ? const SizedBox.square(
                           dimension: 20,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
 class ForgotPasswordPage extends ConsumerStatefulWidget {
@@ -75,17 +76,21 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+    final mediaQuery = MediaQuery.of(context);
+    final size = mediaQuery.size;
+    final compact = size.height < 720 || size.width < 360;
+    final heroHeight = size.height * (size.height < 720 ? 0.48 : 0.42);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F7FF),
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: size.height * 0.42,
+            height: heroHeight,
             child: Image.asset(
               'assets/images/register.jpg',
               fit: BoxFit.cover,
@@ -95,7 +100,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             top: 0,
             left: 0,
             right: 0,
-            height: size.height * 0.42,
+            height: heroHeight,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -112,7 +117,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             ),
           ),
           Positioned(
-            top: MediaQuery.paddingOf(context).top + 10,
+            top: mediaQuery.padding.top + 10,
             left: 12,
             child: IconButton(
               onPressed: () => context.pop(),
@@ -120,22 +125,18 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             ),
           ),
           Positioned(
-            top: MediaQuery.paddingOf(context).top + 64,
+            top: mediaQuery.padding.top + (compact ? 68 : 82),
             left: -8,
-            child: Image.asset(
-              'assets/images/logo_violet.png',
-              width: 270,
-              fit: BoxFit.contain,
-            ),
+            child: AuthBrandLogo(compact: compact),
           ),
           Positioned(
-            top: size.height * 0.42 - 118,
-            left: 24,
-            right: 24,
-            child: const Text(
+            top: heroHeight - (compact ? 92 : 108),
+            left: compact ? 20 : 24,
+            right: compact ? 20 : 24,
+            child: Text(
               'Recupere ton acces\nO\'Passage',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: compact ? 20 : 24,
                 fontWeight: FontWeight.w900,
                 color: AppColors.accent,
                 height: 1.18,
@@ -150,7 +151,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
             ),
           ),
           Positioned(
-            top: size.height * 0.42 - 32,
+            top: heroHeight - 32,
             left: 0,
             right: 0,
             bottom: 0,
@@ -164,28 +165,33 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               ),
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  24,
-                  28,
-                  24,
-                  MediaQuery.viewInsetsOf(context).bottom + 24,
+                  compact ? 18 : 24,
+                  compact ? 22 : 28,
+                  compact ? 18 : 24,
+                  mediaQuery.viewInsets.bottom + (compact ? 18 : 24),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Mot de passe oublié ?',
-                      style: AppTextStyles.welcomeTitle,
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: compact ? 26 : 32,
+                        fontWeight: FontWeight.w900,
+                        height: 1.08,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
+                    SizedBox(height: compact ? 8 : 12),
+                    Text(
                       'Entre l’adresse email associée à ton compte. Nous t’enverrons un lien de réinitialisation. Pense à vérifier aussi le dossier spam ou courrier indésirable.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 14,
-                        height: 1.4,
+                        fontSize: compact ? 13 : 14,
+                        height: compact ? 1.3 : 1.4,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    SizedBox(height: compact ? 14 : 20),
                     const Text('Adresse email*', style: _labelStyle),
                     const SizedBox(height: 6),
                     _EmailField(
@@ -197,7 +203,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 20),
+                    SizedBox(height: compact ? 14 : 20),
                     SizedBox(
                       width: double.infinity,
                       height: 52,

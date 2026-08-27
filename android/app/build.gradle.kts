@@ -31,6 +31,16 @@ android {
 
     buildTypes {
         release {
+            // Réduit le code Android/Java embarqué. Le code Dart est compilé
+            // en natif et obfusqué via les options de la commande Flutter.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+            )
+
+            // Signature réservée aux APK de tests internes. Une clé de
+            // publication dédiée devra remplacer celle-ci pour le Play Store.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

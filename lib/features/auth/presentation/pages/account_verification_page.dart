@@ -22,9 +22,10 @@ class AccountVerificationPage extends ConsumerStatefulWidget {
 }
 
 class _AccountVerificationPageState
-    extends ConsumerState<AccountVerificationPage> {
+    extends ConsumerState<AccountVerificationPage> with WidgetsBindingObserver {
   static const _maxOtpRequestsPerHour = 5;
   static const _otpCooldownSeconds = 60;
+  static const _automaticRefreshThrottle = Duration(seconds: 2);
 
   final _otpController = TextEditingController();
   String? _phoneMessage;
@@ -39,6 +40,7 @@ class _AccountVerificationPageState
   int _otpRequestsThisSession = 0;
   int _otpCooldownRemaining = 0;
   Timer? _otpCooldownTimer;
+  DateTime? _lastAutomaticRefreshAt;
 
   Future<void> _editContacts(User user) async {
     final result = await showModalBottomSheet<({String email, String phone})>(
@@ -103,7 +105,7 @@ class _AccountVerificationPageState
           );
       setState(() {
         _emailMessage = error ??
-            'Email envoyé. Vérifie ta boîte de réception et tes spams, ouvre le lien, puis actualise le statut.';
+            'Email envoyé. Vérifie ta boîte de réception et tes spams, ouvre le lien, puis reviens dans O’Passage.';
       });
     } finally {
       if (mounted) setState(() => _emailSending = false);
@@ -120,14 +122,34 @@ class _AccountVerificationPageState
     }
   }
 
+  void _refreshStatusAutomatically() {
+    final now = DateTime.now();
+    final previousRefresh = _lastAutomaticRefreshAt;
+    if (previousRefresh != null &&
+        now.difference(previousRefresh) < _automaticRefreshThrottle) {
+      return;
+    }
+    _lastAutomaticRefreshAt = now;
+    unawaited(_refreshStatus());
+  }
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(_refreshStatus);
+    WidgetsBinding.instance.addObserver(this);
+    Future.microtask(_refreshStatusAutomatically);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshStatusAutomatically();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _otpCooldownTimer?.cancel();
     _otpController.dispose();
     super.dispose();
@@ -145,7 +167,7 @@ class _AccountVerificationPageState
     if (_otpCooldownRemaining > 0) {
       return 'Renvoyer dans ${_otpCooldownRemaining}s';
     }
-    return _phoneCodeSent ? 'Renvoyer via WhatsApp' : 'Recevoir sur WhatsApp';
+    return _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS';
   }
 
   void _startOtpCooldown() {
@@ -190,7 +212,7 @@ class _AccountVerificationPageState
       setState(() {
         _phoneCodeSent = true;
         _otpRequestsThisSession++;
-        _phoneMessage = 'Code envoyé. Consulte tes messages WhatsApp.';
+        _phoneMessage = 'Code envoyé. Consulte tes SMS.';
       });
       _startOtpCooldown();
     } catch (e) {
@@ -207,11 +229,11 @@ class _AccountVerificationPageState
     if (_phoneVerifying) return;
     final code = _otpController.text.trim();
     if (!_phoneCodeSent) {
-      setState(() => _phoneMessage = 'Demande d’abord un code WhatsApp');
+      setState(() => _phoneMessage = 'Demande d’abord un code SMS');
       return;
     }
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _phoneMessage = 'Saisis le code WhatsApp à 6 chiffres');
+      setState(() => _phoneMessage = 'Saisis le code SMS à 6 chiffres');
       return;
     }
 
@@ -245,6 +267,8 @@ class _AccountVerificationPageState
     final stateUser = authState.whenOrNull(authenticated: (user) => user);
     final user = stateUser ?? ref.read(sessionManagerProvider).currentUser;
     final failure = authState.whenOrNull(failure: (message) => message);
+    final hasEmail = user?.email.trim().isNotEmpty == true;
+    final hasPhone = user?.phoneNumber?.trim().isNotEmpty == true;
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       next.whenOrNull(
@@ -279,8 +303,10 @@ class _AccountVerificationPageState
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Confirme ton email et ton numéro par WhatsApp pour finaliser ton accès.',
+              Text(
+                hasEmail
+                    ? 'Confirme ton email pour finaliser ton accès.'
+                    : 'Confirme ton numéro par SMS pour finaliser ton accès.',
                 style: TextStyle(
                   color: AppColors.primary,
                   fontSize: 17,
@@ -304,175 +330,183 @@ class _AccountVerificationPageState
                   label: Text(
                     _contactsSaving
                         ? 'Enregistrement...'
-                        : 'Modifier mes coordonnées',
+                        : hasEmail
+                            ? 'Modifier mon email'
+                            : 'Modifier mon numéro',
                   ),
                 ),
               ),
               const SizedBox(height: 18),
-              _VerificationStepCard(
-                title: 'Adresse email',
-                subtitle: user?.email.isNotEmpty == true
-                    ? user!.email
-                    : 'Aucun email renseigné',
-                verified: user?.emailVerified ?? false,
-                actionLabel: 'Recevoir l’email',
-                isLoading: _emailSending,
-                onPressed: () => _sendVerificationEmail(user?.email),
-                child: (user?.emailVerified ?? false)
-                    ? null
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Si tu ne trouves pas le message, vérifie aussi le dossier spam ou courrier indésirable.',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 13,
-                              height: 1.35,
-                            ),
-                          ),
-                          if (_emailMessage != null) ...[
+              if (hasEmail)
+                _VerificationStepCard(
+                  title: 'Adresse email',
+                  subtitle: user?.email.isNotEmpty == true
+                      ? user!.email
+                      : 'Aucun email renseigné',
+                  verified: user?.emailVerified ?? false,
+                  actionLabel: 'Recevoir l’email',
+                  isLoading: _emailSending,
+                  onPressed: () => _sendVerificationEmail(user?.email),
+                  child: (user?.emailVerified ?? false)
+                      ? null
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             const SizedBox(height: 10),
-                            Text(
-                              _emailMessage!,
-                              style: const TextStyle(
+                            const Text(
+                              'Si tu ne trouves pas le message, vérifie aussi le dossier spam ou courrier indésirable.',
+                              style: TextStyle(
                                 color: AppColors.textSecondary,
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                height: 1.35,
+                              ),
+                            ),
+                            if (_emailMessage != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _emailMessage!,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            TextButton.icon(
+                              onPressed:
+                                  _statusRefreshing ? null : _refreshStatus,
+                              icon: _statusRefreshing
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.refresh_rounded),
+                              label: Text(
+                                _statusRefreshing
+                                    ? 'Actualisation...'
+                                    : 'Actualiser le statut',
                               ),
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          TextButton.icon(
-                            onPressed:
-                                _statusRefreshing ? null : _refreshStatus,
-                            icon: _statusRefreshing
-                                ? const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                        ),
+                ),
+              if (hasPhone) ...[
+                const SizedBox(height: 18),
+                _VerificationStepCard(
+                  title: 'Vérification par SMS',
+                  subtitle: user?.phoneNumber?.isNotEmpty == true
+                      ? user!.phoneNumber!
+                      : 'Aucun numéro renseigné',
+                  verified: user?.phoneVerified ?? false,
+                  actionLabel: _otpActionLabel,
+                  isLoading: _phoneSending,
+                  onPressed: _canRequestOtp
+                      ? () => _sendSmsOtp(user?.phoneNumber)
+                      : null,
+                  child: (user?.phoneVerified ?? false)
+                      ? null
+                      : Column(
+                          children: [
+                            const SizedBox(height: 16),
+                            AutofillGroup(
+                              child: TextField(
+                                controller: _otpController,
+                                keyboardType: TextInputType.number,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode
+                                ],
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(6),
+                                ],
+                                maxLength: 6,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                onChanged: (value) {
+                                  if (value.length == 6) {
+                                    TextInput.finishAutofillContext();
+                                    unawaited(_verifySmsOtp());
+                                  }
+                                },
+                                onSubmitted: (_) => _verifySmsOtp(),
+                                decoration: InputDecoration(
+                                  counterText: '',
+                                  hintText: 'Code SMS',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    borderSide: const BorderSide(
+                                      color: AppColors.primary,
+                                      width: 2,
                                     ),
-                                  )
-                                : const Icon(Icons.refresh_rounded),
-                            label: Text(
-                              _statusRefreshing
-                                  ? 'Actualisation...'
-                                  : 'Actualiser le statut',
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 18),
-              _VerificationStepCard(
-                title: 'Vérification par WhatsApp',
-                subtitle: user?.phoneNumber?.isNotEmpty == true
-                    ? user!.phoneNumber!
-                    : 'Aucun numéro renseigné',
-                verified: user?.phoneVerified ?? false,
-                actionLabel: _otpActionLabel,
-                isLoading: _phoneSending,
-                onPressed: _canRequestOtp
-                    ? () => _sendSmsOtp(user?.phoneNumber)
-                    : null,
-                child: (user?.phoneVerified ?? false)
-                    ? null
-                    : Column(
-                        children: [
-                          const SizedBox(height: 16),
-                          AutofillGroup(
-                            child: TextField(
-                              controller: _otpController,
-                              keyboardType: TextInputType.number,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.oneTimeCode],
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(6),
-                              ],
-                              maxLength: 6,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              onChanged: (value) {
-                                if (value.length == 6) {
-                                  TextInput.finishAutofillContext();
-                                  unawaited(_verifySmsOtp());
-                                }
-                              },
-                              onSubmitted: (_) => _verifySmsOtp(),
-                              decoration: InputDecoration(
-                                counterText: '',
-                                hintText: 'Code WhatsApp',
-                                filled: true,
-                                fillColor: Colors.white,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                    color: AppColors.primary,
-                                    width: 2,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: ElevatedButton(
-                              onPressed: _phoneVerifying ? null : _verifySmsOtp,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: AppColors.accent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton(
+                                onPressed:
+                                    _phoneVerifying ? null : _verifySmsOtp,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: AppColors.accent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: _phoneVerifying
+                                    ? const SizedBox.square(
+                                        dimension: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.accent,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Valider le code',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            if (_phoneMessage != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                _phoneMessage!,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: _phoneVerifying
-                                  ? const SizedBox.square(
-                                      dimension: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.accent,
-                                      ),
-                                    )
-                                  : const Text(
-                                      'Valider le code',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          if (_phoneMessage != null) ...[
-                            const SizedBox(height: 10),
+                            ],
+                            const SizedBox(height: 8),
                             Text(
-                              _phoneMessage!,
+                              'Maximum $_maxOtpRequestsPerHour codes par heure, avec 60 secondes entre deux envois. '
+                              'Demandes effectuées ici : $_otpRequestsThisSession/$_maxOtpRequestsPerHour.',
+                              textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                height: 1.35,
                               ),
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          Text(
-                            'Maximum $_maxOtpRequestsPerHour codes par heure, avec 60 secondes entre deux envois. '
-                            'Demandes effectuées ici : $_otpRequestsThisSession/$_maxOtpRequestsPerHour.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
+                        ),
+                ),
+              ],
               if (failure != null) ...[
                 const SizedBox(height: 18),
                 Text(
@@ -507,15 +541,17 @@ class _AccountVerificationPageState
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Un message WhatsApp sera envoyé au numéro associé à ton compte.',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13,
-                  height: 1.3,
+              if (hasPhone) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Un SMS sera envoyé au numéro associé à ton compte.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.3,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 12),
               Center(
                 child: TextButton.icon(
@@ -555,6 +591,7 @@ class _EditContactsSheetState extends State<_EditContactsSheet> {
   late String _nationalNumber;
   late String _countryCode;
   late String _countryIsoCode;
+  bool get _usesEmail => widget.user.email.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -595,55 +632,55 @@ class _EditContactsSheetState extends State<_EditContactsSheet> {
                 ),
               ),
               const SizedBox(height: 18),
-              TextFormField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: _inputDecoration('Email'),
-                validator: (value) {
-                  final email = value?.trim() ?? '';
-                  if (email.isEmpty) return 'L’email est obligatoire';
-                  if (email.isNotEmpty && !email.contains('@')) {
-                    return 'Email invalide';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              IntlPhoneField(
-                initialValue: _nationalNumber.isEmpty ? null : _nationalNumber,
-                initialCountryCode: _countryIsoCode,
-                languageCode: 'fr',
-                disableLengthCheck: true,
-                decoration: _inputDecoration('Téléphone'),
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
+              if (_usesEmail)
+                TextFormField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: _inputDecoration('Email'),
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    if (email.isEmpty) return 'L’email est obligatoire';
+                    if (!email.contains('@')) return 'Email invalide';
+                    return null;
+                  },
+                )
+              else
+                IntlPhoneField(
+                  initialValue:
+                      _nationalNumber.isEmpty ? null : _nationalNumber,
+                  initialCountryCode: _countryIsoCode,
+                  languageCode: 'fr',
+                  disableLengthCheck: true,
+                  decoration: _inputDecoration('Téléphone'),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  dropdownTextStyle: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onChanged: (phone) {
+                    _nationalNumber = phone.number.trim();
+                    _countryCode = phone.countryCode;
+                    _rebuildPhoneNumber();
+                  },
+                  onCountryChanged: (country) {
+                    _countryCode = '+${country.fullCountryCode}';
+                    _countryIsoCode = country.code;
+                    _rebuildPhoneNumber();
+                  },
+                  validator: (_) {
+                    if (_nationalNumber.isEmpty) {
+                      return 'Le téléphone est obligatoire';
+                    }
+                    if (_phoneNumber.isNotEmpty &&
+                        !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_phoneNumber)) {
+                      return 'Numéro international invalide';
+                    }
+                    return null;
+                  },
                 ),
-                dropdownTextStyle: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-                onChanged: (phone) {
-                  _nationalNumber = phone.number.trim();
-                  _countryCode = phone.countryCode;
-                  _rebuildPhoneNumber();
-                },
-                onCountryChanged: (country) {
-                  _countryCode = '+${country.fullCountryCode}';
-                  _countryIsoCode = country.code;
-                  _rebuildPhoneNumber();
-                },
-                validator: (_) {
-                  if (_nationalNumber.isEmpty) {
-                    return 'Le téléphone est obligatoire';
-                  }
-                  if (_phoneNumber.isNotEmpty &&
-                      !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_phoneNumber)) {
-                    return 'Numéro international invalide';
-                  }
-                  return null;
-                },
-              ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -652,8 +689,8 @@ class _EditContactsSheetState extends State<_EditContactsSheet> {
                   onPressed: () {
                     if (!(_formKey.currentState?.validate() ?? false)) return;
                     Navigator.of(context).pop((
-                      email: _emailController.text.trim(),
-                      phone: _phoneNumber,
+                      email: _usesEmail ? _emailController.text.trim() : '',
+                      phone: _usesEmail ? '' : _phoneNumber,
                     ));
                   },
                   style: ElevatedButton.styleFrom(

@@ -46,8 +46,12 @@ class HomeRepository {
         .toList();
   }
 
-  Future<List<HomePromotion>> getActivePromotions() async {
-    final promotions = await _datasource.getActivePromotions();
+  Future<List<HomePromotion>> getActivePromotions({
+    String audience = 'OPASSEUR',
+  }) async {
+    final promotions = await _datasource.getActivePromotions(
+      audience: audience,
+    );
 
     return promotions.map(_promotionFromJson).toList(growable: false);
   }

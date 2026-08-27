@@ -14,6 +14,7 @@ import 'package:opassage/features/notifications/presentation/providers/notificat
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
+import 'package:opassage/core/widgets/coming_soon_page.dart';
 import 'package:opassage/features/history/presentation/pages/history_page.dart';
 import 'package:opassage/features/history/presentation/pages/history_detail_page.dart';
 import 'package:opassage/features/orders/presentation/pages/orders_page.dart';
@@ -117,6 +118,7 @@ abstract class AppRoutes {
   static const register = '/register';
   static const accountVerification = '/account-verification';
   static const home = '/';
+  static const comingSoon = '/bientot-disponible';
   static const hoteHome = '/hote';
   static const hoteMenu = '/hote/profil';
   static const hoteHelpAccount = '/hote/aide-compte';
@@ -428,6 +430,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const ProfilePage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.comingSoon,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: ComingSoonPage(
+            title: state.extra is String
+                ? state.extra! as String
+                : 'Fonctionnalité',
+          ),
         ),
       ),
       GoRoute(

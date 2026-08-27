@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 
@@ -35,10 +34,10 @@ class HoteHelpAccountPage extends StatelessWidget {
                     items: [
                       _HelpItem(
                         icon: Icons.location_on_outlined,
-                        label: 'Ou nous trouver ?',
-                        onTap: () => ToastService.info(
-                          context,
-                          'Localisation bientot disponible',
+                        label: 'Où nous trouver ?',
+                        onTap: () => context.push(
+                          AppRoutes.comingSoon,
+                          extra: 'Où nous trouver ?',
                         ),
                       ),
                       _HelpItem(
@@ -71,9 +70,9 @@ class HoteHelpAccountPage extends StatelessWidget {
                       _HelpItem(
                         icon: Icons.card_giftcard_outlined,
                         label: 'Incentives',
-                        onTap: () => ToastService.info(
-                          context,
-                          'Incentives bientot disponible',
+                        onTap: () => context.push(
+                          AppRoutes.comingSoon,
+                          extra: 'Incentives',
                         ),
                       ),
                     ],

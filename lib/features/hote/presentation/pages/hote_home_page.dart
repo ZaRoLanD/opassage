@@ -8,7 +8,6 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
-import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
@@ -57,7 +56,7 @@ class _HoteHomePageState extends ConsumerState<HoteHomePage> {
   }
 
   void _soon(String feature) =>
-      ToastService.info(context, '$feature — bientôt disponible');
+      context.push(AppRoutes.comingSoon, extra: feature);
 
   void _openReservations() {
     final callback = widget.onOpenReservations;

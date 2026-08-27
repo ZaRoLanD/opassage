@@ -10,6 +10,15 @@ import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:opassage/features/home/domain/models/home_promotion.dart';
+import 'package:opassage/features/home/presentation/providers/home_notifier.dart';
+
+final _hostPromotionsProvider =
+    FutureProvider.autoDispose<List<HomePromotion>>((ref) {
+  return ref.watch(homeRepositoryProvider).getActivePromotions(
+        audience: 'HOTE',
+      );
+});
 
 class HoteProfileMenuPage extends ConsumerStatefulWidget {
   final bool wrapBackHandler;
@@ -51,7 +60,7 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
   }
 
   void _soon(String feature) {
-    ToastService.info(context, '$feature - bientot disponible');
+    context.push(AppRoutes.comingSoon, extra: feature);
   }
 
   void _openReservations(String filter) {
@@ -436,25 +445,122 @@ class _MenuTile extends StatelessWidget {
   }
 }
 
-class _InfoCardsCarousel extends StatelessWidget {
+class _InfoCardsCarousel extends ConsumerWidget {
   const _InfoCardsCarousel();
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final promotionsAsync = ref.watch(_hostPromotionsProvider);
+    return promotionsAsync.when(
+      loading: () => const SizedBox(
+        height: 160,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => const _HostPromotionEmptyState(),
+      data: (promotions) {
+        if (promotions.isEmpty) return const _HostPromotionEmptyState();
+        return SizedBox(
+          height: 160,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: promotions.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 18),
+            itemBuilder: (_, index) => _HostPromotionCard(
+              promotion: promotions[index],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HostPromotionCard extends StatelessWidget {
+  final HomePromotion promotion;
+
+  const _HostPromotionCard({required this.promotion});
+
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 160,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        itemCount: 2,
-        separatorBuilder: (_, __) => const SizedBox(width: 18),
-        itemBuilder: (_, __) => Container(
-          width: 320,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(8),
+    final imageUrl = ImageUrl.resolve(promotion.imageUrl);
+    return Container(
+      width: 320,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(18),
+        image: imageUrl == null
+            ? null
+            : DecorationImage(
+                image: NetworkImage(imageUrl),
+                fit: BoxFit.cover,
+              ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.primary.withValues(alpha: 0.15),
+              AppColors.primary.withValues(alpha: 0.94),
+            ],
           ),
         ),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                promotion.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.accent,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (promotion.description?.trim().isNotEmpty == true) ...[
+                const SizedBox(height: 5),
+                Text(
+                  promotion.description!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HostPromotionEmptyState extends StatelessWidget {
+  const _HostPromotionEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 120,
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Text(
+        'Aucune information importante pour le moment.',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
       ),
     );
   }

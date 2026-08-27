@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/phone_number_utils.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/core/utils/toast_service.dart';
@@ -24,6 +25,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   _LoginMethod _loginMethod = _LoginMethod.email;
   String _completePhoneNumber = '';
   String _phoneCountryIsoCode = 'CI';
+  String _phoneCountryCode = '+225';
   bool _obscurePassword = true;
   String? _identifierError;
   String? _passwordError;
@@ -79,15 +81,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   bool _isValidPhoneNumber() {
-    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+    _rebuildPhoneNumber();
+    if (!PhoneNumberUtils.isValidInternational(_completePhoneNumber)) {
       return false;
     }
     if (_phoneCountryIsoCode == 'CI') {
-      return RegExp(
-        r'^\+225(?:01|05|07)\d{8}$',
-      ).hasMatch(_completePhoneNumber);
+      return PhoneNumberUtils.isValidIvorianMobile(_completePhoneNumber);
     }
     return true;
+  }
+
+  void _rebuildPhoneNumber() {
+    _completePhoneNumber = PhoneNumberUtils.normalize(
+      countryCode: _phoneCountryCode,
+      nationalNumber: _phoneController.text,
+    );
   }
 
   Future<void> _submit() async {
@@ -119,7 +127,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
-    final size = MediaQuery.of(context).size;
+    final mediaQuery = MediaQuery.of(context);
+    final size = mediaQuery.size;
+    final compactHeader = size.height < 720 || size.width < 360;
+    final heroHeight = size.height * (size.height < 720 ? 0.48 : 0.42);
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       // LoginPage reste montée sous la pile d'inscription (poussée via
@@ -148,7 +159,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             top: 0,
             left: 0,
             right: 0,
-            height: size.height * 0.42,
+            height: heroHeight,
             child: const AuthHeroCarousel(),
           ),
 
@@ -156,20 +167,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
           // ── Logo ──────────────────────────────────
           Positioned(
-            top: MediaQuery.of(context).padding.top + 64,
+            top: mediaQuery.padding.top + (compactHeader ? 28 : 48),
             left: -8,
-            child: Image.asset(
-              'assets/images/logo_violet.png',
-              width: 270,
-              fit: BoxFit.contain,
-            ),
+            child: AuthBrandLogo(compact: compactHeader),
           ),
 
           // ── Texte accroche ────────────────────────
 
           // ── Panel formulaire ──────────────────────
           Positioned(
-            top: size.height * 0.42 - 32,
+            top: heroHeight - 32,
             left: 0,
             right: 0,
             bottom: 0,
@@ -307,19 +314,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         ),
                         onChanged: (phone) {
                           _phoneCountryIsoCode = phone.countryISOCode;
-                          _completePhoneNumber = phone.number.trim().isEmpty
-                              ? ''
-                              : phone.completeNumber.replaceAll(
-                                  RegExp(r'[\s().-]'),
-                                  '',
-                                );
+                          _phoneCountryCode = phone.countryCode;
+                          _rebuildPhoneNumber();
                           if (_identifierError != null) {
                             setState(() => _identifierError = null);
                           }
                         },
                         onCountryChanged: (country) {
                           _phoneCountryIsoCode = country.code;
-                          _completePhoneNumber = '';
+                          _phoneCountryCode = '+${country.fullCountryCode}';
+                          _rebuildPhoneNumber();
                           if (_identifierError != null) {
                             setState(() => _identifierError = null);
                           }
@@ -333,7 +337,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: 6),
                     _InputField(
                       controller: _passwordController,
-                      hintText: '••••••••',
+                      hintText: 'Au moins 8 caractères',
                       obscureText: _obscurePassword,
                       errorText: _passwordError,
                       onChanged: (_) {

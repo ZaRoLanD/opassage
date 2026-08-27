@@ -121,7 +121,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // /auth/me a échoué — fallback sur le user du login
       state = AuthState.authenticated(session!.user);
     }
-    if (!(session?.user.emailVerified ?? false)) {
+    if ((session?.user.email.isNotEmpty ?? false) &&
+        !(session?.user.emailVerified ?? false)) {
       try {
         await _prepareFirebaseSession();
       } catch (_) {
@@ -162,8 +163,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> register({
-    required String firstName,
-    required String lastName,
+    required String pseudonym,
     String? email,
     String? phoneNumber,
     required String password,
@@ -173,8 +173,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState.loading();
 
     final (session, failure) = await _repository.register(
-      firstName: firstName,
-      lastName: lastName,
+      pseudonym: pseudonym,
       email: email,
       phoneNumber: phoneNumber,
       password: password,
@@ -188,14 +187,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     state = AuthState.authenticated(session!.user);
-    try {
-      await _prepareFirebaseSession();
-      await _firebaseIdentityService.sendEmailVerification(
-        session.user.email,
-      );
-    } catch (_) {
-      // L'inscription O'Passage est conservee. L'utilisateur peut relancer
-      // l'envoi depuis l'ecran de verification.
+    if (session.user.email.isNotEmpty) {
+      try {
+        await _prepareFirebaseSession();
+        await _firebaseIdentityService.sendEmailVerification(
+          session.user.email,
+        );
+      } catch (_) {
+        // L'inscription O'Passage est conservée. L'utilisateur peut relancer
+        // l'envoi depuis l'écran de vérification.
+      }
     }
     await _pushNotifications.registerCurrentDevice();
   }
@@ -217,13 +218,20 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (currentUser == null) return;
     state = const AuthState.loading();
     try {
-      await _prepareFirebaseSession();
-      await _firebaseIdentityService.sendEmailVerification(currentUser.email);
-      state = AuthState.authenticated(currentUser);
-    } catch (error) {
-      state = AuthState.failure(
-        error.toString().replaceFirst('Exception: ', ''),
-      );
+      final updatedUser = await _repository.sendVerificationEmail();
+      state = AuthState.authenticated(updatedUser);
+    } catch (noraSendError) {
+      // Repli conservé pendant la transition : une indisponibilité du
+      // transport NoraSend ne doit pas bloquer une inscription en production.
+      try {
+        await _prepareFirebaseSession();
+        await _firebaseIdentityService.sendEmailVerification(currentUser.email);
+        state = AuthState.authenticated(currentUser);
+      } catch (_) {
+        state = AuthState.failure(
+          noraSendError.toString().replaceFirst('Exception: ', ''),
+        );
+      }
     }
   }
 
@@ -243,7 +251,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> refreshVerificationStatus() async {
     final currentUser = _sessionManager.currentUser;
-    if (currentUser != null && !currentUser.emailVerified) {
+    if (currentUser != null &&
+        currentUser.email.isNotEmpty &&
+        !currentUser.emailVerified) {
       try {
         await _prepareFirebaseSession();
         final token = await _firebaseIdentityService.verifiedEmailIdToken(
@@ -267,6 +277,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final currentUser = _sessionManager.currentUser;
     if (currentUser == null) {
       throw Exception('Session utilisateur introuvable');
+    }
+    if (currentUser.email.isEmpty) {
+      throw Exception('Aucun email associé à ce compte');
     }
     final currentToken = await _firebaseIdentityService.currentIdToken(
       currentUser.email,

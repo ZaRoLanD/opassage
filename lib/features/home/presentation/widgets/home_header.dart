@@ -20,8 +20,7 @@ class HomeHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unreadCount =
-        ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
 
     return Container(
       decoration: const BoxDecoration(
@@ -122,22 +121,29 @@ class HomeHeader extends ConsumerWidget {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    "j'accède à un\ntraitement de VIP",
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      height: 1.3,
+                child: Material(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    onTap: () => context.push(
+                      AppRoutes.comingSoon,
+                      extra: "J'accède à un traitement de VIP",
                     ),
-                    textAlign: TextAlign.center,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Text(
+                        "j'accède à un\ntraitement de VIP",
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
                 ),
               ),

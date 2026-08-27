@@ -8,6 +8,7 @@ import 'package:opassage/features/hote/presentation/utils/hote_error_message.dar
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/sponsorship/domain/models/sponsorship_models.dart';
 import 'package:opassage/features/sponsorship/presentation/providers/sponsorship_providers.dart';
+import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 final _fcfa = NumberFormat('#,##0', 'fr_FR');
@@ -352,13 +353,15 @@ class _PurchaseForm extends ConsumerWidget {
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(
-                value: 'WAVE',
-                icon: Icon(Icons.waves_outlined),
-                label: Text('Wave')),
+              value: 'WAVE',
+              icon: PaymentProviderLogo(provider: 'WAVE'),
+              label: Text('Wave'),
+            ),
             ButtonSegment(
-                value: 'DJAMO',
-                icon: Icon(Icons.credit_card_outlined),
-                label: Text('Djamo')),
+              value: 'DJAMO',
+              icon: PaymentProviderLogo(provider: 'DJAMO'),
+              label: Text('Djamo'),
+            ),
           ],
           selected: {provider},
           showSelectedIcon: false,

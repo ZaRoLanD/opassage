@@ -155,9 +155,27 @@ class AuthRepository {
     }
   }
 
+  Future<(AuthSession?, Failure?)> loginWithFacebook({
+    required String firebaseIdToken,
+  }) async {
+    try {
+      final response = await _datasource.loginWithFacebook(
+        firebaseIdToken: firebaseIdToken,
+      );
+
+      return await _openSessionFromAuthResponse(
+        response,
+        fallbackMessage: 'Connexion Facebook impossible',
+      );
+    } on DioException catch (e) {
+      return (null, await _mapDioError(e));
+    } catch (_) {
+      return (null, const UnknownFailure());
+    }
+  }
+
   Future<(AuthSession?, Failure?)> register({
-    required String firstName,
-    required String lastName,
+    required String pseudonym,
     String? email,
     String? phoneNumber,
     required String password,
@@ -166,8 +184,7 @@ class AuthRepository {
   }) async {
     try {
       final response = await _datasource.register(
-        firstName: firstName,
-        lastName: lastName,
+        pseudonym: pseudonym,
         email: email,
         phoneNumber: phoneNumber,
         password: password,

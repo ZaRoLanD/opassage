@@ -27,7 +27,7 @@ class GoogleAuthService {
         credential,
       );
 
-      return userCredential.user?.getIdToken(true);
+      return await userCredential.user?.getIdToken(true);
     } catch (error) {
       throw Exception(firebaseErrorMessage(error));
     }

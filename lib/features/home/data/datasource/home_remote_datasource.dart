@@ -37,8 +37,13 @@ class HomeRemoteDatasource {
     return RoomSearchPageDto.fromJson(apiResponse.data!);
   }
 
-  Future<List<Map<String, dynamic>>> getActivePromotions() async {
-    final response = await _dio.get('/promotions/active');
+  Future<List<Map<String, dynamic>>> getActivePromotions({
+    String audience = 'OPASSEUR',
+  }) async {
+    final response = await _dio.get(
+      '/promotions/active',
+      queryParameters: {'audience': audience},
+    );
 
     final apiResponse = ApiResponse<List<dynamic>>.fromJson(
       response.data as Map<String, dynamic>,

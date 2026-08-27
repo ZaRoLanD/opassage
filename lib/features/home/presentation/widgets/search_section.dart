@@ -66,30 +66,57 @@ class SearchSection extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Filtres type
-            Row(
-              children: [
-                const Text(
+            // Sur un petit ecran, les boutons passent sous le libelle afin
+            // de rester entierement contenus dans la carte.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 380;
+                const prompt = Text(
                   'Où séjournez-vous\nselon vos critères ?',
                   style: TextStyle(
                     color: AppColors.black,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
-                ),
-                const SizedBox(width: 12),
-                _TypeChip(
+                );
+                final hotel = _TypeChip(
                   label: 'Hôtel',
                   icon: Icons.grid_view_rounded,
                   onTap: () => onTypeSelected('HOTEL'),
-                ),
-                const SizedBox(width: 8),
-                _TypeChip(
+                );
+                final residence = _TypeChip(
                   label: 'Résidence',
                   icon: Icons.home_outlined,
                   onTap: () => onTypeSelected('RESIDENCE_MEUBLEE'),
-                ),
-              ],
+                );
+
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      prompt,
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: hotel),
+                          const SizedBox(width: 10),
+                          Expanded(child: residence),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    prompt,
+                    const Spacer(),
+                    hotel,
+                    const SizedBox(width: 8),
+                    residence,
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -114,29 +141,34 @@ class _TypeChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: const Color(0xFF520B85),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: AppColors.accent,
-              size: 16,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
                 color: AppColors.accent,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                size: 16,
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: AppColors.accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -46,12 +46,25 @@ class AuthRemoteDatasource {
     );
   }
 
+  Future<ApiResponse<AuthResponseDto>> loginWithFacebook({
+    required String firebaseIdToken,
+  }) async {
+    final response = await _dio.post(
+      '/auth/facebook',
+      data: {'firebaseIdToken': firebaseIdToken},
+    );
+
+    return ApiResponse.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => AuthResponseDto.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
   /// GET /auth/me — retourne AuthResponseDto (même structure que login)
   /// On en extrait uniquement le User
 
   Future<ApiResponse<AuthResponseDto>> register({
-    required String firstName,
-    required String lastName,
+    required String pseudonym,
     String? email,
     String? phoneNumber,
     required String password,
@@ -62,8 +75,7 @@ class AuthRemoteDatasource {
       '/auth/register',
       options: Options(receiveTimeout: const Duration(seconds: 150)),
       data: {
-        'firstName': firstName,
-        'lastName': lastName,
+        'pseudonym': pseudonym,
         if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
         if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
           'phoneNumber': phoneNumber.trim(),
@@ -160,14 +172,14 @@ class AuthRemoteDatasource {
   }
 
   Future<VerificationStatus> sendSmsOtp() async {
-    final response = await _dio.post('/auth/verification/whatsapp/send');
+    final response = await _dio.post('/auth/verification/sms/send');
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
       response.data as Map<String, dynamic>,
       (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
     );
     if (!apiResponse.success || apiResponse.data == null) {
       throw Exception(
-        apiResponse.message ?? 'Envoi du code WhatsApp impossible',
+        apiResponse.message ?? 'Envoi du code SMS impossible',
       );
     }
     return apiResponse.data!;
@@ -175,7 +187,7 @@ class AuthRemoteDatasource {
 
   Future<VerificationStatus> verifySmsOtp(String code) async {
     final response = await _dio.post(
-      '/auth/verification/whatsapp/verify',
+      '/auth/verification/sms/verify',
       data: {'code': code},
     );
     final apiResponse = ApiResponse<VerificationStatus>.fromJson(
@@ -183,7 +195,7 @@ class AuthRemoteDatasource {
       (json) => VerificationStatus.fromJson(json as Map<String, dynamic>),
     );
     if (!apiResponse.success || apiResponse.data == null) {
-      throw Exception(apiResponse.message ?? 'Code WhatsApp invalide');
+      throw Exception(apiResponse.message ?? 'Code SMS invalide');
     }
     return apiResponse.data!;
   }

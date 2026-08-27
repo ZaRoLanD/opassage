@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
+import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -48,21 +49,23 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
       name: 'Wave',
       description: 'Paiement Mobile Money',
       badgeColor: Color(0xFF1DC4FF),
-      badgeChild: Icon(Icons.waves, color: Colors.white, size: 22),
+      badgeChild: PaymentProviderLogo(
+        provider: 'WAVE',
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+      ),
     ),
     _PaymentMethod(
       provider: 'DJAMO',
       name: 'Djamo',
       description: 'Paiement par Carte visa',
       badgeColor: Colors.black,
-      badgeChild: Text(
-        'd',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 22,
-          fontWeight: FontWeight.w900,
-          fontStyle: FontStyle.italic,
-        ),
+      badgeChild: PaymentProviderLogo(
+        provider: 'DJAMO',
+        width: 48,
+        height: 48,
+        borderRadius: 24,
       ),
     ),
   ];
@@ -1462,6 +1465,7 @@ class _MethodBadge extends StatelessWidget {
         color: method.badgeColor,
         shape: BoxShape.circle,
       ),
+      clipBehavior: Clip.antiAlias,
       child: Center(child: method.badgeChild),
     );
   }

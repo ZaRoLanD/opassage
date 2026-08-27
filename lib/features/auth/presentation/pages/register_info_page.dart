@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/phone_number_utils.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/legal/presentation/pages/legal_page.dart';
@@ -22,8 +23,7 @@ class RegisterInfoPage extends ConsumerStatefulWidget {
 
 class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   final _formKey = GlobalKey<FormState>();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
+  final _pseudonymController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -35,6 +35,8 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   bool _policyError = false;
   String _completePhoneNumber = '';
   String _phoneCountryIsoCode = 'CI';
+  String _phoneCountryCode = '+225';
+  _ContactMethod _contactMethod = _ContactMethod.email;
 
   static const _policyLinkColor = Color(0xFFE90B2F);
 
@@ -45,8 +47,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
 
   @override
   void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
+    _pseudonymController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
@@ -68,10 +69,13 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     }
     setState(() => _policyError = false);
     await ref.read(authNotifierProvider.notifier).register(
-          firstName: _firstNameController.text.trim(),
-          lastName: _lastNameController.text.trim(),
-          email: _emailController.text.trim(),
-          phoneNumber: _completePhoneNumber,
+          pseudonym: _pseudonymController.text.trim(),
+          email: _contactMethod == _ContactMethod.email
+              ? _emailController.text.trim()
+              : null,
+          phoneNumber: _contactMethod == _ContactMethod.phone
+              ? _completePhoneNumber
+              : null,
           password: _passwordController.text,
           role: _roleValue,
           referralCode: _referralCodeController.text.trim(),
@@ -91,8 +95,10 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
       );
     });
 
-    final size = MediaQuery.of(context).size;
-    const imageZoneHeight = 0.42;
+    final mediaQuery = MediaQuery.of(context);
+    final size = mediaQuery.size;
+    final compactHeader = size.height < 720 || size.width < 360;
+    final imageZoneHeight = size.height * (size.height < 720 ? 0.48 : 0.42);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9F7FF),
@@ -111,7 +117,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
             top: 0,
             left: 0,
             right: 0,
-            height: size.height * imageZoneHeight,
+            height: imageZoneHeight,
             child: const AuthHeroCarousel(),
           ),
 
@@ -119,7 +125,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
 
           // ── Back ──────────────────────────────────
           Positioned(
-            top: MediaQuery.of(context).padding.top + 12,
+            top: mediaQuery.padding.top + 12,
             left: 24,
             child: _BackButton(onTap: () => context.pop()),
           ),
@@ -129,20 +135,16 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
           // intégrée à gauche du dessin, un left identique au texte
           // ferait paraître le logo décalé à droite.
           Positioned(
-            top: MediaQuery.of(context).padding.top + 12 + 56 + 56,
+            top: mediaQuery.padding.top + (compactHeader ? 76 : 92),
             left: -8,
-            child: Image.asset(
-              'assets/images/logo_violet.png',
-              width: 270,
-              fit: BoxFit.contain,
-            ),
+            child: AuthBrandLogo(compact: compactHeader),
           ),
 
           // ── Texte d'accroche sur l'image ─────────
 
           // ── Panneau formulaire arrondi ────────────
           Positioned(
-            top: size.height * imageZoneHeight - 32,
+            top: imageZoneHeight - 32,
             left: 0,
             right: 0,
             bottom: 0,
@@ -185,60 +187,105 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                       ),
                       const SizedBox(height: 30),
                       _InputField(
-                        controller: _firstNameController,
-                        label: 'Prénom',
-                        validator: (value) =>
-                            _required(value, 'Le prénom est obligatoire'),
-                      ),
-                      const SizedBox(height: 16),
-                      _InputField(
-                        controller: _lastNameController,
-                        label: 'Nom',
-                        validator: (value) =>
-                            _required(value, 'Le nom est obligatoire'),
-                      ),
-                      const SizedBox(height: 16),
-                      _InputField(
-                        controller: _emailController,
-                        label: 'Email',
-                        keyboardType: TextInputType.emailAddress,
-                        validator: _emailValidator,
-                      ),
-                      const SizedBox(height: 16),
-                      IntlPhoneField(
-                        controller: _phoneController,
-                        initialCountryCode: 'CI',
-                        languageCode: 'fr',
-                        disableLengthCheck: true,
-                        keyboardType: TextInputType.phone,
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        dropdownTextStyle: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        decoration: _inputDecoration('Téléphone'),
-                        onChanged: (phone) {
-                          _phoneCountryIsoCode = phone.countryISOCode;
-                          _completePhoneNumber = phone.number.trim().isEmpty
-                              ? ''
-                              : phone.completeNumber.replaceAll(
-                                  RegExp(r'[\s().-]'),
-                                  '',
-                                );
+                        controller: _pseudonymController,
+                        label: 'Pseudo',
+                        hintText: 'Entre 3 et 30 caractères',
+                        validator: (value) {
+                          final pseudonym = value?.trim() ?? '';
+                          if (pseudonym.isEmpty) {
+                            return 'Le pseudo est obligatoire';
+                          }
+                          if (pseudonym.length < 3 || pseudonym.length > 30) {
+                            return 'Le pseudo doit contenir entre 3 et 30 caractères';
+                          }
+                          return null;
                         },
-                        onCountryChanged: (country) {
-                          _phoneCountryIsoCode = country.code;
-                          _completePhoneNumber = '';
-                        },
-                        validator: (_) => _phoneValidator(),
                       ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Comment souhaites-tu vérifier ton compte ?',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SegmentedButton<_ContactMethod>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _ContactMethod.email,
+                            icon: Icon(Icons.email_outlined),
+                            label: Text('Email'),
+                          ),
+                          ButtonSegment(
+                            value: _ContactMethod.phone,
+                            icon: Icon(Icons.sms_outlined),
+                            label: Text('Téléphone'),
+                          ),
+                        ],
+                        selected: {_contactMethod},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (selection) => setState(() {
+                          _contactMethod = selection.first;
+                          _formKey.currentState?.reset();
+                        }),
+                        style: ButtonStyle(
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? AppColors.accent
+                                : AppColors.primary,
+                          ),
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? AppColors.primary
+                                : Colors.white,
+                          ),
+                          side: const WidgetStatePropertyAll(
+                            BorderSide(color: AppColors.primary),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (_contactMethod == _ContactMethod.email)
+                        _InputField(
+                          controller: _emailController,
+                          label: 'Email',
+                          keyboardType: TextInputType.emailAddress,
+                          validator: _emailValidator,
+                        )
+                      else
+                        IntlPhoneField(
+                          controller: _phoneController,
+                          initialCountryCode: 'CI',
+                          languageCode: 'fr',
+                          disableLengthCheck: true,
+                          keyboardType: TextInputType.phone,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          dropdownTextStyle: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          decoration: _inputDecoration('Téléphone'),
+                          onChanged: (phone) {
+                            _phoneCountryIsoCode = phone.countryISOCode;
+                            _phoneCountryCode = phone.countryCode;
+                            _rebuildPhoneNumber();
+                          },
+                          onCountryChanged: (country) {
+                            _phoneCountryIsoCode = country.code;
+                            _phoneCountryCode = '+${country.fullCountryCode}';
+                            _rebuildPhoneNumber();
+                          },
+                          validator: (_) => _phoneValidator(),
+                        ),
                       const SizedBox(height: 16),
                       _InputField(
                         controller: _passwordController,
                         label: 'Mot de passe',
+                        hintText: 'Au moins 8 caractères',
                         obscureText: _obscurePassword,
                         suffixIcon: IconButton(
                           onPressed: () => setState(
@@ -261,6 +308,7 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                       _InputField(
                         controller: _confirmPasswordController,
                         label: 'Confirmer le mot de passe',
+                        hintText: 'Au moins 8 caractères',
                         obscureText: _obscureConfirmPassword,
                         suffixIcon: IconButton(
                           onPressed: () => setState(() =>
@@ -422,10 +470,6 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     );
   }
 
-  String? _required(String? value, String message) {
-    return value == null || value.trim().isEmpty ? message : null;
-  }
-
   String? _emailValidator(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty) return 'L’email est obligatoire';
@@ -436,19 +480,27 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   }
 
   String? _phoneValidator() {
+    _rebuildPhoneNumber();
     if (_phoneController.text.trim().isEmpty || _completePhoneNumber.isEmpty) {
       return 'Le téléphone est obligatoire';
     }
-    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(_completePhoneNumber)) {
+    if (!PhoneNumberUtils.isValidInternational(_completePhoneNumber)) {
       return 'Numéro international invalide';
     }
     if (_phoneCountryIsoCode == 'CI' &&
-        !RegExp(
-          r'^\+225(?:01|05|07)\d{8}$',
-        ).hasMatch(_completePhoneNumber)) {
+        !PhoneNumberUtils.isValidIvorianMobile(_completePhoneNumber)) {
       return 'Saisis les 10 chiffres du numéro ivoirien';
     }
     return null;
+  }
+
+  void _rebuildPhoneNumber() {
+    _completePhoneNumber = PhoneNumberUtils.normalize(
+      countryCode: _phoneCountryCode,
+      // Le controller conserve les chiffres tels que l'utilisateur les voit,
+      // notamment le zéro initial des numéros ivoiriens.
+      nationalNumber: _phoneController.text,
+    );
   }
 
   InputDecoration _inputDecoration(String label) {
@@ -481,6 +533,8 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
   }
 }
 
+enum _ContactMethod { email, phone }
+
 class _BackButton extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -508,6 +562,7 @@ class _BackButton extends StatelessWidget {
 class _InputField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
+  final String? hintText;
   final bool obscureText;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
@@ -517,6 +572,7 @@ class _InputField extends StatelessWidget {
   const _InputField({
     required this.controller,
     required this.label,
+    this.hintText,
     this.obscureText = false,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
@@ -536,6 +592,12 @@ class _InputField extends StatelessWidget {
           color: AppColors.primary, fontWeight: FontWeight.w700),
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
+        hintStyle: const TextStyle(
+          color: AppColors.grey,
+          fontSize: 13,
+          fontWeight: FontWeight.w400,
+        ),
         labelStyle: const TextStyle(
             color: AppColors.primary, fontWeight: FontWeight.w700),
         suffixIcon: suffixIcon,
