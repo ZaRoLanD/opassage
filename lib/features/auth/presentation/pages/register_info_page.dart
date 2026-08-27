@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/features/security/biometric_dialog.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
@@ -79,7 +81,10 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
 
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       next.whenOrNull(
-        authenticated: (user) => context.go(homeRouteFor(user)),
+        authenticated: (user) async {
+          await BiometricSetupDialog.showIfNeeded(context, ref);
+          if (context.mounted) context.go(homeRouteFor(user));
+        },
       );
     });
 
@@ -181,9 +186,14 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                       const SizedBox(height: 14),
                       _InputField(
                         controller: _passwordController,
-                        label: 'Mot de passe',
-                        hintText: 'Au moins 8 caractères',
+                        label: 'Code de sécurité',
+                        hintText: '4 chiffres',
                         obscureText: _obscurePassword,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         suffixIcon: IconButton(
                           onPressed: () => setState(
                             () => _obscurePassword = !_obscurePassword,
@@ -196,10 +206,10 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                         ),
                         validator: (value) {
                           if (value == null || value.isEmpty) {
-                            return 'Le mot de passe est obligatoire';
+                            return 'Le code de sécurité est obligatoire';
                           }
-                          if (value.length < 8) {
-                            return 'Minimum 8 caractères';
+                          if (!RegExp(r'^\d{4}$').hasMatch(value)) {
+                            return 'Le code doit contenir exactement 4 chiffres';
                           }
                           return null;
                         },
@@ -207,9 +217,14 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
                       const SizedBox(height: 14),
                       _InputField(
                         controller: _confirmPasswordController,
-                        label: 'Confirmer le mot de passe',
-                        hintText: 'Saisis le même mot de passe',
+                        label: 'Confirmer le code de sécurité',
+                        hintText: 'Saisis les mêmes 4 chiffres',
                         obscureText: _obscureConfirmation,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         suffixIcon: IconButton(
                           onPressed: () => setState(
                             () => _obscureConfirmation = !_obscureConfirmation,
@@ -385,6 +400,9 @@ class _InputField extends StatelessWidget {
   final String? hintText;
   final bool obscureText;
   final TextCapitalization textCapitalization;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
   final Widget? suffixIcon;
   final String? Function(String?)? validator;
 
@@ -394,6 +412,9 @@ class _InputField extends StatelessWidget {
     this.hintText,
     this.obscureText = false,
     this.textCapitalization = TextCapitalization.none,
+    this.keyboardType,
+    this.inputFormatters,
+    this.maxLength,
     this.suffixIcon,
     this.validator,
   });
@@ -404,6 +425,9 @@ class _InputField extends StatelessWidget {
       controller: controller,
       obscureText: obscureText,
       textCapitalization: textCapitalization,
+      keyboardType: keyboardType,
+      inputFormatters: inputFormatters,
+      maxLength: maxLength,
       validator: validator,
       style: const TextStyle(
         color: AppColors.primary,
@@ -413,6 +437,7 @@ class _InputField extends StatelessWidget {
         labelText: label,
         hintText: hintText,
         hintStyle: const TextStyle(fontSize: 13, color: AppColors.grey),
+        counterText: '',
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: Colors.white,

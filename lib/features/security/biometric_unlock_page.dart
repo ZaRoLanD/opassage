@@ -8,9 +8,8 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
 /// Verrou local présenté à chaque nouvelle ouverture d'une session existante.
-/// Le mot de passe est contrôlé par le backend et n'est jamais conservé sur
-/// l'appareil. Le verrouillage système (empreinte, visage, schéma ou code)
-/// constitue l'alternative lorsque l'utilisateur l'a activé.
+/// L'empreinte est proposée en priorité lorsqu'elle a été activée. Le code de
+/// sécurité est toujours vérifié par le backend et n'est jamais stocké ici.
 class BiometricUnlockPage extends ConsumerStatefulWidget {
   const BiometricUnlockPage({super.key});
 
@@ -20,34 +19,32 @@ class BiometricUnlockPage extends ConsumerStatefulWidget {
 }
 
 class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
-  final _passwordController = TextEditingController();
-  bool _obscurePassword = true;
+  String _securityCode = '';
   bool _authenticating = false;
-  bool _checkingPassword = false;
-  bool _deviceUnlockEnabled = false;
+  bool _checkingCode = false;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareDeviceUnlock());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareBiometric());
   }
 
-  @override
-  void dispose() {
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _prepareDeviceUnlock() async {
+  Future<void> _prepareBiometric() async {
     final service = ref.read(biometricServiceProvider);
+    final available = await service.isAvailable();
     final enabled = await service.isEnabled();
     if (!mounted) return;
-    setState(() => _deviceUnlockEnabled = enabled);
-    if (enabled) await _authenticateDevice();
+    setState(() {
+      _biometricAvailable = available;
+      _biometricEnabled = available && enabled;
+    });
+    if (_biometricEnabled) await _authenticateBiometric();
   }
 
-  Future<void> _authenticateDevice() async {
+  Future<void> _authenticateBiometric() async {
     if (_authenticating) return;
     setState(() {
       _authenticating = true;
@@ -57,23 +54,94 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     if (!mounted) return;
     setState(() => _authenticating = false);
     if (success) {
+      if (!_biometricEnabled) {
+        await ref.read(biometricServiceProvider).enable();
+        if (!mounted) return;
+        setState(() => _biometricEnabled = true);
+      }
       _openHome();
     } else {
-      setState(
-          () => _error = 'Déverrouillage annulé. Utilise ton mot de passe.');
+      setState(() => _error =
+          'Empreinte non reconnue ou vérification annulée. Utilise ton code.');
     }
   }
 
-  Future<void> _unlockWithPassword() async {
-    final password = _passwordController.text;
-    if (_checkingPassword) return;
-    if (password.length < 8) {
-      setState(
-          () => _error = 'Saisis ton mot de passe (au moins 8 caractères).');
+  void _appendDigit(int digit) {
+    if (_checkingCode || _securityCode.length == 4) return;
+    setState(() {
+      _securityCode += digit.toString();
+      _error = null;
+    });
+    if (_securityCode.length == 4) _unlockWithCode();
+  }
+
+  void _removeDigit() {
+    if (_checkingCode || _securityCode.isEmpty) return;
+    setState(() {
+      _securityCode = _securityCode.substring(0, _securityCode.length - 1);
+      _error = null;
+    });
+  }
+
+  Future<void> _unlockWithCode() async {
+    if (_checkingCode) return;
+    if (!RegExp(r'^\d{4}$').hasMatch(_securityCode)) {
+      setState(() => _error = 'Saisis les 4 chiffres de ton code de sécurité.');
       return;
     }
+    final code = _securityCode;
     setState(() {
-      _checkingPassword = true;
+      _checkingCode = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).unlockApplication(code);
+      if (mounted) _openHome();
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _securityCode = '';
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checkingCode = false);
+    }
+  }
+
+  Future<void> _unlockWithLegacyPassword() async {
+    final controller = TextEditingController();
+    final password = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ancien mot de passe'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+          decoration: const InputDecoration(
+            hintText: 'Saisis ton ancien mot de passe',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Valider'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || password == null || password.length < 6) return;
+
+    setState(() {
+      _checkingCode = true;
       _error = null;
     });
     try {
@@ -85,7 +153,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
             () => _error = error.toString().replaceFirst('Exception: ', ''));
       }
     } finally {
-      if (mounted) setState(() => _checkingPassword = false);
+      if (mounted) setState(() => _checkingCode = false);
     }
   }
 
@@ -94,159 +162,270 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     context.go(homeRouteFor(user));
   }
 
+  Future<void> _resetCode() async {
+    await ref.read(authNotifierProvider.notifier).logout();
+    if (mounted) context.go(AppRoutes.forgotPassword);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 650 ||
-        MediaQuery.sizeOf(context).width < 360;
+    final media = MediaQuery.of(context);
+    final compact = media.size.height < 680 || media.size.width < 360;
+    final user = ref.read(sessionManagerProvider).currentUser;
+    final savedName = (user?.firstName ?? '').trim();
+    final displayName = savedName.isNotEmpty ? savedName : 'toi';
+
     return Scaffold(
       backgroundColor: AppColors.primary,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 22 : 32,
-            vertical: compact ? 20 : 34,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.sizeOf(context).height -
-                  MediaQuery.paddingOf(context).vertical -
-                  (compact ? 40 : 68),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              compact ? 22 : 34,
+              compact ? 16 : 28,
+              compact ? 22 : 34,
+              compact ? 14 : 24,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset(
-                  'assets/images/logo_jaune.png',
-                  width: compact ? 165 : 210,
-                  fit: BoxFit.contain,
-                ),
-                SizedBox(height: compact ? 24 : 38),
-                Text(
-                  'Ravi de te revoir',
-                  style: TextStyle(
-                    color: AppColors.accent,
-                    fontSize: compact ? 25 : 30,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Saisis ton mot de passe pour ouvrir O’Passage.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    height: 1.35,
-                  ),
-                ),
-                SizedBox(height: compact ? 22 : 30),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _unlockWithPassword(),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Mot de passe • au moins 8 caractères',
-                    filled: true,
-                    fillColor: Colors.white,
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight - 2),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: null,
+                      icon: const Icon(Icons.support_agent_rounded),
+                      label: const Text('Service client'),
+                      style: TextButton.styleFrom(
+                        disabledForegroundColor: AppColors.accent,
                       ),
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide.none,
-                    ),
                   ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.orangeAccent,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: compact ? 50 : 56,
-                  child: ElevatedButton(
-                    onPressed: _checkingPassword ? null : _unlockWithPassword,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                  CircleAvatar(
+                    radius: compact ? 40 : 48,
+                    backgroundColor: Colors.white,
+                    child: Text(
+                      displayName.characters.first.toUpperCase(),
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: compact ? 30 : 36,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    child: _checkingPassword
-                        ? const SizedBox.square(
-                            dimension: 21,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primary,
-                            ),
-                          )
-                        : const Text(
-                            'Ouvrir l’application',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                            ),
+                  ),
+                  Column(
+                    children: [
+                      Text(
+                        'Bonjour $displayName',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.accent,
+                          fontSize: compact ? 25 : 30,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Entre ton code de sécurité pour te connecter',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.accent, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                  _CodeDots(length: _securityCode.length),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  else if (_checkingCode)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    width: compact ? 270 : 320,
+                    child: Column(
+                      children: [
+                        for (final row in const [
+                          [1, 2, 3],
+                          [4, 5, 6],
+                          [7, 8, 9],
+                        ])
+                          _KeypadRow(
+                            compact: compact,
+                            children: row
+                                .map((digit) => _DigitKey(
+                                      digit: digit,
+                                      onTap: () => _appendDigit(digit),
+                                    ))
+                                .toList(),
                           ),
-                  ),
-                ),
-                if (_deviceUnlockEnabled) ...[
-                  const SizedBox(height: 14),
-                  TextButton.icon(
-                    onPressed: _authenticating ? null : _authenticateDevice,
-                    icon: _authenticating
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.accent,
+                        _KeypadRow(
+                          compact: compact,
+                          children: [
+                            _ActionKey(
+                              icon: Icons.fingerprint_rounded,
+                              enabled: _biometricAvailable && !_authenticating,
+                              loading: _authenticating,
+                              onTap: _authenticateBiometric,
                             ),
-                          )
-                        : const Icon(Icons.fingerprint_rounded),
-                    label: const Text(
-                      'Utiliser le verrouillage du téléphone',
-                      textAlign: TextAlign.center,
+                            _DigitKey(digit: 0, onTap: () => _appendDigit(0)),
+                            _ActionKey(
+                              icon: Icons.backspace_outlined,
+                              enabled: _securityCode.isNotEmpty,
+                              onTap: _removeDigit,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
+                  ),
+                  TextButton(
+                    onPressed: _checkingCode ? null : _unlockWithLegacyPassword,
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.accent,
+                      foregroundColor: Colors.white70,
+                    ),
+                    child: const Text(
+                      'J’utilise encore mon ancien mot de passe',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _checkingCode ? null : _resetCode,
+                    style:
+                        TextButton.styleFrom(foregroundColor: AppColors.accent),
+                    child: const Text(
+                      'Code oublié ? Je le réinitialise ici',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: () async {
-                    await ref.read(authNotifierProvider.notifier).logout();
-                    if (context.mounted) context.go(AppRoutes.login);
-                  },
-                  child: const Text(
-                    'Utiliser un autre compte',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CodeDots extends StatelessWidget {
+  final int length;
+
+  const _CodeDots({required this.length});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(
+        4,
+        (index) => AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 22,
+          height: 22,
+          margin: const EdgeInsets.symmetric(horizontal: 13),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: index < length
+                ? AppColors.accent
+                : Colors.white.withValues(alpha: .72),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeypadRow extends StatelessWidget {
+  final bool compact;
+  final List<Widget> children;
+
+  const _KeypadRow({required this.compact, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: compact ? 62 : 76,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: children
+            .map((child) => SizedBox(width: 72, child: Center(child: child)))
+            .toList(),
+      ),
+    );
+  }
+}
+
+class _DigitKey extends StatelessWidget {
+  final int digit;
+  final VoidCallback onTap;
+
+  const _DigitKey({required this.digit, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkResponse(
+      onTap: onTap,
+      radius: 32,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Text(
+          '$digit',
+          style: const TextStyle(
+            color: AppColors.accent,
+            fontSize: 38,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionKey extends StatelessWidget {
+  final IconData icon;
+  final bool enabled;
+  final bool loading;
+  final VoidCallback onTap;
+
+  const _ActionKey({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+    this.loading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const SizedBox.square(
+        dimension: 28,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.accent,
+        ),
+      );
+    }
+    return IconButton(
+      onPressed: enabled ? onTap : null,
+      icon: Icon(icon, size: 42),
+      color: AppColors.accent,
+      disabledColor: Colors.white24,
     );
   }
 }

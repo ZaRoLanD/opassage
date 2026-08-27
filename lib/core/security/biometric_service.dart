@@ -34,7 +34,9 @@ class BiometricService {
   Future<bool> isAvailable() async {
     try {
       final isDeviceSupported = await _auth.isDeviceSupported();
-      return isDeviceSupported;
+      final canCheckBiometrics = await _auth.canCheckBiometrics;
+      final biometrics = await _auth.getAvailableBiometrics();
+      return isDeviceSupported && canCheckBiometrics && biometrics.isNotEmpty;
     } on PlatformException {
       return false;
     }
@@ -60,7 +62,7 @@ class BiometricService {
       final result = await _auth.authenticate(
         localizedReason: "Déverrouiller O'Passage",
         options: const AuthenticationOptions(
-          biometricOnly: false,
+          biometricOnly: true,
           stickyAuth: true,
           sensitiveTransaction: true,
         ),

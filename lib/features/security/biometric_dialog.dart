@@ -71,7 +71,7 @@ class BiometricSetupDialog extends ConsumerWidget {
 
             // Description
             const Text(
-              "Activez Face ID ou votre empreinte digitale pour accéder rapidement à O'Passage sans saisir votre mot de passe.",
+              "Active ton empreinte digitale pour accéder rapidement à O'Passage sans saisir ton code de sécurité.",
               style: TextStyle(
                 fontSize: 14,
                 color: AppColors.textSecondary,

@@ -95,7 +95,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
                 _SettingsTile(
                   icon: Icons.lock_outline,
                   title: 'Modification Mot de passe',
-                  subtitle: 'Change ton mot de passe pour plus de sécurité',
+                  subtitle: 'Change ton code de sécurité à 4 chiffres',
                   onTap: () => context.push(AppRoutes.changePassword),
                 ),
                 const SizedBox(height: 16),

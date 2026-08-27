@@ -173,7 +173,9 @@ class _AccountVerificationPageState
     if (_otpCooldownRemaining > 0) {
       return 'Renvoyer dans ${_otpCooldownRemaining}s';
     }
-    return _phoneCodeSent ? 'Renvoyer le SMS' : 'Recevoir le SMS';
+    return _phoneCodeSent
+        ? 'Renvoyer le code WhatsApp'
+        : 'Recevoir le code WhatsApp';
   }
 
   void _startOtpCooldown() {
@@ -218,7 +220,7 @@ class _AccountVerificationPageState
       setState(() {
         _phoneCodeSent = true;
         _otpRequestsThisSession++;
-        _phoneMessage = 'Code envoyé. Consulte tes SMS.';
+        _phoneMessage = 'Code envoyé. Consulte WhatsApp.';
       });
       _startOtpCooldown();
     } catch (e) {
@@ -235,11 +237,15 @@ class _AccountVerificationPageState
     if (_phoneVerifying) return;
     final code = _otpController.text.trim();
     if (!_phoneCodeSent) {
-      setState(() => _phoneMessage = 'Demande d’abord un code SMS');
+      setState(
+        () => _phoneMessage = 'Demande d’abord un code WhatsApp',
+      );
       return;
     }
     if (!RegExp(r'^\d{4}$').hasMatch(code)) {
-      setState(() => _phoneMessage = 'Saisis le code SMS à 4 chiffres');
+      setState(
+        () => _phoneMessage = 'Saisis le code WhatsApp à 4 chiffres',
+      );
       return;
     }
 
@@ -315,7 +321,7 @@ class _AccountVerificationPageState
               Text(
                 hasEmail
                     ? 'Confirme ton email pour finaliser ton accès.'
-                    : 'Confirme ton numéro par SMS pour finaliser ton accès.',
+                    : 'Confirme ton numéro par WhatsApp pour finaliser ton accès.',
                 style: TextStyle(
                   color: AppColors.primary,
                   fontSize: 17,
@@ -405,7 +411,7 @@ class _AccountVerificationPageState
               if (hasPhone) ...[
                 const SizedBox(height: 18),
                 _VerificationStepCard(
-                  title: 'Vérification par SMS',
+                  title: 'Vérification par WhatsApp',
                   subtitle: user?.phoneNumber?.isNotEmpty == true
                       ? user!.phoneNumber!
                       : 'Aucun numéro renseigné',
@@ -444,7 +450,7 @@ class _AccountVerificationPageState
                                 onSubmitted: (_) => _verifySmsOtp(),
                                 decoration: InputDecoration(
                                   counterText: '',
-                                  hintText: 'Code SMS',
+                                  hintText: 'Code WhatsApp',
                                   filled: true,
                                   fillColor: Colors.white,
                                   border: OutlineInputBorder(
@@ -553,7 +559,7 @@ class _AccountVerificationPageState
               if (hasPhone) ...[
                 const SizedBox(height: 12),
                 const Text(
-                  'Un SMS sera envoyé au numéro associé à ton compte.',
+                  'Un message WhatsApp sera envoyé au numéro associé à ton compte.',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -1068,7 +1074,7 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
                     SizedBox(height: compact ? 12 : 20),
                     Text(
                       _draft.usesPhone
-                          ? 'Saisis le code reçu par SMS'
+                          ? 'Saisis le code reçu par WhatsApp'
                           : 'Saisis le code reçu par email',
                       style: TextStyle(
                         color: const Color(0xFFE90B2F),

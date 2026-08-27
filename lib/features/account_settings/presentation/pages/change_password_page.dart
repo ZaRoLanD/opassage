@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -43,12 +44,13 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
       setState(() => _errorText = 'Tous les champs sont obligatoires');
       return;
     }
-    if (newPassword.length < 6) {
-      setState(() => _errorText = 'Minimum 6 caractères');
+    if (!RegExp(r'^\d{4}$').hasMatch(newPassword)) {
+      setState(() =>
+          _errorText = 'Le nouveau code doit contenir exactement 4 chiffres');
       return;
     }
     if (newPassword != confirmPassword) {
-      setState(() => _errorText = 'Les mots de passe ne correspondent pas');
+      setState(() => _errorText = 'Les codes de sécurité ne correspondent pas');
       return;
     }
 
@@ -62,7 +64,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
             newPassword: newPassword,
           );
       if (!mounted) return;
-      await showSuccessDialog(context, title: 'Mot de passe modifié');
+      await showSuccessDialog(context, title: 'Code de sécurité modifié');
       if (!mounted) return;
       context.goBack(AppRoutes.accountSettings);
     } catch (e) {
@@ -114,7 +116,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                     const SizedBox(width: 16),
                     const Expanded(
                       child: Text(
-                        'Modification Mot de passe',
+                        'Modifier le code de sécurité',
                         style: TextStyle(
                           color: AppColors.primary,
                           fontSize: 20,
@@ -125,7 +127,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   ],
                 ),
                 const SizedBox(height: 32),
-                const _FieldLabel('Ancien mot de passe'),
+                const _FieldLabel('Ancien code ou mot de passe'),
                 const SizedBox(height: 8),
                 _PasswordField(
                   controller: _oldPasswordController,
@@ -133,19 +135,21 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   onToggle: () => setState(() => _obscureOld = !_obscureOld),
                 ),
                 const SizedBox(height: 20),
-                const _FieldLabel('Nouveau mot de passe'),
+                const _FieldLabel('Nouveau code de sécurité (4 chiffres)'),
                 const SizedBox(height: 8),
                 _PasswordField(
                   controller: _newPasswordController,
                   obscure: _obscureNew,
+                  numericCode: true,
                   onToggle: () => setState(() => _obscureNew = !_obscureNew),
                 ),
                 const SizedBox(height: 20),
-                const _FieldLabel('Répéter le nouveau  mot de passe'),
+                const _FieldLabel('Confirmer le nouveau code'),
                 const SizedBox(height: 8),
                 _PasswordField(
                   controller: _confirmPasswordController,
                   obscure: _obscureConfirm,
+                  numericCode: true,
                   onToggle: () =>
                       setState(() => _obscureConfirm = !_obscureConfirm),
                 ),
@@ -180,7 +184,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                             ),
                           )
                         : const Text(
-                            'Changer le mot de passe',
+                            'Changer le code de sécurité',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -218,11 +222,13 @@ class _FieldLabel extends StatelessWidget {
 class _PasswordField extends StatelessWidget {
   final TextEditingController controller;
   final bool obscure;
+  final bool numericCode;
   final VoidCallback onToggle;
 
   const _PasswordField({
     required this.controller,
     required this.obscure,
+    this.numericCode = false,
     required this.onToggle,
   });
 
@@ -238,12 +244,17 @@ class _PasswordField extends StatelessWidget {
       child: TextField(
         controller: controller,
         obscureText: obscure,
+        keyboardType: numericCode ? TextInputType.number : null,
+        maxLength: numericCode ? 4 : null,
+        inputFormatters:
+            numericCode ? [FilteringTextInputFormatter.digitsOnly] : null,
         style: const TextStyle(
           color: AppColors.primary,
           fontSize: 15,
           fontWeight: FontWeight.w600,
         ),
         decoration: InputDecoration(
+          counterText: '',
           border: InputBorder.none,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

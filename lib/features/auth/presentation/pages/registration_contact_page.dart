@@ -182,7 +182,7 @@ class _RegistrationContactPageState
                             disableLengthCheck: true,
                             enabled: !_hasEmail,
                             keyboardType: TextInputType.phone,
-                            decoration: _decoration('Numéro de téléphone*'),
+                            decoration: _decoration('Numéro WhatsApp*'),
                             onChanged: (phone) {
                               _countryCode = phone.countryCode;
                               _countryIsoCode = phone.countryISOCode;

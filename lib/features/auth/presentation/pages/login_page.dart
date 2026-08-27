@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
+import 'package:opassage/features/security/biometric_dialog.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/phone_number_utils.dart';
 import 'package:opassage/core/utils/toast_service.dart';
@@ -30,6 +32,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   String _completePhone = '';
   bool _loadingContact = false;
   bool _obscurePassword = true;
+  bool _legacyPasswordMode = false;
   String? _contactError;
 
   bool get _hasEmail => _emailController.text.trim().isNotEmpty;
@@ -111,8 +114,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ref.listen<AuthState>(authNotifierProvider, (_, next) {
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         next.whenOrNull(
-          authenticated: (user) {
+          authenticated: (user) async {
             ToastService.success(context, 'Connexion réussie');
+            await BiometricSetupDialog.showIfNeeded(context, ref);
+            if (!context.mounted) return;
             context.go(homeRouteFor(user));
           },
         );
@@ -195,7 +200,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               disableLengthCheck: true,
               enabled: !_hasEmail,
               keyboardType: TextInputType.phone,
-              decoration: _decoration('Numéro de téléphone*'),
+              decoration: _decoration('Numéro WhatsApp*'),
               onChanged: (phone) {
                 _countryCode = phone.countryCode;
                 _countryIsoCode = phone.countryISOCode;
@@ -325,7 +330,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Entre ton mot de passe',
+          'Entre ton code de sécurité',
           style: TextStyle(
             color: AppColors.primary,
             fontSize: compact ? 25 : 31,
@@ -345,10 +350,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           controller: _passwordController,
           autofocus: true,
           obscureText: _obscurePassword,
+          keyboardType: _legacyPasswordMode
+              ? TextInputType.visiblePassword
+              : TextInputType.number,
+          maxLength: _legacyPasswordMode ? null : 4,
+          inputFormatters: _legacyPasswordMode
+              ? null
+              : [FilteringTextInputFormatter.digitsOnly],
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _login(),
-          decoration:
-              _decoration('Mot de passe • au moins 8 caractères').copyWith(
+          decoration: _decoration(_legacyPasswordMode
+                  ? 'Ancien mot de passe'
+                  : 'Code de sécurité • 4 chiffres')
+              .copyWith(
+            counterText: '',
             suffixIcon: IconButton(
               onPressed: () => setState(
                 () => _obscurePassword = !_obscurePassword,
@@ -362,17 +377,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Le mot de passe est obligatoire';
+              return 'Le code de sécurité est obligatoire';
             }
-            if (value.length < 8) return 'Minimum 8 caractères';
+            if (!_legacyPasswordMode && !RegExp(r'^\d{4}$').hasMatch(value)) {
+              return 'Le code doit contenir exactement 4 chiffres';
+            }
+            if (_legacyPasswordMode && value.length < 6) {
+              return 'Saisis ton ancien mot de passe';
+            }
             return null;
           },
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () {
+              _passwordController.clear();
+              setState(() => _legacyPasswordMode = !_legacyPasswordMode);
+            },
+            child: Text(
+              _legacyPasswordMode
+                  ? 'Utiliser mon code de sécurité à 4 chiffres'
+                  : 'J’utilise encore mon ancien mot de passe',
+            ),
+          ),
         ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: () => context.push(AppRoutes.forgotPassword),
-            child: const Text('Mot de passe oublié ?'),
+            child: const Text('Code oublié ?'),
           ),
         ),
         authState.maybeWhen(

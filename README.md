@@ -1,82 +1,61 @@
 # O'Passage
 
-Application mobile de réservation — Flutter (iOS & Android).
+Application mobile Flutter de réservation d'hébergements pour Android et iOS.
 
 ## Prérequis
 
-- Flutter >= 3.0.0 / Dart >= 3.0.0
-- Un backend O'Passage démarré et accessible
+- Flutter et Dart compatibles avec le `pubspec.yaml`
+- Android SDK 36 et NDK `28.2.13676358`
+- Un backend O'Passage accessible
 
-## Lancer l'application
+## Lancement local
 
-### Développement (serveur local)
-
-```bash
-flutter run \
-  --dart-define=ENV=dev \
+```powershell
+flutter pub get
+flutter run --dart-define=ENV=dev `
   --dart-define=API_BASE_URL=http://192.168.X.X:8080/api
 ```
 
-Remplace `192.168.X.X` par l'IP locale de ta machine sur laquelle tourne le backend.
+Remplace `192.168.X.X` par l'adresse IPv4 du poste qui exécute le backend. Un
+téléphone physique ne peut pas joindre le serveur du PC avec `127.0.0.1`.
 
-### Production
+## APK de test optimisés
 
-```bash
-# APK Android
-flutter build apk \
-  --dart-define=ENV=prod \
-  --dart-define=API_BASE_URL=https://VOTRE_DOMAINE/api
-
-# iOS
-flutter build ipa \
-  --dart-define=ENV=prod \
-  --dart-define=API_BASE_URL=https://VOTRE_DOMAINE/api
+```powershell
+flutter build apk --release --split-per-abi --obfuscate `
+  --split-debug-info=build\symbols\release `
+  --tree-shake-icons `
+  --dart-define=ENV=prod `
+  --dart-define=API_BASE_URL=https://opassage-backend.onrender.com/api
 ```
 
-> **Important** : ne jamais builder sans `--dart-define=API_BASE_URL`. Sans ce paramètre, le defaultValue de développement (`192.168.1.30`) sera compilé dans le binaire de production.
+Les APK sont créés dans `build/app/outputs/flutter-apk/` :
 
-## Variables d'environnement (--dart-define)
+- `app-arm64-v8a-release.apk` : téléphones Android récents ;
+- `app-armeabi-v7a-release.apk` : anciens appareils 32 bits ;
+- `app-x86_64-release.apk` : principalement les émulateurs.
 
-| Variable | Obligatoire | Description | Exemple |
-|---|---|---|---|
-| `API_BASE_URL` | Oui | URL de base de l'API backend (avec `/api`) | `https://VOTRE_DOMAINE/api` |
-| `ENV` | Non | Environnement courant (`dev` ou `prod`) | `prod` |
-| `APP_NAME` | Non | Nom de l'application | `O'Passage` |
+Conserve le dossier `build/symbols/` en lieu sûr : il est nécessaire pour
+symboliser les erreurs d'une version obfusquée. Il ne doit pas être distribué
+avec l'APK.
 
-Ces variables sont résolues à la compilation via `AppConfig` (`lib/core/config/app_config.dart`). Aucun fichier `.env` n'est nécessaire.
+## Authentification et OTP
 
-## Architecture
+- OTP téléphone : message WhatsApp NoraSend à quatre chiffres ;
+- OTP email : email transactionnel NoraSend à quatre chiffres ;
+- après vérification du contact, l'utilisateur saisit son code de sécurité ;
+- l'empreinte digitale peut ensuite être activée pour les ouvertures suivantes.
 
-```
-lib/
-├── core/
-│   ├── api/          # Dio + AuthInterceptor (refresh JWT automatique)
-│   ├── auth/         # SessionManager — source unique de vérité auth
-│   ├── config/       # AppConfig — variables d'environnement
-│   ├── router/       # GoRouter + SplashPage + transitions
-│   ├── security/     # BiometricService
-│   ├── storage/      # SecureStorageService — tokens chiffrés
-│   ├── theme/        # AppColors, AppTextStyles
-│   └── utils/        # ImageUrl, ToastService
-├── features/
-│   ├── auth/         # Login (datasource, DTO, repository, UI)
-│   ├── home/         # Listing chambres (datasource, DTO, domain, UI)
-│   └── security/     # Biometric unlock + dialog setup
-└── shared/           # Modèles partagés (User, Failure, ApiResponse)
-```
+Les secrets NoraSend restent exclusivement dans le backend. Aucune clé API de
+messagerie ne doit être intégrée dans l'application Flutter.
 
 ## Commandes utiles
 
-```bash
-# Installer les dépendances
-flutter pub get
-
-# Régénérer les fichiers générés (freezed, json_serializable, riverpod)
-dart run build_runner build --delete-conflicting-outputs
-
-# Analyser le code
+```powershell
 flutter analyze
-
-# Lancer les tests
 flutter test
+dart run build_runner build --delete-conflicting-outputs
 ```
+
+Ne compile jamais une version distribuable sans fournir `API_BASE_URL` avec
+`--dart-define`.
