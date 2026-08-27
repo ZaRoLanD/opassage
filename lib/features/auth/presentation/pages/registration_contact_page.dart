@@ -65,8 +65,10 @@ class _RegistrationContactPageState
                 email: _hasEmail ? _emailController.text.trim() : null,
                 phoneNumber: _hasPhone ? _completePhone : null,
               );
+      final resumable =
+          await ref.read(pendingOtpServiceProvider).rememberChallenge(draft);
       if (mounted) {
-        context.push(AppRoutes.accountVerification, extra: draft);
+        context.push(AppRoutes.accountVerification, extra: resumable);
       }
     } catch (error) {
       if (mounted) {

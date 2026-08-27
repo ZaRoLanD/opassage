@@ -6,6 +6,7 @@ import 'package:opassage/features/auth/data/repository/auth_repository.dart';
 import 'package:opassage/features/auth/data/service/firebase_phone_auth_service.dart';
 import 'package:opassage/features/auth/data/service/firebase_identity_service.dart';
 import 'package:opassage/features/auth/data/service/google_auth_service.dart';
+import 'package:opassage/features/auth/data/service/pending_otp_service.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/notifications/data/service/push_notification_service.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
@@ -26,6 +27,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 
 final googleAuthServiceProvider = Provider<GoogleAuthService>((ref) {
   return GoogleAuthService();
+});
+
+final pendingOtpServiceProvider = Provider<PendingOtpService>((ref) {
+  return PendingOtpService(ref.watch(secureStorageProvider));
 });
 
 final firebasePhoneAuthServiceProvider =

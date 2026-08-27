@@ -889,7 +889,8 @@ class _RegistrationOtpPage extends ConsumerStatefulWidget {
       _RegistrationOtpPageState();
 }
 
-class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
+class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage>
+    with WidgetsBindingObserver {
   static const _cooldownSeconds = 60;
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
@@ -902,8 +903,9 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _draft = widget.draft;
-    _startCooldown();
+    _syncTemporalState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
@@ -911,15 +913,36 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
-  void _startCooldown() {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncTemporalState();
+  }
+
+  void _syncTemporalState() {
     _timer?.cancel();
-    _cooldown = _cooldownSeconds;
+    final availableAt = _draft.resendAvailableAt;
+    _cooldown = availableAt == null
+        ? 0
+        : availableAt
+            .difference(DateTime.now().toUtc())
+            .inSeconds
+            .clamp(
+              0,
+              _cooldownSeconds,
+            )
+            .toInt();
+    if (_draft.isExpired && _error == null) {
+      _error = 'Ce code a expiré. Demande un nouveau code.';
+    }
+    if (mounted) setState(() {});
+    if (_cooldown == 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return timer.cancel();
       if (_cooldown <= 1) {
@@ -933,6 +956,10 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
 
   Future<void> _verify() async {
     final code = _controller.text;
+    if (_draft.isExpired) {
+      setState(() => _error = 'Ce code a expiré. Demande un nouveau code.');
+      return;
+    }
     if (_loading || !RegExp(r'^\d{4}$').hasMatch(code)) {
       setState(() => _error = 'Saisis le code à 4 chiffres');
       return;
@@ -952,11 +979,13 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
               challengeId: _draft.challengeId!,
               code: code,
             );
+      final resumable =
+          await ref.read(pendingOtpServiceProvider).rememberVerified(verified);
       if (!mounted) return;
-      if (verified.purpose == 'LOGIN') {
-        context.push(AppRoutes.login, extra: verified);
+      if (resumable.purpose == 'LOGIN') {
+        context.push(AppRoutes.login, extra: resumable);
       } else {
-        context.push(AppRoutes.registerRole, extra: verified);
+        context.push(AppRoutes.registerRole, extra: resumable);
       }
     } catch (error) {
       if (mounted) {
@@ -985,12 +1014,15 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
               email: _draft.usesEmail ? _draft.destination : null,
               phoneNumber: _draft.usesPhone ? _draft.destination : null,
             );
+      final resumable =
+          await ref.read(pendingOtpServiceProvider).rememberChallenge(renewed);
       if (!mounted) return;
       setState(() {
-        _draft = renewed;
+        _draft = resumable;
         _controller.clear();
+        _error = null;
       });
-      _startCooldown();
+      _syncTemporalState();
       _focusNode.requestFocus();
     } catch (error) {
       if (mounted) {
@@ -1000,6 +1032,14 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _cancelVerification() async {
+    await ref.read(pendingOtpServiceProvider).clear();
+    if (!mounted) return;
+    context.go(
+      _draft.purpose == 'LOGIN' ? AppRoutes.login : AppRoutes.register,
+    );
   }
 
   @override
@@ -1027,7 +1067,7 @@ class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
             child: Row(
               children: [
                 IconButton.outlined(
-                  onPressed: () => context.pop(),
+                  onPressed: _cancelVerification,
                   style: IconButton.styleFrom(
                     foregroundColor: AppColors.accent,
                     side: const BorderSide(color: AppColors.accent, width: 2),

@@ -800,6 +800,19 @@ class _SplashPageState extends ConsumerState<SplashPage>
     final sessionManager = ref.read(sessionManagerProvider);
     final repository = ref.read(authRepositoryProvider);
 
+    final pendingOtp = await ref.read(pendingOtpServiceProvider).restore();
+    if (pendingOtp != null) {
+      if (!mounted) return;
+      if (!pendingOtp.isVerified) {
+        context.go(AppRoutes.accountVerification, extra: pendingOtp);
+      } else if (pendingOtp.purpose == 'LOGIN') {
+        context.go(AppRoutes.login, extra: pendingOtp);
+      } else {
+        context.go(AppRoutes.registerRole, extra: pendingOtp);
+      }
+      return;
+    }
+
     if (await sessionManager.isRegistrationPending()) {
       await sessionManager.closeSession();
       if (!mounted) return;

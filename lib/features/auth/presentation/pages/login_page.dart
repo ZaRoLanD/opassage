@@ -77,8 +77,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 email: _hasEmail ? _emailController.text.trim() : null,
                 phoneNumber: _hasPhone ? _completePhone : null,
               );
+      final resumable =
+          await ref.read(pendingOtpServiceProvider).rememberChallenge(draft);
       if (mounted) {
-        context.push(AppRoutes.accountVerification, extra: draft);
+        context.push(AppRoutes.accountVerification, extra: resumable);
       }
     } catch (error) {
       if (mounted) {
@@ -115,6 +117,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         next.whenOrNull(
           authenticated: (user) async {
+            await ref.read(pendingOtpServiceProvider).clear();
+            if (!context.mounted) return;
             ToastService.success(context, 'Connexion réussie');
             await BiometricSetupDialog.showIfNeeded(context, ref);
             if (!context.mounted) return;

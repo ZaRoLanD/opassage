@@ -4,6 +4,7 @@ class SecureStorageService {
   static const _accessTokenKey = 'access_token';
   static const _refreshTokenKey = 'refresh_token';
   static const _registrationPendingKey = 'registration_pending';
+  static const _pendingOtpFlowKey = 'pending_otp_flow';
 
   final FlutterSecureStorage _storage;
 
@@ -77,9 +78,22 @@ class SecureStorageService {
     return await _storage.read(key: _registrationPendingKey) == 'true';
   }
 
+  Future<void> savePendingOtpFlow(String payload) async {
+    await _storage.write(key: _pendingOtpFlowKey, value: payload);
+  }
+
+  Future<String?> getPendingOtpFlow() {
+    return _storage.read(key: _pendingOtpFlowKey);
+  }
+
+  Future<void> clearPendingOtpFlow() async {
+    await _storage.delete(key: _pendingOtpFlowKey);
+  }
+
   Future<void> clearSession() async {
     await deleteAccessToken();
     await deleteRefreshToken();
     await _storage.delete(key: _registrationPendingKey);
+    await clearPendingOtpFlow();
   }
 }

@@ -82,6 +82,8 @@ class _RegisterInfoPageState extends ConsumerState<RegisterInfoPage> {
     ref.listen<AuthState>(authNotifierProvider, (_, next) {
       next.whenOrNull(
         authenticated: (user) async {
+          await ref.read(pendingOtpServiceProvider).clear();
+          if (!context.mounted) return;
           await BiometricSetupDialog.showIfNeeded(context, ref);
           if (context.mounted) context.go(homeRouteFor(user));
         },
