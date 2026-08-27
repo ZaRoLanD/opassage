@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
-import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/core/api/dio_provider.dart';
+import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
-/// Page affichée au lancement quand :
-/// - Session JWT valide
-/// - biometric_enabled = true
-///
-/// L'utilisateur doit s'authentifier pour accéder à Home.
-/// En cas d'échec, il peut se reconnecter avec son mot de passe.
+/// Verrou local présenté à chaque nouvelle ouverture d'une session existante.
+/// Le mot de passe est contrôlé par le backend et n'est jamais conservé sur
+/// l'appareil. Le verrouillage système (empreinte, visage, schéma ou code)
+/// constitue l'alternative lorsque l'utilisateur l'a activé.
 class BiometricUnlockPage extends ConsumerStatefulWidget {
   const BiometricUnlockPage({super.key});
 
@@ -22,138 +20,226 @@ class BiometricUnlockPage extends ConsumerStatefulWidget {
 }
 
 class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
-  bool _isAuthenticating = false;
-  String? _errorMessage;
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _authenticating = false;
+  bool _checkingPassword = false;
+  bool _deviceUnlockEnabled = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    // Lance automatiquement le prompt au chargement de la page
-    WidgetsBinding.instance.addPostFrameCallback((_) => _authenticate());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareDeviceUnlock());
   }
 
-  Future<void> _authenticate() async {
-    if (_isAuthenticating) return;
-    setState(() {
-      _isAuthenticating = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
 
+  Future<void> _prepareDeviceUnlock() async {
     final service = ref.read(biometricServiceProvider);
-    final success = await service.authenticate();
-
+    final enabled = await service.isEnabled();
     if (!mounted) return;
+    setState(() => _deviceUnlockEnabled = enabled);
+    if (enabled) await _authenticateDevice();
+  }
 
+  Future<void> _authenticateDevice() async {
+    if (_authenticating) return;
+    setState(() {
+      _authenticating = true;
+      _error = null;
+    });
+    final success = await ref.read(biometricServiceProvider).authenticate();
+    if (!mounted) return;
+    setState(() => _authenticating = false);
     if (success) {
-      setState(() => _isAuthenticating = false);
-      if (!mounted) return;
-      final user = ref.read(sessionManagerProvider).currentUser;
-      context.go(homeRouteFor(user));
+      _openHome();
     } else {
-      setState(() {
-        _isAuthenticating = false;
-        _errorMessage = "Authentification échouée. Réessayez.";
-      });
+      setState(
+          () => _error = 'Déverrouillage annulé. Utilise ton mot de passe.');
     }
+  }
+
+  Future<void> _unlockWithPassword() async {
+    final password = _passwordController.text;
+    if (_checkingPassword) return;
+    if (password.length < 8) {
+      setState(
+          () => _error = 'Saisis ton mot de passe (au moins 8 caractères).');
+      return;
+    }
+    setState(() {
+      _checkingPassword = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).unlockApplication(password);
+      if (mounted) _openHome();
+    } catch (error) {
+      if (mounted) {
+        setState(
+            () => _error = error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _checkingPassword = false);
+    }
+  }
+
+  void _openHome() {
+    final user = ref.read(sessionManagerProvider).currentUser;
+    context.go(homeRouteFor(user));
   }
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 650 ||
+        MediaQuery.sizeOf(context).width < 360;
     return Scaffold(
       backgroundColor: AppColors.primary,
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 22 : 32,
+            vertical: compact ? 20 : 34,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.sizeOf(context).height -
+                  MediaQuery.paddingOf(context).vertical -
+                  (compact ? 40 : 68),
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Logo
                 Image.asset(
                   'assets/images/logo_jaune.png',
-                  width: 200,
+                  width: compact ? 165 : 210,
                   fit: BoxFit.contain,
                 ),
-                const SizedBox(height: 48),
-
-                // Icône biométrie
-                GestureDetector(
-                  onTap: _authenticate,
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.5),
-                        width: 2,
+                SizedBox(height: compact ? 24 : 38),
+                Text(
+                  'Ravi de te revoir',
+                  style: TextStyle(
+                    color: AppColors.accent,
+                    fontSize: compact ? 25 : 30,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Saisis ton mot de passe pour ouvrir O’Passage.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    height: 1.35,
+                  ),
+                ),
+                SizedBox(height: compact ? 22 : 30),
+                TextField(
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _unlockWithPassword(),
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Mot de passe • au moins 8 caractères',
+                    filled: true,
+                    fillColor: Colors.white,
+                    suffixIcon: IconButton(
+                      onPressed: () => setState(
+                        () => _obscurePassword = !_obscurePassword,
+                      ),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                       ),
                     ),
-                    child: _isAuthenticating
-                        ? const Padding(
-                            padding: EdgeInsets.all(24),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.orangeAccent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: compact ? 50 : 56,
+                  child: ElevatedButton(
+                    onPressed: _checkingPassword ? null : _unlockWithPassword,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: _checkingPassword
+                        ? const SizedBox.square(
+                            dimension: 21,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: AppColors.accent,
+                              strokeWidth: 2,
+                              color: AppColors.primary,
                             ),
                           )
-                        : const Icon(
-                            Icons.fingerprint,
-                            color: AppColors.accent,
-                            size: 48,
+                        : const Text(
+                            'Ouvrir l’application',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                   ),
                 ),
-                const SizedBox(height: 24),
-
-                // Message
-                Text(
-                  _isAuthenticating
-                      ? 'Authentification en cours...'
-                      : 'Appuyez pour déverrouiller',
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-
-                // Erreur
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _errorMessage!,
-                    style: const TextStyle(
-                      color: Colors.orangeAccent,
-                      fontSize: 13,
+                if (_deviceUnlockEnabled) ...[
+                  const SizedBox(height: 14),
+                  TextButton.icon(
+                    onPressed: _authenticating ? null : _authenticateDevice,
+                    icon: _authenticating
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.accent,
+                            ),
+                          )
+                        : const Icon(Icons.fingerprint_rounded),
+                    label: const Text(
+                      'Utiliser le verrouillage du téléphone',
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                    ),
                   ),
                 ],
-
-                const SizedBox(height: 48),
-
-                // Lien connexion mot de passe
+                const SizedBox(height: 10),
                 TextButton(
                   onPressed: () async {
-                    // Vrai logout (via le repository) et non un simple
-                    // closeSession() : le refresh token est révoqué côté
-                    // serveur, sinon il resterait valide 7 jours.
-                    await ref
-                        .read(authNotifierProvider.notifier)
-                        .logout();
+                    await ref.read(authNotifierProvider.notifier).logout();
                     if (context.mounted) context.go(AppRoutes.login);
                   },
                   child: const Text(
-                    'Utiliser mon mot de passe',
-                    style: TextStyle(
-                      color: AppColors.accent,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      decoration: TextDecoration.underline,
-                      decorationColor: AppColors.accent,
-                    ),
+                    'Utiliser un autre compte',
+                    style: TextStyle(color: Colors.white70),
                   ),
                 ),
               ],

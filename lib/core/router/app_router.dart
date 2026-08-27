@@ -9,9 +9,10 @@ import 'package:opassage/features/auth/presentation/pages/forgot_password_page.d
 import 'package:opassage/features/auth/presentation/pages/login_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_info_page.dart';
 import 'package:opassage/features/auth/presentation/pages/register_role_page.dart';
+import 'package:opassage/features/auth/presentation/pages/registration_contact_page.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
-import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/features/security/biometric_unlock_page.dart';
 import 'package:opassage/features/home/presentation/pages/home_page.dart';
 import 'package:opassage/core/widgets/coming_soon_page.dart';
@@ -544,11 +545,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.login,
-        pageBuilder: (context, state) => slideTransition(
-          context: context,
-          state: state,
-          child: const LoginPage(),
-        ),
+        pageBuilder: (context, state) {
+          final draft = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: LoginPage(
+              verifiedContact: draft is RegistrationDraft ? draft : null,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
@@ -560,32 +566,42 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.registerRole,
-        pageBuilder: (context, state) => slideTransition(
-          context: context,
-          state: state,
-          child: const RegisterRolePage(),
-        ),
+        pageBuilder: (context, state) {
+          final draft = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: draft is RegistrationDraft && draft.isVerified
+                ? RegisterRolePage(draft: draft)
+                : const RegistrationContactPage(),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.register,
         pageBuilder: (context, state) {
-          final role = state.extra;
+          final details = state.extra;
           return slideTransition(
             context: context,
             state: state,
-            child: role is UserRole
-                ? RegisterInfoPage(role: role)
-                : const RegisterRolePage(),
+            child: details is RegistrationDetails
+                ? RegisterInfoPage(details: details)
+                : const RegistrationContactPage(),
           );
         },
       ),
       GoRoute(
         path: AppRoutes.accountVerification,
-        pageBuilder: (context, state) => slideTransition(
-          context: context,
-          state: state,
-          child: const AccountVerificationPage(),
-        ),
+        pageBuilder: (context, state) {
+          final draft = state.extra;
+          return slideTransition(
+            context: context,
+            state: state,
+            child: AccountVerificationPage(
+              registrationDraft: draft is RegistrationDraft ? draft : null,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.home,
@@ -822,18 +838,11 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
       // Vérifier si biométrie activée
       _setStatus('Préparation de l\'application...');
-      final biometricService = ref.read(biometricServiceProvider);
-      final biometricEnabled = await biometricService.isEnabled();
-
       if (!mounted) return;
-
-      if (biometricEnabled) {
-        // ignore: use_build_context_synchronously
-        context.go(AppRoutes.biometricUnlock);
-      } else {
-        // ignore: use_build_context_synchronously
-        context.go(homeRouteFor(user));
-      }
+      // Toute session restaurée doit être déverrouillée. Le mot de passe du
+      // compte et le verrouillage du téléphone sont les deux options.
+      // ignore: use_build_context_synchronously
+      context.go(AppRoutes.biometricUnlock);
     } catch (e) {
       if (!mounted) return;
       // ignore: use_build_context_synchronously

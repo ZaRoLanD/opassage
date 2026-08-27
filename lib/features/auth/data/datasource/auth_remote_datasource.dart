@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:opassage/features/auth/data/dto/auth_response_dto.dart';
 import 'package:opassage/features/auth/domain/models/verification_status.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/shared/models/api_response.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -13,6 +14,7 @@ class AuthRemoteDatasource {
   Future<ApiResponse<AuthResponseDto>> login({
     required String identifier,
     required String password,
+    String? verificationToken,
     Duration? receiveTimeout,
   }) async {
     final response = await _dio.post(
@@ -23,6 +25,8 @@ class AuthRemoteDatasource {
       data: {
         'identifier': identifier,
         'password': password,
+        if (verificationToken?.isNotEmpty == true)
+          'verificationToken': verificationToken,
       },
     );
 
@@ -70,6 +74,7 @@ class AuthRemoteDatasource {
     required String password,
     required String role,
     String? referralCode,
+    required String verificationToken,
   }) async {
     final response = await _dio.post(
       '/auth/register',
@@ -81,6 +86,7 @@ class AuthRemoteDatasource {
           'phoneNumber': phoneNumber.trim(),
         'password': password,
         'role': role,
+        'verificationToken': verificationToken,
         if (referralCode != null && referralCode.trim().isNotEmpty)
           'referralCode': referralCode.trim(),
       },
@@ -90,6 +96,53 @@ class AuthRemoteDatasource {
       response.data as Map<String, dynamic>,
       (json) => AuthResponseDto.fromJson(json as Map<String, dynamic>),
     );
+  }
+
+  Future<RegistrationDraft> startRegistrationVerification({
+    String? email,
+    String? phoneNumber,
+  }) async {
+    final response = await _dio.post(
+      '/auth/registration/verification/send',
+      data: {
+        if (email?.trim().isNotEmpty == true) 'email': email!.trim(),
+        if (phoneNumber?.trim().isNotEmpty == true)
+          'phoneNumber': phoneNumber!.trim(),
+      },
+    );
+    return _registrationDraftFromResponse(response.data);
+  }
+
+  Future<RegistrationDraft> verifyRegistrationOtp({
+    required String challengeId,
+    required String code,
+  }) async {
+    final response = await _dio.post(
+      '/auth/registration/verification/verify',
+      data: {'challengeId': challengeId, 'code': code},
+    );
+    return _registrationDraftFromResponse(response.data);
+  }
+
+  Future<RegistrationDraft> verifyGoogleRegistration({
+    required String firebaseIdToken,
+  }) async {
+    final response = await _dio.post(
+      '/auth/registration/google/verify',
+      data: {'firebaseIdToken': firebaseIdToken},
+    );
+    return _registrationDraftFromResponse(response.data);
+  }
+
+  RegistrationDraft _registrationDraftFromResponse(dynamic rawResponse) {
+    final response = rawResponse as Map<String, dynamic>;
+    final data = response['data'] as Map<String, dynamic>?;
+    if (response['success'] != true || data == null) {
+      throw Exception(
+        response['message']?.toString() ?? 'Vérification impossible',
+      );
+    }
+    return RegistrationDraft.fromJson(data);
   }
 
   Future<User> getCurrentUser({Duration? receiveTimeout}) async {
@@ -278,6 +331,44 @@ class AuthRemoteDatasource {
       '/auth/logout',
       data: {'refreshToken': refreshToken},
     );
+  }
+
+  Future<RegistrationDraft> startLoginVerification({
+    String? email,
+    String? phoneNumber,
+  }) async {
+    final response = await _dio.post(
+      '/auth/login/verification/send',
+      data: {
+        if (email?.trim().isNotEmpty == true) 'email': email!.trim(),
+        if (phoneNumber?.trim().isNotEmpty == true)
+          'phoneNumber': phoneNumber!.trim(),
+      },
+    );
+    return _registrationDraftFromResponse(response.data);
+  }
+
+  Future<RegistrationDraft> verifyLoginOtp({
+    required String challengeId,
+    required String code,
+  }) async {
+    final response = await _dio.post(
+      '/auth/login/verification/verify',
+      data: {'challengeId': challengeId, 'code': code},
+    );
+    return _registrationDraftFromResponse(response.data);
+  }
+
+  Future<void> unlockApplication(String password) async {
+    final response = await _dio.post(
+      '/auth/unlock',
+      data: {'password': password},
+    );
+    final data = response.data as Map<String, dynamic>;
+    if (data['success'] != true) {
+      throw Exception(
+          data['message']?.toString() ?? 'Déverrouillage impossible');
+    }
   }
 
   Future<void> updateProfile({

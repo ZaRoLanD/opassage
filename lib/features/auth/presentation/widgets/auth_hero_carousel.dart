@@ -131,6 +131,7 @@ class _AuthHeroCarouselState extends State<AuthHeroCarousel> {
             Positioned(
               left: compact ? 20 : 24,
               right: compact ? 20 : 24,
+              top: compact ? 118 : 150,
               bottom: compact ? 22 : 28,
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 500),
@@ -139,6 +140,7 @@ class _AuthHeroCarouselState extends State<AuthHeroCarousel> {
                   key: ValueKey(slide.text),
                   maxLines: compact ? 4 : 3,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.left,
                   style: TextStyle(
                     color: AppColors.accent,
                     fontSize: compact ? 18 : 22,

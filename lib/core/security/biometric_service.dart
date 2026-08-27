@@ -33,11 +33,8 @@ class BiometricService {
 
   Future<bool> isAvailable() async {
     try {
-      final canCheck = await _auth.canCheckBiometrics;
       final isDeviceSupported = await _auth.isDeviceSupported();
-      if (!canCheck || !isDeviceSupported) return false;
-      final biometrics = await _auth.getAvailableBiometrics();
-      return biometrics.isNotEmpty;
+      return isDeviceSupported;
     } on PlatformException {
       return false;
     }
@@ -63,7 +60,7 @@ class BiometricService {
       final result = await _auth.authenticate(
         localizedReason: "Déverrouiller O'Passage",
         options: const AuthenticationOptions(
-          biometricOnly: true,
+          biometricOnly: false,
           stickyAuth: true,
           sensitiveTransaction: true,
         ),
@@ -87,7 +84,8 @@ class BiometricService {
   // ── État biométrie ───────────────────────────────
 
   Future<bool> isEnabled() async {
-    final value = await _storage.read(key: _key(BiometricKeys.biometricEnabled));
+    final value =
+        await _storage.read(key: _key(BiometricKeys.biometricEnabled));
     return value == 'true';
   }
 

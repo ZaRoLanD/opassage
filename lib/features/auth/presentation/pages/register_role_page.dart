@@ -3,13 +3,19 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class RegisterRolePage extends StatelessWidget {
-  const RegisterRolePage({super.key});
+  final RegistrationDraft draft;
+
+  const RegisterRolePage({super.key, required this.draft});
 
   void _selectRole(BuildContext context, UserRole role) {
-    context.push(AppRoutes.register, extra: role);
+    context.push(
+      AppRoutes.register,
+      extra: RegistrationDetails(draft: draft, role: role),
+    );
   }
 
   @override
@@ -147,7 +153,7 @@ class _RoleChoiceCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(22),
         child: Container(
-          height: compact ? 118 : 124,
+          height: compact ? 205 : 124,
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.primary, width: 2),
             borderRadius: BorderRadius.circular(22),
@@ -155,7 +161,7 @@ class _RoleChoiceCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: compact ? 112 : 154,
+                width: compact ? 92 : 154,
                 height: double.infinity,
                 decoration: const BoxDecoration(
                   color: AppColors.primary,
@@ -198,7 +204,7 @@ class _RoleChoiceCard extends StatelessWidget {
                         title,
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: compact ? 15 : 19,
+                          fontSize: compact ? 14 : 19,
                           fontWeight: FontWeight.w900,
                           height: 1.15,
                         ),
@@ -208,7 +214,7 @@ class _RoleChoiceCard extends StatelessWidget {
                         subtitle,
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: compact ? 13 : 16,
+                          fontSize: compact ? 12 : 16,
                           fontWeight: FontWeight.w500,
                           height: 1.15,
                         ),

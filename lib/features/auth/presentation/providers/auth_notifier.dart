@@ -74,6 +74,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> login({
     required String identifier,
     required String password,
+    required String verificationToken,
   }) async {
     state = const AuthState.loading();
 
@@ -81,6 +82,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     var (session, failure) = await _repository.login(
       identifier: identifier,
       password: password,
+      verificationToken: verificationToken,
     );
 
     if (failure is AuthFailure && identifier.trim().contains('@')) {
@@ -101,6 +103,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         (session, failure) = await _repository.login(
           identifier: normalizedEmail,
           password: password,
+          verificationToken: verificationToken,
         );
       } catch (_) {
         // Les identifiants invalides d'origine restent le message de reference.
@@ -169,6 +172,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String password,
     required String role,
     String? referralCode,
+    required String verificationToken,
   }) async {
     state = const AuthState.loading();
 
@@ -179,6 +183,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       password: password,
       role: role,
       referralCode: referralCode,
+      verificationToken: verificationToken,
     );
 
     if (failure != null) {
@@ -187,7 +192,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     state = AuthState.authenticated(session!.user);
-    if (session.user.email.isNotEmpty) {
+    if (session.user.email.isNotEmpty && !session.user.emailVerified) {
       try {
         await _prepareFirebaseSession();
         await _firebaseIdentityService.sendEmailVerification(

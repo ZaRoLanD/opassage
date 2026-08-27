@@ -11,10 +11,14 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/shared/models/user.dart';
+import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 
 class AccountVerificationPage extends ConsumerStatefulWidget {
-  const AccountVerificationPage({super.key});
+  final RegistrationDraft? registrationDraft;
+
+  const AccountVerificationPage({super.key, this.registrationDraft});
 
   @override
   ConsumerState<AccountVerificationPage> createState() =>
@@ -136,12 +140,14 @@ class _AccountVerificationPageState
   @override
   void initState() {
     super.initState();
+    if (widget.registrationDraft != null) return;
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(_refreshStatusAutomatically);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.registrationDraft != null) return;
     if (state == AppLifecycleState.resumed) {
       _refreshStatusAutomatically();
     }
@@ -232,8 +238,8 @@ class _AccountVerificationPageState
       setState(() => _phoneMessage = 'Demande d’abord un code SMS');
       return;
     }
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _phoneMessage = 'Saisis le code SMS à 6 chiffres');
+    if (!RegExp(r'^\d{4}$').hasMatch(code)) {
+      setState(() => _phoneMessage = 'Saisis le code SMS à 4 chiffres');
       return;
     }
 
@@ -263,6 +269,9 @@ class _AccountVerificationPageState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.registrationDraft != null) {
+      return _RegistrationOtpPage(draft: widget.registrationDraft!);
+    }
     final authState = ref.watch(authNotifierProvider);
     final stateUser = authState.whenOrNull(authenticated: (user) => user);
     final user = stateUser ?? ref.read(sessionManagerProvider).currentUser;
@@ -421,13 +430,13 @@ class _AccountVerificationPageState
                                 ],
                                 inputFormatters: [
                                   FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(6),
+                                  LengthLimitingTextInputFormatter(4),
                                 ],
-                                maxLength: 6,
+                                maxLength: 4,
                                 autocorrect: false,
                                 enableSuggestions: false,
                                 onChanged: (value) {
-                                  if (value.length == 6) {
+                                  if (value.length == 4) {
                                     TextInput.finishAutofillContext();
                                     unawaited(_verifySmsOtp());
                                   }
@@ -858,6 +867,361 @@ class _VerificationStepCard extends StatelessWidget {
             ),
           ],
           if (child != null) child!,
+        ],
+      ),
+    );
+  }
+}
+
+class _RegistrationOtpPage extends ConsumerStatefulWidget {
+  final RegistrationDraft draft;
+
+  const _RegistrationOtpPage({required this.draft});
+
+  @override
+  ConsumerState<_RegistrationOtpPage> createState() =>
+      _RegistrationOtpPageState();
+}
+
+class _RegistrationOtpPageState extends ConsumerState<_RegistrationOtpPage> {
+  static const _cooldownSeconds = 60;
+  final _controller = TextEditingController();
+  final _focusNode = FocusNode();
+  late RegistrationDraft _draft;
+  Timer? _timer;
+  int _cooldown = _cooldownSeconds;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = widget.draft;
+    _startCooldown();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    _cooldown = _cooldownSeconds;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      if (_cooldown <= 1) {
+        timer.cancel();
+        setState(() => _cooldown = 0);
+      } else {
+        setState(() => _cooldown--);
+      }
+    });
+  }
+
+  Future<void> _verify() async {
+    final code = _controller.text;
+    if (_loading || !RegExp(r'^\d{4}$').hasMatch(code)) {
+      setState(() => _error = 'Saisis le code à 4 chiffres');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(authRepositoryProvider);
+      final verified = _draft.purpose == 'LOGIN'
+          ? await repository.verifyLoginOtp(
+              challengeId: _draft.challengeId!,
+              code: code,
+            )
+          : await repository.verifyRegistrationOtp(
+              challengeId: _draft.challengeId!,
+              code: code,
+            );
+      if (!mounted) return;
+      if (verified.purpose == 'LOGIN') {
+        context.push(AppRoutes.login, extra: verified);
+      } else {
+        context.push(AppRoutes.registerRole, extra: verified);
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+            () => _error = error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    if (_loading || _cooldown > 0) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(authRepositoryProvider);
+      final renewed = _draft.purpose == 'LOGIN'
+          ? await repository.startLoginVerification(
+              email: _draft.usesEmail ? _draft.destination : null,
+              phoneNumber: _draft.usesPhone ? _draft.destination : null,
+            )
+          : await repository.startRegistrationVerification(
+              email: _draft.usesEmail ? _draft.destination : null,
+              phoneNumber: _draft.usesPhone ? _draft.destination : null,
+            );
+      if (!mounted) return;
+      setState(() {
+        _draft = renewed;
+        _controller.clear();
+      });
+      _startCooldown();
+      _focusNode.requestFocus();
+    } catch (error) {
+      if (mounted) {
+        setState(
+            () => _error = error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final compact = media.size.height < 720 || media.size.width < 360;
+    final imageHeight =
+        (media.size.height * (compact ? .34 : .39)).clamp(220.0, 340.0);
+
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: const Color(0xFFF9F7FF),
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: imageHeight,
+            child: const AuthHeroCarousel(),
+          ),
+          Positioned(
+            top: media.padding.top + 8,
+            left: compact ? 12 : 20,
+            child: Row(
+              children: [
+                IconButton.outlined(
+                  onPressed: () => context.pop(),
+                  style: IconButton.styleFrom(
+                    foregroundColor: AppColors.accent,
+                    side: const BorderSide(color: AppColors.accent, width: 2),
+                  ),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                SizedBox(width: compact ? 2 : 8),
+                AuthBrandLogo(compact: true),
+              ],
+            ),
+          ),
+          Positioned(
+            top: imageHeight - 30,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF9F7FF),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+              ),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 18 : 24,
+                  compact ? 24 : 34,
+                  compact ? 18 : 24,
+                  media.viewInsets.bottom + 26,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _draft.purpose == 'LOGIN'
+                          ? 'Vérifions ton identité'
+                          : 'Commençons ton inscription',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: compact ? 24 : 30,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: compact ? 12 : 20),
+                    Text(
+                      _draft.usesPhone
+                          ? 'Saisis le code reçu par SMS'
+                          : 'Saisis le code reçu par email',
+                      style: TextStyle(
+                        color: const Color(0xFFE90B2F),
+                        fontSize: compact ? 17 : 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _draft.destination,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: compact ? 20 : 30),
+                    GestureDetector(
+                      onTap: _focusNode.requestFocus,
+                      child: Stack(
+                        children: [
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: _controller,
+                            builder: (context, value, _) {
+                              return Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: List.generate(4, (index) {
+                                  final digit = index < value.text.length
+                                      ? value.text[index]
+                                      : '';
+                                  return Container(
+                                    width: compact ? 58 : 68,
+                                    height: compact ? 64 : 76,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: AppColors.primary,
+                                        width: 1.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      digit,
+                                      style: TextStyle(
+                                        color: AppColors.primary,
+                                        fontSize: compact ? 25 : 30,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              );
+                            },
+                          ),
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: .01,
+                              child: TextField(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                keyboardType: TextInputType.number,
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode
+                                ],
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(4),
+                                ],
+                                onChanged: (value) {
+                                  setState(() => _error = null);
+                                  if (value.length == 4) {
+                                    TextInput.finishAutofillContext();
+                                    unawaited(_verify());
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(height: compact ? 18 : 26),
+                    Center(
+                      child: TextButton(
+                        onPressed: _cooldown == 0 && !_loading ? _resend : null,
+                        child: Text(
+                          _cooldown > 0
+                              ? 'Renvoyer le code dans : $_cooldown secondes'
+                              : 'Renvoyer le code',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_draft.usesEmail)
+                      const Center(
+                        child: Text(
+                          'Pense aussi à vérifier tes spams.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Center(
+                        child: Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFE90B2F),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                    SizedBox(height: compact ? 18 : 28),
+                    SizedBox(
+                      width: double.infinity,
+                      height: compact ? 50 : 56,
+                      child: ElevatedButton(
+                        onPressed: _loading ? null : _verify,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.accent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: _loading
+                            ? const SizedBox.square(
+                                dimension: 21,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.accent,
+                                ),
+                              )
+                            : const Text(
+                                'Suivant',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

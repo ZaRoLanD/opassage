@@ -1,160 +1,129 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/phone_number_utils.dart';
+import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
-import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key});
+  final RegistrationDraft? verifiedContact;
+
+  const LoginPage({super.key, this.verifiedContact});
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
-  final _identifierController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  _LoginMethod _loginMethod = _LoginMethod.email;
-  String _completePhoneNumber = '';
-  String _phoneCountryIsoCode = 'CI';
-  String _phoneCountryCode = '+225';
+  String _countryCode = '+225';
+  String _countryIsoCode = 'CI';
+  String _completePhone = '';
+  bool _loadingContact = false;
   bool _obscurePassword = true;
-  String? _identifierError;
-  String? _passwordError;
+  String? _contactError;
+
+  bool get _hasEmail => _emailController.text.trim().isNotEmpty;
+  bool get _hasPhone => _phoneController.text.trim().isNotEmpty;
+  bool get _passwordStage => widget.verifiedContact?.isVerified == true;
 
   @override
   void initState() {
     super.initState();
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-      ),
-    );
+    _emailController.addListener(_contactChanged);
+    _phoneController.addListener(_contactChanged);
   }
 
   @override
   void dispose() {
-    _identifierController.dispose();
-    _phoneController.dispose();
+    _emailController
+      ..removeListener(_contactChanged)
+      ..dispose();
+    _phoneController
+      ..removeListener(_contactChanged)
+      ..dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  bool _validate() {
-    bool valid = true;
-    if (_loginMethod == _LoginMethod.email) {
-      final email = _identifierController.text.trim();
-      if (email.isEmpty) {
-        setState(() => _identifierError = 'Ce champ est obligatoire');
-        valid = false;
-      } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-        setState(() => _identifierError = 'Adresse email invalide');
-        valid = false;
-      } else {
-        setState(() => _identifierError = null);
+  void _contactChanged() {
+    if (mounted) setState(() => _contactError = null);
+  }
+
+  Future<void> _requestOtp() async {
+    if (_loadingContact || !(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+    setState(() {
+      _loadingContact = true;
+      _contactError = null;
+    });
+    try {
+      _rebuildPhone();
+      final draft =
+          await ref.read(authRepositoryProvider).startLoginVerification(
+                email: _hasEmail ? _emailController.text.trim() : null,
+                phoneNumber: _hasPhone ? _completePhone : null,
+              );
+      if (mounted) {
+        context.push(AppRoutes.accountVerification, extra: draft);
       }
-    } else if (!_isValidPhoneNumber()) {
-      setState(() => _identifierError = 'Numéro de téléphone invalide');
-      valid = false;
-    } else {
-      setState(() => _identifierError = null);
+    } catch (error) {
+      if (mounted) {
+        setState(() =>
+            _contactError = error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingContact = false);
     }
-    if (_passwordController.text.isEmpty) {
-      setState(() => _passwordError = 'Ce champ est obligatoire');
-      valid = false;
-    } else if (_passwordController.text.length < 6) {
-      setState(() => _passwordError = 'Minimum 6 caractères');
-      valid = false;
-    } else {
-      setState(() => _passwordError = null);
-    }
-    return valid;
   }
 
-  bool _isValidPhoneNumber() {
-    _rebuildPhoneNumber();
-    if (!PhoneNumberUtils.isValidInternational(_completePhoneNumber)) {
-      return false;
-    }
-    if (_phoneCountryIsoCode == 'CI') {
-      return PhoneNumberUtils.isValidIvorianMobile(_completePhoneNumber);
-    }
-    return true;
-  }
-
-  void _rebuildPhoneNumber() {
-    _completePhoneNumber = PhoneNumberUtils.normalize(
-      countryCode: _phoneCountryCode,
-      nationalNumber: _phoneController.text,
-    );
-  }
-
-  Future<void> _submit() async {
-    if (!_validate()) return;
-    final identifier = _loginMethod == _LoginMethod.email
-        ? _identifierController.text.trim().toLowerCase()
-        : _completePhoneNumber;
+  Future<void> _login() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final draft = widget.verifiedContact!;
     await ref.read(authNotifierProvider.notifier).login(
-          identifier: identifier,
+          identifier: draft.destination,
           password: _passwordController.text,
+          verificationToken: draft.verificationToken!,
         );
   }
 
-  void _selectLoginMethod(_LoginMethod method) {
-    if (_loginMethod == method) return;
-    setState(() {
-      _loginMethod = method;
-      _identifierError = null;
-    });
-  }
-
-  // Style commun pour les labels et liens
-  static const _labelStyle = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
-  );
-
   @override
   Widget build(BuildContext context) {
-    final authState = ref.watch(authNotifierProvider);
-    final mediaQuery = MediaQuery.of(context);
-    final size = mediaQuery.size;
-    final compactHeader = size.height < 720 || size.width < 360;
-    final heroHeight = size.height * (size.height < 720 ? 0.48 : 0.42);
+    final authState = _passwordStage
+        ? ref.watch(authNotifierProvider)
+        : const AuthState.initial();
+    final media = MediaQuery.of(context);
+    final compact = media.size.height < 720 || media.size.width < 360;
+    final heroHeight =
+        (media.size.height * (compact ? .37 : .42)).clamp(240.0, 370.0);
 
-    ref.listen<AuthState>(authNotifierProvider, (_, next) {
-      // LoginPage reste montée sous la pile d'inscription (poussée via
-      // context.push) : sans ce garde, son listener réagit aussi quand
-      // c'est register() — pas login() — qui vient d'authentifier
-      // l'utilisateur, affichant "Connexion réussie" avant toute
-      // vérification OTP.
-      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-      next.whenOrNull(
-        authenticated: (user) {
-          ToastService.success(context, 'Connexion réussie');
-          context.go(user.isVerified
-              ? homeRouteFor(user)
-              : AppRoutes.accountVerification);
-        },
-      );
-    });
+    if (_passwordStage) {
+      ref.listen<AuthState>(authNotifierProvider, (_, next) {
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        next.whenOrNull(
+          authenticated: (user) {
+            ToastService.success(context, 'Connexion réussie');
+            context.go(homeRouteFor(user));
+          },
+        );
+      });
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F7FF),
       resizeToAvoidBottomInset: false,
+      backgroundColor: const Color(0xFFF9F7FF),
       body: Stack(
         children: [
-          // ── Image plein écran ─────────────────────
           Positioned(
             top: 0,
             left: 0,
@@ -162,342 +131,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             height: heroHeight,
             child: const AuthHeroCarousel(),
           ),
-
-          // ── Overlay dégradé ───────────────────────
-
-          // ── Logo ──────────────────────────────────
           Positioned(
-            top: mediaQuery.padding.top + (compactHeader ? 28 : 48),
-            left: -8,
-            child: AuthBrandLogo(compact: compactHeader),
+            top: media.padding.top + (compact ? 8 : 14),
+            left: compact ? -20 : -8,
+            child: AuthBrandLogo(compact: compact),
           ),
-
-          // ── Texte accroche ────────────────────────
-
-          // ── Panel formulaire ──────────────────────
           Positioned(
-            top: heroHeight - 32,
+            top: heroHeight - 30,
             left: 0,
             right: 0,
             bottom: 0,
             child: Container(
               decoration: const BoxDecoration(
                 color: Color(0xFFF9F7FF),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(36),
-                  topRight: Radius.circular(36),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
               ),
               child: SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  left: 24,
-                  right: 24,
-                  top: 28,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 18 : 24,
+                  compact ? 22 : 28,
+                  compact ? 18 : 24,
+                  media.viewInsets.bottom + 24,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Titre
-                    const Text(
-                      'Bienvenue,\nConnecte-toi à ton compte',
-                      style: AppTextStyles.welcomeTitle,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ── Identifiant ───────────────────
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<_LoginMethod>(
-                        segments: const [
-                          ButtonSegment(
-                            value: _LoginMethod.email,
-                            label: Text('Email'),
-                            icon: Icon(Icons.email_outlined),
-                          ),
-                          ButtonSegment(
-                            value: _LoginMethod.phone,
-                            label: Text('Téléphone'),
-                            icon: Icon(Icons.phone_outlined),
-                          ),
-                        ],
-                        selected: {_loginMethod},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (selection) {
-                          _selectLoginMethod(selection.first);
-                        },
-                        style: ButtonStyle(
-                          foregroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? AppColors.white
-                                : AppColors.primary,
-                          ),
-                          backgroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? AppColors.primary
-                                : AppColors.white,
-                          ),
-                          side: WidgetStateProperty.all(
-                            const BorderSide(color: AppColors.primary),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _loginMethod == _LoginMethod.email
-                          ? 'Adresse email*'
-                          : 'Numéro de téléphone*',
-                      style: _labelStyle,
-                    ),
-                    const SizedBox(height: 6),
-                    if (_loginMethod == _LoginMethod.email)
-                      _InputField(
-                        controller: _identifierController,
-                        hintText: 'jeanclaude@gmail.com',
-                        keyboardType: TextInputType.emailAddress,
-                        errorText: _identifierError,
-                        onChanged: (_) {
-                          if (_identifierError != null) {
-                            setState(() => _identifierError = null);
-                          }
-                        },
-                      )
-                    else
-                      IntlPhoneField(
-                        controller: _phoneController,
-                        initialCountryCode: 'CI',
-                        languageCode: 'fr',
-                        disableLengthCheck: true,
-                        keyboardType: TextInputType.phone,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: '07 07 07 07 07',
-                          hintStyle: const TextStyle(
-                            color: AppColors.grey,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                          ),
-                          errorText: _identifierError,
-                          filled: true,
-                          fillColor: AppColors.white,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.2,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.6,
-                            ),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Colors.red),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Colors.red),
-                          ),
-                        ),
-                        onChanged: (phone) {
-                          _phoneCountryIsoCode = phone.countryISOCode;
-                          _phoneCountryCode = phone.countryCode;
-                          _rebuildPhoneNumber();
-                          if (_identifierError != null) {
-                            setState(() => _identifierError = null);
-                          }
-                        },
-                        onCountryChanged: (country) {
-                          _phoneCountryIsoCode = country.code;
-                          _phoneCountryCode = '+${country.fullCountryCode}';
-                          _rebuildPhoneNumber();
-                          if (_identifierError != null) {
-                            setState(() => _identifierError = null);
-                          }
-                        },
-                      ),
-
-                    const SizedBox(height: 12),
-
-                    // ── Mot de passe ──────────────────
-                    const Text('Mot de passe*', style: _labelStyle),
-                    const SizedBox(height: 6),
-                    _InputField(
-                      controller: _passwordController,
-                      hintText: 'Au moins 8 caractères',
-                      obscureText: _obscurePassword,
-                      errorText: _passwordError,
-                      onChanged: (_) {
-                        if (_passwordError != null) {
-                          setState(() => _passwordError = null);
-                        }
-                      },
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          color: AppColors.grey,
-                        ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                      ),
-                    ),
-
-                    // ── Mot de passe oublié ───────────
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => context.push(AppRoutes.forgotPassword),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 0,
-                            vertical: 4,
-                          ),
-                        ),
-                        child: const Text(
-                          'Mot de passe oublié ?',
-                          style: TextStyle(
-                            color: AppColors.primary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            decoration: TextDecoration.underline,
-                            decorationColor: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // ── Erreur API ────────────────────
-                    authState.maybeWhen(
-                      failure: (msg) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          msg,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontSize: 13,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      orElse: () => const SizedBox(height: 4),
-                    ),
-
-                    // ── Bouton Suivant ────────────────
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: authState.maybeWhen(
-                          loading: () => null,
-                          orElse: () => _submit,
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.accent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: authState.maybeWhen(
-                          loading: () => const SizedBox(
-                            height: 24,
-                            width: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 3,
-                              color: AppColors.accent,
-                            ),
-                          ),
-                          orElse: () => const Text(
-                            'Suivant',
-                            style: AppTextStyles.buttonText,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // ── Sinon + Social ────────────────
-                    const Center(
-                      child: Text(
-                        'Sinon',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _SocialButton(
-                          onTap: authState.maybeWhen(
-                            loading: () => () {},
-                            orElse: () => () {
-                              ref
-                                  .read(authNotifierProvider.notifier)
-                                  .loginWithGoogle();
-                            },
-                          ),
-                          child: Image.asset(
-                            'assets/images/google-logo.png',
-                            width: 28,
-                            height: 28,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // ── Lien inscription ──────────────
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          'Pas encore de compte ? ',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => context.push(AppRoutes.registerRole),
-                          child: const Text(
-                            "S'inscrire",
-                            style: TextStyle(
-                              color: AppColors.primary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              decoration: TextDecoration.underline,
-                              decorationColor: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                child: Form(
+                  key: _formKey,
+                  child: _passwordStage
+                      ? _passwordForm(authState, compact)
+                      : _contactForm(authState, compact),
                 ),
               ),
             ),
@@ -506,108 +168,315 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ),
     );
   }
-}
 
-class _InputField extends StatelessWidget {
-  final TextEditingController controller;
-  final String hintText;
-  final bool obscureText;
-  final TextInputType keyboardType;
-  final Widget? suffixIcon;
-  final String? errorText;
-  final ValueChanged<String>? onChanged;
-
-  const _InputField({
-    required this.controller,
-    required this.hintText,
-    this.obscureText = false,
-    this.keyboardType = TextInputType.text,
-    this.suffixIcon,
-    this.errorText,
-    this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _contactForm(AuthState authState, bool compact) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: errorText != null ? Colors.red : AppColors.primary,
-              width: 1.2,
-            ),
+        Text(
+          'Bienvenue,\nRetrouve ton compte',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: compact ? 24 : 30,
+            fontWeight: FontWeight.w900,
+            height: 1.05,
           ),
-          child: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
-            onChanged: onChanged,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 14,
-              ),
-              hintText: hintText,
-              hintStyle: const TextStyle(
-                color: AppColors.grey,
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-              ),
-              suffixIcon: suffixIcon,
+        ),
+        SizedBox(height: compact ? 16 : 22),
+        AnimatedOpacity(
+          opacity: _hasEmail ? .42 : 1,
+          duration: const Duration(milliseconds: 180),
+          child: IgnorePointer(
+            ignoring: _hasEmail,
+            child: IntlPhoneField(
+              controller: _phoneController,
+              initialCountryCode: 'CI',
+              languageCode: 'fr',
+              disableLengthCheck: true,
+              enabled: !_hasEmail,
+              keyboardType: TextInputType.phone,
+              decoration: _decoration('Numéro de téléphone*'),
+              onChanged: (phone) {
+                _countryCode = phone.countryCode;
+                _countryIsoCode = phone.countryISOCode;
+                _rebuildPhone();
+              },
+              onCountryChanged: (country) {
+                _countryCode = '+${country.fullCountryCode}';
+                _countryIsoCode = country.code;
+                _rebuildPhone();
+              },
+              validator: (_) {
+                if (_hasEmail) return null;
+                if (!_hasPhone) return 'Renseigne un numéro ou un email';
+                _rebuildPhone();
+                if (!PhoneNumberUtils.isValidInternational(_completePhone)) {
+                  return 'Numéro international invalide';
+                }
+                if (_countryIsoCode == 'CI' &&
+                    !PhoneNumberUtils.isValidIvorianMobile(_completePhone)) {
+                  return 'Saisis les 10 chiffres du numéro ivoirien';
+                }
+                return null;
+              },
             ),
           ),
         ),
-        if (errorText != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4),
+        const Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
             child: Text(
-              errorText!,
-              style: const TextStyle(color: Colors.red, fontSize: 12),
+              'ou',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
+        ),
+        AnimatedOpacity(
+          opacity: _hasPhone ? .42 : 1,
+          duration: const Duration(milliseconds: 180),
+          child: IgnorePointer(
+            ignoring: _hasPhone,
+            child: TextFormField(
+              controller: _emailController,
+              enabled: !_hasPhone,
+              keyboardType: TextInputType.emailAddress,
+              decoration: _decoration('Adresse email*'),
+              validator: (value) {
+                if (_hasPhone) return null;
+                final email = value?.trim() ?? '';
+                if (email.isEmpty) return 'Renseigne un email ou un numéro';
+                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+                  return 'Adresse email invalide';
+                }
+                return null;
+              },
+            ),
+          ),
+        ),
+        if (_contactError != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _contactError!,
+            style: const TextStyle(
+              color: Color(0xFFE90B2F),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+        SizedBox(height: compact ? 16 : 22),
+        _PrimaryButton(
+          loading: _loadingContact,
+          label: 'Suivant',
+          onPressed: (_hasEmail || _hasPhone) ? _requestOtp : null,
+        ),
+        SizedBox(height: compact ? 12 : 18),
+        const Center(
+          child: Text(
+            'Sinon',
+            style: TextStyle(color: AppColors.primary),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: IconButton.filled(
+            onPressed: _loadingContact
+                ? null
+                : () =>
+                    ref.read(authNotifierProvider.notifier).loginWithGoogle(),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              fixedSize: const Size.square(56),
+            ),
+            icon: Image.asset('assets/images/google-logo.png', width: 28),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              const Text('Pas encore de compte ? '),
+              GestureDetector(
+                onTap: () => context.push(AppRoutes.register),
+                child: const Text(
+                  'S’inscrire',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
-}
 
-class _SocialButton extends StatelessWidget {
-  final VoidCallback onTap;
-  final Widget child;
-
-  const _SocialButton({required this.onTap, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 56,
-        height: 56,
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+  Widget _passwordForm(AuthState authState, bool compact) {
+    final loading =
+        authState.maybeWhen(loading: () => true, orElse: () => false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Entre ton mot de passe',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: compact ? 25 : 31,
+            fontWeight: FontWeight.w900,
+          ),
         ),
-        child: Center(child: child),
+        const SizedBox(height: 6),
+        Text(
+          widget.verifiedContact!.destination,
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        SizedBox(height: compact ? 18 : 26),
+        TextFormField(
+          controller: _passwordController,
+          autofocus: true,
+          obscureText: _obscurePassword,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => _login(),
+          decoration:
+              _decoration('Mot de passe • au moins 8 caractères').copyWith(
+            suffixIcon: IconButton(
+              onPressed: () => setState(
+                () => _obscurePassword = !_obscurePassword,
+              ),
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Le mot de passe est obligatoire';
+            }
+            if (value.length < 8) return 'Minimum 8 caractères';
+            return null;
+          },
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => context.push(AppRoutes.forgotPassword),
+            child: const Text('Mot de passe oublié ?'),
+          ),
+        ),
+        authState.maybeWhen(
+          failure: (message) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFFE90B2F),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          orElse: () => const SizedBox.shrink(),
+        ),
+        _PrimaryButton(
+          loading: loading,
+          label: 'Se connecter',
+          onPressed: _login,
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: TextButton(
+            onPressed: () => context.go(AppRoutes.login),
+            child: const Text('Utiliser un autre contact'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _rebuildPhone() {
+    _completePhone = PhoneNumberUtils.normalize(
+      countryCode: _countryCode,
+      nationalNumber: _phoneController.text,
+    );
+  }
+
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(
+          color: AppColors.primary.withValues(alpha: .35),
+        ),
       ),
     );
   }
 }
 
-enum _LoginMethod { email, phone }
+class _PrimaryButton extends StatelessWidget {
+  final bool loading;
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _PrimaryButton({
+    required this.loading,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: ElevatedButton(
+        onPressed: loading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.accent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: loading
+            ? const SizedBox.square(
+                dimension: 21,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.accent,
+                ),
+              )
+            : Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+      ),
+    );
+  }
+}

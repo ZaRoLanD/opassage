@@ -5,6 +5,7 @@ import 'package:opassage/core/auth/auth_session.dart';
 import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/features/auth/data/datasource/auth_remote_datasource.dart';
 import 'package:opassage/features/auth/domain/models/verification_status.dart';
+import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/shared/failures/failures.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -24,11 +25,13 @@ class AuthRepository {
   Future<(AuthSession?, Failure?)> login({
     required String identifier,
     required String password,
+    required String verificationToken,
   }) async {
     try {
       final response = await _datasource.login(
         identifier: identifier,
         password: password,
+        verificationToken: verificationToken,
       );
 
       if (!response.success || response.data == null) {
@@ -84,6 +87,36 @@ class AuthRepository {
       return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
+    }
+  }
+
+  Future<RegistrationDraft> startLoginVerification({
+    String? email,
+    String? phoneNumber,
+  }) async {
+    try {
+      return await _datasource.startLoginVerification(
+        email: email,
+        phoneNumber: phoneNumber,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
+  }
+
+  Future<RegistrationDraft> verifyLoginOtp({
+    required String challengeId,
+    required String code,
+  }) async {
+    try {
+      return await _datasource.verifyLoginOtp(
+        challengeId: challengeId,
+        code: code,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
     }
   }
 
@@ -181,6 +214,7 @@ class AuthRepository {
     required String password,
     required String role,
     String? referralCode,
+    required String verificationToken,
   }) async {
     try {
       final response = await _datasource.register(
@@ -190,6 +224,7 @@ class AuthRepository {
         password: password,
         role: role,
         referralCode: referralCode,
+        verificationToken: verificationToken,
       );
 
       if (!response.success || response.data == null) {
@@ -253,6 +288,49 @@ class AuthRepository {
       return (null, await _mapDioError(e));
     } catch (_) {
       return (null, const UnknownFailure());
+    }
+  }
+
+  Future<RegistrationDraft> startRegistrationVerification({
+    String? email,
+    String? phoneNumber,
+  }) async {
+    try {
+      return await _datasource.startRegistrationVerification(
+        email: email,
+        phoneNumber: phoneNumber,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
+  }
+
+  Future<RegistrationDraft> verifyRegistrationOtp({
+    required String challengeId,
+    required String code,
+  }) async {
+    try {
+      return await _datasource.verifyRegistrationOtp(
+        challengeId: challengeId,
+        code: code,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
+  }
+
+  Future<RegistrationDraft> verifyGoogleRegistration({
+    required String firebaseIdToken,
+  }) async {
+    try {
+      return await _datasource.verifyGoogleRegistration(
+        firebaseIdToken: firebaseIdToken,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
     }
   }
 
@@ -508,6 +586,15 @@ class AuthRepository {
       // Session locale fermée même si l'appel réseau échoue
     } finally {
       await _sessionManager.closeSession();
+    }
+  }
+
+  Future<void> unlockApplication(String password) async {
+    try {
+      await _datasource.unlockApplication(password);
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
     }
   }
 
