@@ -10,7 +10,6 @@ import 'package:opassage/features/auth/data/service/pending_otp_service.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/notifications/data/service/push_notification_service.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
-import 'package:opassage/shared/failures/failures.dart';
 
 // ── Providers ────────────────────────────────────
 
@@ -89,31 +88,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
       password: password,
       verificationToken: verificationToken,
     );
-
-    if (failure is AuthFailure && identifier.trim().contains('@')) {
-      try {
-        final normalizedEmail = identifier.trim().toLowerCase();
-        final firebaseIdToken =
-            await _firebaseIdentityService.signInAfterPasswordReset(
-          email: normalizedEmail,
-          password: password,
-        );
-        await _repository.resetPassword(
-          identifier: normalizedEmail,
-          channel: 'EMAIL_FIREBASE',
-          code: '',
-          firebaseIdToken: firebaseIdToken,
-          newPassword: password,
-        );
-        (session, failure) = await _repository.login(
-          identifier: normalizedEmail,
-          password: password,
-          verificationToken: verificationToken,
-        );
-      } catch (_) {
-        // Les identifiants invalides d'origine restent le message de reference.
-      }
-    }
 
     if (failure != null) {
       state = AuthState.failure(failure.message);

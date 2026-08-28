@@ -6,6 +6,7 @@ import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/features/auth/data/datasource/auth_remote_datasource.dart';
 import 'package:opassage/features/auth/domain/models/verification_status.dart';
 import 'package:opassage/features/auth/domain/models/registration_draft.dart';
+import 'package:opassage/features/auth/domain/models/password_reset_challenge.dart';
 import 'package:opassage/shared/failures/failures.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -550,30 +551,49 @@ class AuthRepository {
     );
   }
 
-  Future<void> requestPasswordReset({
+  Future<PasswordResetChallenge> requestPasswordReset({
     required String identifier,
     required String channel,
-  }) {
-    return _datasource.requestPasswordReset(
-      identifier: identifier,
-      channel: channel,
-    );
+  }) async {
+    try {
+      return await _datasource.requestPasswordReset(
+        identifier: identifier,
+        channel: channel,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
+  }
+
+  Future<PasswordResetChallenge> verifyPasswordResetCode({
+    required String challengeId,
+    required String code,
+  }) async {
+    try {
+      return await _datasource.verifyPasswordResetCode(
+        challengeId: challengeId,
+        code: code,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
   }
 
   Future<void> resetPassword({
-    required String identifier,
-    required String channel,
-    required String code,
-    String? firebaseIdToken,
+    required String resetToken,
     required String newPassword,
-  }) {
-    return _datasource.resetPassword(
-      identifier: identifier,
-      channel: channel,
-      code: code,
-      firebaseIdToken: firebaseIdToken,
-      newPassword: newPassword,
-    );
+  }) async {
+    try {
+      await _datasource.resetPassword(
+        resetToken: resetToken,
+        newPassword: newPassword,
+      );
+    } on DioException catch (error) {
+      final failure = await _mapDioError(error);
+      throw Exception(failure.message);
+    }
   }
 
   Future<void> logout() async {

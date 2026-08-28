@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:opassage/features/auth/data/dto/auth_response_dto.dart';
 import 'package:opassage/features/auth/domain/models/verification_status.dart';
 import 'package:opassage/features/auth/domain/models/registration_draft.dart';
+import 'package:opassage/features/auth/domain/models/password_reset_challenge.dart';
 import 'package:opassage/shared/models/api_response.dart';
 import 'package:opassage/shared/models/user.dart';
 import 'package:opassage/shared/utils/role_mapper.dart';
@@ -410,7 +411,7 @@ class AuthRemoteDatasource {
     }
   }
 
-  Future<void> requestPasswordReset({
+  Future<PasswordResetChallenge> requestPasswordReset({
     required String identifier,
     required String channel,
   }) async {
@@ -423,26 +424,37 @@ class AuthRemoteDatasource {
     );
 
     final data = response.data as Map<String, dynamic>;
-    if (data['success'] != true) {
+    final payload = data['data'] as Map<String, dynamic>?;
+    if (data['success'] != true || payload == null) {
       throw Exception(data['message']?.toString() ?? 'Demande impossible');
     }
+    return PasswordResetChallenge.fromJson(payload);
+  }
+
+  Future<PasswordResetChallenge> verifyPasswordResetCode({
+    required String challengeId,
+    required String code,
+  }) async {
+    final response = await _dio.post(
+      '/auth/forgot-password/verify',
+      data: {'challengeId': challengeId, 'code': code},
+    );
+    final data = response.data as Map<String, dynamic>;
+    final payload = data['data'] as Map<String, dynamic>?;
+    if (data['success'] != true || payload == null) {
+      throw Exception(data['message']?.toString() ?? 'Code invalide');
+    }
+    return PasswordResetChallenge.fromJson(payload);
   }
 
   Future<void> resetPassword({
-    required String identifier,
-    required String channel,
-    required String code,
-    String? firebaseIdToken,
+    required String resetToken,
     required String newPassword,
   }) async {
     final response = await _dio.post(
       '/auth/reset-password',
       data: {
-        'identifier': identifier,
-        'channel': channel,
-        'code': code,
-        if (firebaseIdToken != null && firebaseIdToken.isNotEmpty)
-          'firebaseIdToken': firebaseIdToken,
+        'resetToken': resetToken,
         'newPassword': newPassword,
       },
     );
