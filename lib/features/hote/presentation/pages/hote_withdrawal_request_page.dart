@@ -32,6 +32,8 @@ class _HoteWithdrawalRequestPageState
   final _ribIban = TextEditingController();
   String? _selectedCode;
   bool _submitting = false;
+  bool _locking = false;
+  bool _profileHydrated = false;
 
   @override
   void dispose() {
@@ -46,6 +48,7 @@ class _HoteWithdrawalRequestPageState
   @override
   Widget build(BuildContext context) {
     final methodsAsync = ref.watch(hoteWithdrawalMethodsProvider);
+    final profileAsync = ref.watch(hoteWithdrawalProfileProvider);
     final balanceAsync = ref.watch(hoteWalletBalanceProvider);
     final available = balanceAsync.valueOrNull?.availableBalance ?? 0;
 
@@ -109,7 +112,20 @@ class _HoteWithdrawalRequestPageState
                     onRetry: () =>
                         ref.invalidate(hoteWithdrawalMethodsProvider),
                   ),
-                  data: (methods) => _buildForm(methods, available),
+                  data: (methods) => profileAsync.when(
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    error: (error, _) => _ErrorBox(
+                      message: hoteFriendlyError(error),
+                      onRetry: () =>
+                          ref.invalidate(hoteWithdrawalProfileProvider),
+                    ),
+                    data: (profile) =>
+                        _buildForm(methods, available, profile),
+                  ),
                 ),
               ]),
             ),
@@ -119,7 +135,11 @@ class _HoteWithdrawalRequestPageState
     );
   }
 
-  Widget _buildForm(List<WithdrawalMethod> methods, double available) {
+  Widget _buildForm(
+    List<WithdrawalMethod> methods,
+    double available,
+    WithdrawalProfile profile,
+  ) {
     final mobileMethods =
         methods.where((method) => method.isMobileMoney).toList(growable: false);
     final bankMethods = methods
@@ -127,7 +147,21 @@ class _HoteWithdrawalRequestPageState
         .toList(growable: false);
     final selected = _selectedMethod(methods);
 
-    if (_selectedCode == null && methods.isNotEmpty) {
+    if (!_profileHydrated && profile.configured) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _profileHydrated) return;
+        setState(() {
+          _profileHydrated = true;
+          _selectedCode = profile.provider;
+          _holder.text = profile.accountHolderName ?? '';
+          _phone.text = profile.phoneNumber ?? '';
+          _bankName.text = profile.bankName ?? '';
+          _ribIban.text = profile.ribIban ?? '';
+        });
+      });
+    }
+
+    if (_selectedCode == null && methods.isNotEmpty && !profile.configured) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _selectedCode == null) {
           setState(() => _selectedCode = methods.first.code);
@@ -147,8 +181,8 @@ class _HoteWithdrawalRequestPageState
           title: 'Mobile Money',
           subtitle: 'Choisi l’operateur',
           selected: selected?.isMobileMoney ?? mobileMethods.isNotEmpty,
-          enabled: mobileMethods.isNotEmpty,
-          onTap: mobileMethods.isEmpty
+          enabled: mobileMethods.isNotEmpty && !profile.locked,
+          onTap: mobileMethods.isEmpty || profile.locked
               ? null
               : () => setState(() => _selectedCode = mobileMethods.first.code),
         ),
@@ -158,8 +192,8 @@ class _HoteWithdrawalRequestPageState
           title: 'Virement bancaire',
           subtitle: 'Reversement vers compte bancaire',
           selected: selected?.isBankTransfer ?? false,
-          enabled: bankMethods.isNotEmpty,
-          onTap: bankMethods.isEmpty
+          enabled: bankMethods.isNotEmpty && !profile.locked,
+          onTap: bankMethods.isEmpty || profile.locked
               ? null
               : () => setState(() => _selectedCode = bankMethods.first.code),
         ),
@@ -167,16 +201,22 @@ class _HoteWithdrawalRequestPageState
         const Text('Détails du bénéficiaire', style: _sectionStyle),
         const SizedBox(height: 18),
         if ((selected?.isMobileMoney ?? true) && mobileMethods.isNotEmpty)
-          _MethodsGrid(
-            methods: mobileMethods,
-            selectedCode: _selectedCode,
-            onSelected: (code) => setState(() => _selectedCode = code),
+          AbsorbPointer(
+            absorbing: profile.locked,
+            child: _MethodsGrid(
+              methods: mobileMethods,
+              selectedCode: _selectedCode,
+              onSelected: (code) => setState(() => _selectedCode = code),
+            ),
           ),
         if (selected?.isBankTransfer ?? false)
-          _MethodsGrid(
-            methods: bankMethods,
-            selectedCode: _selectedCode,
-            onSelected: (code) => setState(() => _selectedCode = code),
+          AbsorbPointer(
+            absorbing: profile.locked,
+            child: _MethodsGrid(
+              methods: bankMethods,
+              selectedCode: _selectedCode,
+              onSelected: (code) => setState(() => _selectedCode = code),
+            ),
           ),
         const SizedBox(height: 22),
         _UnderlineField(
@@ -187,21 +227,39 @@ class _HoteWithdrawalRequestPageState
         ),
         const SizedBox(height: 18),
         if (selected?.isBankTransfer ?? false) ...[
-          _UnderlineField(controller: _bankName, hint: 'Nom de la banque'),
+          _UnderlineField(
+            controller: _bankName,
+            hint: 'Nom de la banque',
+            enabled: !profile.locked,
+          ),
           const SizedBox(height: 18),
-          _UnderlineField(controller: _ribIban, hint: 'RIB / IBAN'),
+          _UnderlineField(
+            controller: _ribIban,
+            hint: 'RIB / IBAN',
+            enabled: !profile.locked,
+          ),
           const SizedBox(height: 18),
         ] else ...[
           _UnderlineField(
             controller: _phone,
             hint: 'Numéro de téléphone',
             keyboardType: TextInputType.phone,
+            enabled: !profile.locked,
           ),
           const SizedBox(height: 18),
         ],
-        _UnderlineField(controller: _holder, hint: 'Nom du bénéficiaire'),
+        _UnderlineField(
+          controller: _holder,
+          hint: 'Nom du bénéficiaire',
+          enabled: !profile.locked,
+        ),
         const SizedBox(height: 26),
-        _LockInfoCard(onRefresh: _clearBeneficiary),
+        _LockInfoCard(
+          profile: profile,
+          locking: _locking,
+          onLock: selected == null ? null : () => _lockProfile(selected),
+          onRefresh: profile.locked ? null : _clearBeneficiary,
+        ),
         const SizedBox(height: 28),
         SizedBox(
           width: double.infinity,
@@ -260,6 +318,66 @@ class _HoteWithdrawalRequestPageState
     _bankName.clear();
     _ribIban.clear();
     ToastService.info(context, 'Informations réinitialisées');
+  }
+
+  Future<void> _lockProfile(WithdrawalMethod method) async {
+    if (_holder.text.trim().isEmpty) {
+      ToastService.error(context, 'Saisis le nom du bénéficiaire.');
+      return;
+    }
+    if (method.isMobileMoney && _phone.text.trim().isEmpty) {
+      ToastService.error(context, 'Saisis le numéro de téléphone.');
+      return;
+    }
+    if (method.isBankTransfer &&
+        (_bankName.text.trim().isEmpty || _ribIban.text.trim().isEmpty)) {
+      ToastService.error(context, 'Saisis la banque et le RIB/IBAN.');
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Bloquer les informations ?'),
+        content: const Text(
+          'Tu ne pourras plus modifier le bénéficiaire ni le moyen de retrait '
+          'pendant 30 jours.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _locking = true);
+    try {
+      await ref.read(hoteRepositoryProvider).lockWithdrawalProfile({
+        'provider': method.code,
+        'accountHolderName': _holder.text.trim(),
+        if (method.isMobileMoney) 'phoneNumber': _phone.text.trim(),
+        if (method.isBankTransfer) 'bankName': _bankName.text.trim(),
+        if (method.isBankTransfer) 'ribIban': _ribIban.text.trim(),
+      });
+      ref.invalidate(hoteWithdrawalProfileProvider);
+      if (mounted) {
+        ToastService.success(
+          context,
+          'Informations verrouillées pendant 30 jours.',
+        );
+      }
+    } catch (error) {
+      if (mounted) ToastService.error(context, hoteFriendlyError(error));
+    } finally {
+      if (mounted) setState(() => _locking = false);
+    }
   }
 
   Future<void> _submit(WithdrawalMethod method, double available) async {
@@ -528,18 +646,21 @@ class _UnderlineField extends StatelessWidget {
   final String hint;
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
+  final bool enabled;
 
   const _UnderlineField({
     required this.controller,
     required this.hint,
     this.keyboardType,
     this.inputFormatters,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      enabled: enabled,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
       style: const TextStyle(
@@ -566,9 +687,17 @@ class _UnderlineField extends StatelessWidget {
 }
 
 class _LockInfoCard extends StatelessWidget {
-  final VoidCallback onRefresh;
+  final WithdrawalProfile profile;
+  final bool locking;
+  final VoidCallback? onLock;
+  final VoidCallback? onRefresh;
 
-  const _LockInfoCard({required this.onRefresh});
+  const _LockInfoCard({
+    required this.profile,
+    required this.locking,
+    required this.onLock,
+    required this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -584,19 +713,34 @@ class _LockInfoCard extends StatelessWidget {
             width: double.infinity,
             height: 76,
             child: FilledButton.icon(
-              onPressed: () => ToastService.info(
-                context,
-                'Blocage des informations bientot disponible',
-              ),
-              icon: const Icon(Icons.lock, size: 34),
-              label: const Column(
+              onPressed: profile.locked || locking ? null : onLock,
+              icon: locking
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      profile.locked ? Icons.lock_clock : Icons.lock,
+                      size: 34,
+                    ),
+              label: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Bloquer les informations'),
                   Text(
-                    'Blocage pendant 30 jours',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                    profile.locked
+                        ? 'Informations verrouillées'
+                        : 'Bloquer les informations',
+                  ),
+                  Text(
+                    profile.locked
+                        ? _lockedUntilLabel(profile)
+                        : 'Blocage pendant 30 jours',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -637,6 +781,13 @@ class _LockInfoCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _lockedUntilLabel(WithdrawalProfile profile) {
+    final until = profile.lockedUntil;
+    if (until == null) return 'Modification temporairement indisponible';
+    final date = DateFormat('dd/MM/yyyy').format(until.toLocal());
+    return 'Modifiable le $date · ${profile.remainingDays} jour(s) restant(s)';
   }
 }
 

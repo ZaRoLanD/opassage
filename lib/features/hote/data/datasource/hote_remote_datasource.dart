@@ -155,6 +155,21 @@ class HoteRemoteDatasource {
     return _unwrap(response, 'Demande de retrait impossible');
   }
 
+  Future<Map<String, dynamic>> getWithdrawalProfile() async {
+    final response = await _dio.get('/wallet/withdrawals/profile');
+    return _unwrap(response, 'Informations de retrait indisponibles');
+  }
+
+  Future<Map<String, dynamic>> lockWithdrawalProfile(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _dio.put(
+      '/wallet/withdrawals/profile/lock',
+      data: payload,
+    );
+    return _unwrap(response, 'Verrouillage des informations impossible');
+  }
+
   Future<Map<String, dynamic>> getStats() async {
     final response = await _dio.get('/reservations/host/stats');
     return _unwrap(response, 'Statistiques indisponibles');

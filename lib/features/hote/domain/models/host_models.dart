@@ -105,6 +105,46 @@ class WithdrawalMethod {
   bool get isMobileMoney => !isBankTransfer;
 }
 
+class WithdrawalProfile {
+  final bool configured;
+  final String? provider;
+  final String? accountHolderName;
+  final String? phoneNumber;
+  final String? bankName;
+  final String? ribIban;
+  final bool locked;
+  final DateTime? lockedAt;
+  final DateTime? lockedUntil;
+  final int remainingDays;
+
+  const WithdrawalProfile({
+    required this.configured,
+    this.provider,
+    this.accountHolderName,
+    this.phoneNumber,
+    this.bankName,
+    this.ribIban,
+    required this.locked,
+    this.lockedAt,
+    this.lockedUntil,
+    required this.remainingDays,
+  });
+
+  factory WithdrawalProfile.fromJson(Map<String, dynamic> json) =>
+      WithdrawalProfile(
+        configured: json['configured'] == true,
+        provider: json['provider']?.toString(),
+        accountHolderName: json['accountHolderName']?.toString(),
+        phoneNumber: json['phoneNumber']?.toString(),
+        bankName: json['bankName']?.toString(),
+        ribIban: json['ribIban']?.toString(),
+        locked: json['locked'] == true,
+        lockedAt: DateTime.tryParse(json['lockedAt']?.toString() ?? ''),
+        lockedUntil: DateTime.tryParse(json['lockedUntil']?.toString() ?? ''),
+        remainingDays: (json['remainingDays'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class HostEstablishment {
   final String id;
   final String name;

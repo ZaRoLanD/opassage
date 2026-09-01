@@ -121,6 +121,11 @@ final hoteWithdrawalMethodsProvider =
   return ref.watch(hoteRepositoryProvider).getWithdrawalMethods();
 });
 
+final hoteWithdrawalProfileProvider =
+    FutureProvider.autoDispose<WithdrawalProfile>((ref) {
+  return ref.watch(hoteRepositoryProvider).getWithdrawalProfile();
+});
+
 final hoteStatsProvider = FutureProvider.autoDispose<HostStats>((ref) {
   ref.cacheFor(const Duration(seconds: 30));
   return ref.watch(hoteRepositoryProvider).getStats();
