@@ -229,6 +229,16 @@ class _RefundErrorMessage {
     final apiError = _extractApiException(error);
     if (apiError != null) {
       final backendMessage = _cleanBackendMessage(apiError.message);
+      if (_isCancellationDeadlineExpired(backendMessage)) {
+        return const _RefundErrorMessage(
+          title: 'Délai d’annulation dépassé',
+          message:
+              'La période autorisée pour annuler cette commande est terminée. '
+              'Elle reste active et ne peut plus être annulée depuis '
+              'l’application. Contacte l’établissement ou le support '
+              'O’Passage si tu as besoin d’aide.',
+        );
+      }
       if (apiError.statusCode == 409 || apiError.statusCode == 400) {
         return _RefundErrorMessage(
           title: 'Annulation impossible',
@@ -312,6 +322,14 @@ String? _cleanBackendMessage(String? message) {
     return null;
   }
   return trimmed;
+}
+
+bool _isCancellationDeadlineExpired(String? message) {
+  if (message == null) return false;
+  final normalized = message.toLowerCase();
+  return normalized.contains("délai d'annulation est dépassé") ||
+      normalized.contains('délai d’annulation est dépassé') ||
+      normalized.contains('période autorisée pour annuler');
 }
 
 class _RefundErrorDialog extends StatelessWidget {
