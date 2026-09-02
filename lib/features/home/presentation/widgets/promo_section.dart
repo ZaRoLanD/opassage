@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/home/domain/models/home_promotion.dart';
 
 class PromoSection extends StatefulWidget {
@@ -22,7 +23,11 @@ class _PromoSectionState extends State<PromoSection> {
 
   @override
   Widget build(BuildContext context) {
-    final itemCount = widget.promotions.isEmpty ? 3 : widget.promotions.length;
+    final itemCount = widget.isLoading
+        ? 2
+        : widget.promotions.isEmpty
+            ? 3
+            : widget.promotions.length;
 
     return SizedBox(
       width: double.infinity,
@@ -52,9 +57,11 @@ class _PromoSectionState extends State<PromoSection> {
               onPageChanged: (index) => setState(() => _currentPage = index),
               itemBuilder: (_, index) => Padding(
                 padding: const EdgeInsets.only(left: 16, right: 8),
-                child: widget.promotions.isEmpty
-                    ? const _PromotionPlaceholderCard()
-                    : _PromotionCard(promotion: widget.promotions[index]),
+                child: widget.isLoading
+                    ? const _PromotionSkeletonCard()
+                    : widget.promotions.isEmpty
+                        ? const _PromotionPlaceholderCard()
+                        : _PromotionCard(promotion: widget.promotions[index]),
               ),
             ),
           ),
@@ -81,6 +88,19 @@ class _PromoSectionState extends State<PromoSection> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PromotionSkeletonCard extends StatelessWidget {
+  const _PromotionSkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SkeletonBox(
+      width: double.infinity,
+      height: 160,
+      borderRadius: BorderRadius.all(Radius.circular(16)),
     );
   }
 }

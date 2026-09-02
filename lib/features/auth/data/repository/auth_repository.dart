@@ -581,18 +581,23 @@ class AuthRepository {
     }
   }
 
-  Future<void> resetPassword({
+  Future<(AuthSession?, Failure?)> resetPassword({
     required String resetToken,
     required String newPassword,
   }) async {
     try {
-      await _datasource.resetPassword(
+      final response = await _datasource.resetPassword(
         resetToken: resetToken,
         newPassword: newPassword,
       );
+      return await _openSessionFromAuthResponse(
+        response,
+        fallbackMessage: 'Réinitialisation impossible',
+      );
     } on DioException catch (error) {
-      final failure = await _mapDioError(error);
-      throw Exception(failure.message);
+      return (null, await _mapDioError(error));
+    } catch (_) {
+      return (null, const UnknownFailure());
     }
   }
 

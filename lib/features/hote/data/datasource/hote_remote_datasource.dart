@@ -250,6 +250,11 @@ class HoteRemoteDatasource {
     _unwrap(response, "Echec de l'envoi des photos");
   }
 
+  Future<void> deleteRoomPhoto(String roomId, String photoId) async {
+    final response = await _dio.delete('/rooms/$roomId/photos/$photoId');
+    _unwrapVoid(response, 'Suppression de la photo impossible');
+  }
+
   Future<void> updateRoomFeatures(
     String roomId,
     List<Map<String, dynamic>> payload,

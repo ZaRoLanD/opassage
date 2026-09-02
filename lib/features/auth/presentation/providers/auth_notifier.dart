@@ -10,6 +10,7 @@ import 'package:opassage/features/auth/data/service/pending_otp_service.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/notifications/data/service/push_notification_service.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/shared/models/user.dart';
 
 // ── Providers ────────────────────────────────────
 
@@ -113,6 +114,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
     }
     await _pushNotifications.registerCurrentDevice();
+  }
+
+  Future<User> resetPasswordAndLogin({
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    state = const AuthState.loading();
+    final (session, failure) = await _repository.resetPassword(
+      resetToken: resetToken,
+      newPassword: newPassword,
+    );
+    if (failure != null || session == null) {
+      final message = failure?.message ?? 'Réinitialisation impossible';
+      state = AuthState.failure(message);
+      throw Exception(message);
+    }
+
+    state = AuthState.authenticated(session.user);
+    await _pushNotifications.registerCurrentDevice();
+    return session.user;
   }
 
   Future<void> loginWithGoogle() async {
@@ -307,6 +328,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Le même token FCM peut être réattribué au compte suivant sur cet
+    // appareil. Le désactiver tant que le jeton JWT du compte courant est
+    // encore disponible évite les notifications envoyées au mauvais compte.
+    try {
+      await _pushNotifications
+          .unregisterCurrentDevice()
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // La déconnexion ne doit jamais rester bloquée par le réseau.
+    }
     try {
       await _googleAuthService.signOut();
       await _firebaseIdentityService.signOut();

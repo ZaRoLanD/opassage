@@ -7,16 +7,20 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 class ForegroundNotificationService {
   ForegroundNotificationService._();
 
-  static const channelId = 'opassage_general_v3';
-  static const newOrderChannelId = 'opassage_new_order_v1';
+  // Les canaux Android sont immuables après leur première création. Ces
+  // nouvelles versions évitent de réutiliser d'anciens canaux qui auraient
+  // été créés sans son, sans vibration ou désactivés par l'utilisateur.
+  static const channelId = 'opassage_general_v4';
+  static const newOrderChannelId = 'opassage_new_order_v2';
   static const confirmedReservationChannelId =
-      'opassage_reservation_confirmed_v1';
+      'opassage_reservation_confirmed_v2';
+  static const reminderChannelId = 'opassage_reminders_v2';
 
   static const _defaultChannel = AndroidNotificationChannel(
     channelId,
     "Notifications O'Passage",
     description: 'Reservations, paiements et informations importantes',
-    importance: Importance.defaultImportance,
+    importance: Importance.high,
     playSound: true,
     enableVibration: true,
   );
@@ -39,6 +43,17 @@ class ForegroundNotificationService {
     playSound: true,
     sound: RawResourceAndroidNotificationSound(
       'reservation_opassage_confirmee',
+    ),
+    enableVibration: true,
+  );
+  static const _reminderChannel = AndroidNotificationChannel(
+    reminderChannelId,
+    'Rappels O\'Passage',
+    description: 'Rappels de paiement, de venue et de fin de séjour',
+    importance: Importance.high,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound(
+      'nouvelle_commande_opassage',
     ),
     enableVibration: true,
   );
@@ -68,6 +83,7 @@ class ForegroundNotificationService {
       await androidPlugin?.createNotificationChannel(
         _confirmedReservationChannel,
       );
+      await androidPlugin?.createNotificationChannel(_reminderChannel);
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       await FirebaseMessaging.instance
           .setForegroundNotificationPresentationOptions(
@@ -139,6 +155,10 @@ class ForegroundNotificationService {
     return switch (type) {
       'NEW_RESERVATION' || 'PENDING_RESERVATION_REMINDER' => _newOrderChannel,
       'DEPOSIT_RECEIVED' => _confirmedReservationChannel,
+      'PAYMENT_REMINDER' ||
+      'ARRIVAL_CONFIRMATION_REQUIRED' ||
+      'CHECKOUT_REMINDER' =>
+        _reminderChannel,
       _ => _defaultChannel,
     };
   }
@@ -146,7 +166,10 @@ class ForegroundNotificationService {
   static bool _isHostPriority(String? type) =>
       type == 'NEW_RESERVATION' ||
       type == 'PENDING_RESERVATION_REMINDER' ||
-      type == 'DEPOSIT_RECEIVED';
+      type == 'DEPOSIT_RECEIVED' ||
+      type == 'PAYMENT_REMINDER' ||
+      type == 'ARRIVAL_CONFIRMATION_REQUIRED' ||
+      type == 'CHECKOUT_REMINDER';
 
   static int _notificationId(RemoteMessage message) {
     final seed = message.messageId ??

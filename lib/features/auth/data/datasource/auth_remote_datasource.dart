@@ -447,7 +447,7 @@ class AuthRemoteDatasource {
     return PasswordResetChallenge.fromJson(payload);
   }
 
-  Future<void> resetPassword({
+  Future<ApiResponse<AuthResponseDto>> resetPassword({
     required String resetToken,
     required String newPassword,
   }) async {
@@ -459,10 +459,9 @@ class AuthRemoteDatasource {
       },
     );
 
-    final data = response.data as Map<String, dynamic>;
-    if (data['success'] != true) {
-      throw Exception(
-          data['message']?.toString() ?? 'Réinitialisation impossible');
-    }
+    return ApiResponse.fromJson(
+      response.data as Map<String, dynamic>,
+      (json) => AuthResponseDto.fromJson(json as Map<String, dynamic>),
+    );
   }
 }

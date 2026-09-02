@@ -5,6 +5,7 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
 /// Verrou local présenté à chaque nouvelle ouverture d'une session existante.
@@ -119,10 +120,13 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
           controller: controller,
           autofocus: true,
           obscureText: true,
+          keyboardType: TextInputType.visiblePassword,
+          enableSuggestions: false,
+          autocorrect: false,
           textInputAction: TextInputAction.done,
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
           decoration: const InputDecoration(
-            hintText: 'Saisis ton ancien mot de passe',
+            hintText: 'Lettres, chiffres et caractères spéciaux acceptés',
           ),
         ),
         actions: [
@@ -163,8 +167,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
   }
 
   Future<void> _resetCode() async {
-    await ref.read(authNotifierProvider.notifier).logout();
-    if (mounted) context.go(AppRoutes.forgotPassword);
+    if (mounted) context.push(AppRoutes.forgotPassword);
   }
 
   @override
@@ -174,6 +177,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     final user = ref.read(sessionManagerProvider).currentUser;
     final savedName = (user?.firstName ?? '').trim();
     final displayName = savedName.isNotEmpty ? savedName : 'toi';
+    final profilePhotoUrl = ImageUrl.resolve(user?.profilePhotoUrl);
 
     return Scaffold(
       backgroundColor: AppColors.primary,
@@ -194,25 +198,18 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      onPressed: null,
+                      onPressed: () => context.push(AppRoutes.contactUs),
                       icon: const Icon(Icons.support_agent_rounded),
                       label: const Text('Service client'),
                       style: TextButton.styleFrom(
-                        disabledForegroundColor: AppColors.accent,
+                        foregroundColor: AppColors.accent,
                       ),
                     ),
                   ),
-                  CircleAvatar(
+                  _ProfileAvatar(
                     radius: compact ? 40 : 48,
-                    backgroundColor: Colors.white,
-                    child: Text(
-                      displayName.characters.first.toUpperCase(),
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: compact ? 30 : 36,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    photoUrl: profilePhotoUrl,
+                    initial: displayName.characters.first.toUpperCase(),
                   ),
                   Column(
                     children: [
@@ -321,6 +318,47 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
       ),
     );
   }
+}
+
+class _ProfileAvatar extends StatelessWidget {
+  final double radius;
+  final String? photoUrl;
+  final String initial;
+
+  const _ProfileAvatar({
+    required this.radius,
+    required this.photoUrl,
+    required this.initial,
+  });
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+        radius: radius,
+        backgroundColor: AppColors.white,
+        child: ClipOval(
+          child: SizedBox.square(
+            dimension: radius * 2,
+            child: photoUrl == null
+                ? _initial()
+                : Image.network(
+                    photoUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _initial(),
+                  ),
+          ),
+        ),
+      );
+
+  Widget _initial() => Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: radius * 0.75,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
 }
 
 class _CodeDots extends StatelessWidget {

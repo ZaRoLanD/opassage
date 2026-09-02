@@ -133,6 +133,9 @@ class HoteRepository {
   Future<void> uploadRoomPhotos(String roomId, List<String> filePaths) =>
       _datasource.uploadRoomPhotos(roomId, filePaths);
 
+  Future<void> deleteRoomPhoto(String roomId, String photoId) =>
+      _datasource.deleteRoomPhoto(roomId, photoId);
+
   Future<void> updateRoomFeatures(
     String roomId,
     List<Map<String, dynamic>> payload,

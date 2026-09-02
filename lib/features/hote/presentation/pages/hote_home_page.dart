@@ -285,7 +285,6 @@ class _WalletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = balance?.totalBalance;
-    final trend = balance?.monthlyTrendPct;
     final errorMessage = error == null ? null : hoteFriendlyError(error!);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -346,29 +345,6 @@ class _WalletCard extends StatelessWidget {
               ),
             ],
           ),
-          if (trend != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(
-                  trend >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
-                  color: AppColors.white,
-                  size: 15,
-                ),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    '${trend >= 0 ? '+' : ''}$trend % vs la même période le mois dernier',
-                    style: const TextStyle(
-                      color: AppColors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
           const SizedBox(height: 14),
           Row(
             children: [

@@ -20,105 +20,134 @@ class ComingSoonPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final illustrationSize = (screenHeight * 0.34).clamp(240.0, 340.0);
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 30, 24, 36),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight:
-                  screenHeight - MediaQuery.paddingOf(context).vertical - 66,
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Material(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        side: const BorderSide(
-                          color: AppColors.primary,
-                          width: 1.5,
-                        ),
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      child: InkWell(
-                        onTap: () => _goBack(context),
-                        borderRadius: BorderRadius.circular(17),
-                        child: const SizedBox.square(
-                          dimension: 54,
-                          child: Icon(
-                            Icons.chevron_left_rounded,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxHeight < 700 || constraints.maxWidth < 360;
+            final veryCompact = constraints.maxHeight < 590;
+            final horizontalPadding = compact ? 14.0 : 24.0;
+            final backSize = veryCompact ? 40.0 : (compact ? 46.0 : 54.0);
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                veryCompact ? 8 : (compact ? 12 : 24),
+                horizontalPadding,
+                veryCompact ? 8 : (compact ? 12 : 22),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          side: const BorderSide(
                             color: AppColors.primary,
-                            size: 36,
+                            width: 1.5,
+                          ),
+                          borderRadius: BorderRadius.circular(17),
+                        ),
+                        child: InkWell(
+                          onTap: () => _goBack(context),
+                          borderRadius: BorderRadius.circular(17),
+                          child: SizedBox.square(
+                            dimension: backSize,
+                            child: Icon(
+                              Icons.chevron_left_rounded,
+                              color: AppColors.primary,
+                              size: compact ? 29 : 36,
+                            ),
                           ),
                         ),
                       ),
+                      SizedBox(width: compact ? 10 : 18),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: veryCompact ? 18 : (compact ? 21 : 27),
+                            fontWeight: FontWeight.w900,
+                            height: 1.05,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: veryCompact ? 8 : (compact ? 16 : 30)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Bientôt disponible',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: veryCompact ? 21 : (compact ? 25 : 30),
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w900,
-                          height: 1.05,
+                  ),
+                  SizedBox(height: veryCompact ? 6 : (compact ? 12 : 22)),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: compact ? 250 : 340,
+                          maxHeight: compact ? 250 : 340,
+                        ),
+                        child: Image.asset(
+                          'assets/images/coming_soon.png',
+                          fit: BoxFit.contain,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                SizedBox(height: screenHeight < 700 ? 48 : 82),
-                const Text(
-                  'Bientôt disponible',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w900,
                   ),
-                ),
-                const SizedBox(height: 34),
-                Image.asset(
-                  'assets/images/coming_soon.png',
-                  width: illustrationSize,
-                  height: illustrationSize,
-                  fit: BoxFit.contain,
-                ),
-                SizedBox(height: screenHeight < 700 ? 36 : 68),
-                const Text(
-                  'On y travaille, cette fonctionnalité\nsera bientôt disponible !',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    height: 1.05,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TextButton(
-                  onPressed: () => _goBack(context),
-                  child: const Text(
-                    "Retourne à la page d'accueil stp.",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
+                  SizedBox(height: veryCompact ? 5 : (compact ? 10 : 20)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'On y travaille, cette fonctionnalité\n'
+                      'sera bientôt disponible !',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: veryCompact ? 16 : (compact ? 19 : 24),
+                        fontWeight: FontWeight.w900,
+                        height: 1.05,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                  SizedBox(height: veryCompact ? 2 : (compact ? 5 : 10)),
+                  TextButton(
+                    onPressed: () => _goBack(context),
+                    style: TextButton.styleFrom(
+                      minimumSize: Size.zero,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: veryCompact ? 3 : 7,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      "Retourne à la page d'accueil stp.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: veryCompact ? 12 : (compact ? 14 : 17),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

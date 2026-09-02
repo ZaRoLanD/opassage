@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
@@ -29,10 +28,10 @@ class RegisterRolePage extends StatelessWidget {
                 constraints.maxHeight < 720 || constraints.maxWidth < 360;
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                compact ? 16 : 24,
                 compact ? 14 : 24,
-                compact ? 16 : 24,
-                compact ? 18 : 24,
+                compact ? 10 : 20,
+                compact ? 14 : 24,
+                compact ? 12 : 20,
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -45,48 +44,52 @@ class RegisterRolePage extends StatelessWidget {
                       compact: compact,
                       onTap: () => context.pop(),
                     ),
-                    SizedBox(height: compact ? 12 : 20),
-                    AuthBrandLogo(
-                      compact: compact,
-                      assetPath: 'assets/images/logo_jaune.png',
+                    SizedBox(height: compact ? 4 : 10),
+                    SizedBox(
+                      width: compact ? 180 : 220,
+                      height: compact ? 52 : 64,
+                      child: Image.asset(
+                        'assets/images/logo_jaune.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                      ),
                     ),
-                    SizedBox(height: compact ? 20 : 32),
+                    SizedBox(height: compact ? 10 : 18),
                     Text(
                       'Quel est ton statut ?',
                       style: TextStyle(
                         color: AppColors.primary,
-                        fontSize: compact ? 27 : 34,
+                        fontSize: compact ? 23 : 30,
                         fontWeight: FontWeight.w900,
                         height: 1.05,
                       ),
                     ),
-                    SizedBox(height: compact ? 6 : 10),
+                    SizedBox(height: compact ? 4 : 7),
                     Text(
-                      "Je choisis mon objectif sur l'application",
+                      'Choisis comment utiliser O’Passage.',
                       style: TextStyle(
                         color: AppColors.primary,
-                        fontSize: compact ? 15 : 18,
+                        fontSize: compact ? 13 : 16,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    SizedBox(height: compact ? 24 : 40),
+                    SizedBox(height: compact ? 14 : 24),
                     _RoleChoiceCard(
                       compact: compact,
                       icon: Icons.home_outlined,
                       roleLabel: 'Hôte',
-                      title: 'Je possède un hébergement / espace',
-                      subtitle:
-                          "Je l'enregistre et commence à accueillir des O’Passeurs",
+                      title: 'Je propose un hébergement',
+                      subtitle: 'J’enregistre mon espace et accueille des '
+                          'O’Passeurs.',
                       onTap: () => _selectRole(context, UserRole.hote),
                     ),
-                    SizedBox(height: compact ? 14 : 20),
+                    SizedBox(height: compact ? 10 : 14),
                     _RoleChoiceCard(
                       compact: compact,
                       icon: Icons.person_outline,
                       roleLabel: "O’Passeur",
-                      title: 'Je recherche un hébergement / espace',
-                      subtitle:
-                          'Je veux profiter d’une belle expérience dans un établissement qui me sied',
+                      title: 'Je recherche un hébergement',
+                      subtitle: 'Je réserve un séjour adapté à mes envies.',
                       onTap: () => _selectRole(context, UserRole.opasseur),
                     ),
                   ],
@@ -112,8 +115,8 @@ class _BackButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: compact ? 48 : 56,
-        height: compact ? 48 : 56,
+        width: compact ? 42 : 50,
+        height: compact ? 42 : 50,
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.accent, width: 2),
           borderRadius: BorderRadius.circular(14),
@@ -121,7 +124,7 @@ class _BackButton extends StatelessWidget {
         child: Icon(
           Icons.chevron_left_rounded,
           color: AppColors.accent,
-          size: compact ? 30 : 34,
+          size: compact ? 27 : 31,
         ),
       ),
     );
@@ -153,7 +156,7 @@ class _RoleChoiceCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(22),
         child: Container(
-          height: compact ? 205 : 124,
+          height: compact ? 108 : 118,
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.primary, width: 2),
             borderRadius: BorderRadius.circular(22),
@@ -161,7 +164,7 @@ class _RoleChoiceCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: compact ? 92 : 154,
+                width: compact ? 82 : 120,
                 height: double.infinity,
                 decoration: const BoxDecoration(
                   color: AppColors.primary,
@@ -176,15 +179,17 @@ class _RoleChoiceCard extends StatelessWidget {
                     Icon(
                       icon,
                       color: AppColors.accent.withValues(alpha: 0.76),
-                      size: compact ? 30 : 36,
+                      size: compact ? 27 : 32,
                     ),
-                    SizedBox(height: compact ? 5 : 8),
+                    SizedBox(height: compact ? 3 : 6),
                     Text(
                       roleLabel,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: AppColors.accent,
-                        fontSize: compact ? 16 : 18,
+                        fontSize: compact ? 14 : 16,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -194,7 +199,8 @@ class _RoleChoiceCard extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 10 : 18,
+                    horizontal: compact ? 9 : 14,
+                    vertical: compact ? 7 : 9,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -202,21 +208,25 @@ class _RoleChoiceCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: compact ? 14 : 19,
+                          fontSize: compact ? 13 : 16,
                           fontWeight: FontWeight.w900,
-                          height: 1.15,
+                          height: 1.1,
                         ),
                       ),
-                      SizedBox(height: compact ? 5 : 8),
+                      SizedBox(height: compact ? 4 : 6),
                       Text(
                         subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.primary,
-                          fontSize: compact ? 12 : 16,
+                          fontSize: compact ? 11 : 13,
                           fontWeight: FontWeight.w500,
-                          height: 1.15,
+                          height: 1.12,
                         ),
                       ),
                     ],

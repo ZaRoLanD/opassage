@@ -104,29 +104,25 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final authState = _passwordStage
-        ? ref.watch(authNotifierProvider)
-        : const AuthState.initial();
+    final authState = ref.watch(authNotifierProvider);
     final media = MediaQuery.of(context);
     final compact = media.size.height < 720 || media.size.width < 360;
     final heroHeight =
         (media.size.height * (compact ? .37 : .42)).clamp(240.0, 370.0);
 
-    if (_passwordStage) {
-      ref.listen<AuthState>(authNotifierProvider, (_, next) {
-        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-        next.whenOrNull(
-          authenticated: (user) async {
-            await ref.read(pendingOtpServiceProvider).clear();
-            if (!context.mounted) return;
-            ToastService.success(context, 'Connexion réussie');
-            await BiometricSetupDialog.showIfNeeded(context, ref);
-            if (!context.mounted) return;
-            context.go(homeRouteFor(user));
-          },
-        );
-      });
-    }
+    ref.listen<AuthState>(authNotifierProvider, (_, next) {
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      next.whenOrNull(
+        authenticated: (user) async {
+          await ref.read(pendingOtpServiceProvider).clear();
+          if (!context.mounted) return;
+          ToastService.success(context, 'Connexion réussie');
+          await BiometricSetupDialog.showIfNeeded(context, ref);
+          if (!context.mounted) return;
+          context.go(homeRouteFor(user));
+        },
+      );
+    });
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -179,6 +175,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Widget _contactForm(AuthState authState, bool compact) {
+    final googleLoading =
+        authState.maybeWhen(loading: () => true, orElse: () => false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -292,7 +290,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 8),
         Center(
           child: IconButton.filled(
-            onPressed: _loadingContact
+            onPressed: _loadingContact || googleLoading
                 ? null
                 : () =>
                     ref.read(authNotifierProvider.notifier).loginWithGoogle(),
@@ -300,8 +298,30 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               backgroundColor: Colors.white,
               fixedSize: const Size.square(56),
             ),
-            icon: Image.asset('assets/images/google-logo.png', width: 28),
+            icon: googleLoading
+                ? const SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  )
+                : Image.asset('assets/images/google-logo.png', width: 28),
           ),
+        ),
+        authState.maybeWhen(
+          failure: (message) => Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFFE90B2F),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          orElse: () => const SizedBox.shrink(),
         ),
         const SizedBox(height: 14),
         Center(
@@ -351,12 +371,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         SizedBox(height: compact ? 18 : 26),
         TextFormField(
+          key: ValueKey('password-input-$_legacyPasswordMode'),
           controller: _passwordController,
           autofocus: true,
           obscureText: _obscurePassword,
           keyboardType: _legacyPasswordMode
               ? TextInputType.visiblePassword
               : TextInputType.number,
+          enableSuggestions: false,
+          autocorrect: false,
           maxLength: _legacyPasswordMode ? null : 4,
           inputFormatters: _legacyPasswordMode
               ? null
@@ -364,7 +387,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _login(),
           decoration: _decoration(_legacyPasswordMode
-                  ? 'Ancien mot de passe'
+                  ? 'Ancien mot de passe (lettres et chiffres acceptés)'
                   : 'Code de sécurité • 4 chiffres')
               .copyWith(
             counterText: '',
@@ -381,7 +404,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Le code de sécurité est obligatoire';
+              return _legacyPasswordMode
+                  ? 'L’ancien mot de passe est obligatoire'
+                  : 'Le code de sécurité est obligatoire';
             }
             if (!_legacyPasswordMode && !RegExp(r'^\d{4}$').hasMatch(value)) {
               return 'Le code doit contenir exactement 4 chiffres';

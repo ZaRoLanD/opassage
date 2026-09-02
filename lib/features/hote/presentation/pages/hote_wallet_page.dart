@@ -310,107 +310,45 @@ class _WalletCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 22),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (wallet.monthlyTrendPct != null)
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.only(left: 10),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                        left: BorderSide(color: AppColors.white, width: 2),
-                      ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: onWithdraw,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Demande de retrait'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
                     ),
-                    child: _TrendLine(
-                      amount: totalAmount,
-                      trendPct: wallet.monthlyTrendPct!,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                  ),
-                )
-              else
-                const Spacer(),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: onWithdraw,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Demande de retrait'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      textStyle: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                      ),
+                    textStyle: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Information retour de fond >',
-                    style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Information retour de fond >',
+                  style: TextStyle(
+                    color: AppColors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TrendLine extends StatelessWidget {
-  final String amount;
-  final int trendPct;
-
-  const _TrendLine({
-    required this.amount,
-    required this.trendPct,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final up = trendPct >= 0;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(
-            amount,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Icon(
-          up ? Icons.trending_up : Icons.trending_down,
-          color: up ? const Color(0xFF54D86A) : const Color(0xFFE5484D),
-          size: 18,
-        ),
-        Flexible(
-          child: Text(
-            '${up ? '+' : ''}$trendPct% vs la même période le mois dernier',
-            style: const TextStyle(color: AppColors.white, fontSize: 10),
-          ),
-        ),
-      ],
     );
   }
 }

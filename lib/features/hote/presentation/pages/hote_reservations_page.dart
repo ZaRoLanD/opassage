@@ -5,6 +5,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
@@ -240,8 +241,9 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
         ),
         Expanded(
           child: reservations.when(
-            loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary)),
+            loading: () => SkeletonCardList(
+              itemBuilder: (_) => const _ReservationCardSkeleton(),
+            ),
             error: (e, _) => _ErrorRetry(
               message: hoteFriendlyError(e),
               onRetry: () => ref.invalidate(hoteReservationsPagerProvider),
@@ -709,6 +711,70 @@ class _Empty extends StatelessWidget {
             message,
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReservationCardSkeleton extends StatelessWidget {
+  const _ReservationCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.greyLight,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: const Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 110, height: 96),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonLine(widthFactor: 0.8, height: 17),
+                    SizedBox(height: 8),
+                    SkeletonBox(width: 92, height: 22),
+                    SizedBox(height: 8),
+                    SkeletonLine(widthFactor: 0.68),
+                    SizedBox(height: 7),
+                    SkeletonLine(widthFactor: 0.9),
+                    SizedBox(height: 7),
+                    SkeletonLine(widthFactor: 0.75),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          Divider(height: 1, color: AppColors.white),
+          SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              SkeletonBox(width: 112, height: 20),
+              SkeletonBox(width: 96, height: 34),
+            ],
+          ),
+          SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SkeletonBox(width: 82, height: 11),
           ),
         ],
       ),

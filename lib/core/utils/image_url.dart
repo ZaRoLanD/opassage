@@ -5,7 +5,7 @@ import 'package:opassage/core/config/app_config.dart';
 /// et encode les caractères spéciaux dans le nom de fichier.
 abstract class ImageUrl {
   static String? resolve(String? url) {
-    if (url == null) return null;
+    if (url == null || url.trim().isEmpty) return null;
 
     // Remplacer localhost par l'adresse réelle
     String resolved = url;
@@ -24,6 +24,11 @@ abstract class ImageUrl {
         .join('/');
 
     final port = uri.hasPort ? ':${uri.port}' : '';
-    return '${uri.scheme}://${uri.host}$port/$encodedPath';
+    // Les URLs Firebase Storage contiennent notamment `alt=media` et un
+    // jeton d'accès après `?`. Il faut impérativement les conserver : sans
+    // eux, l'image existe dans Firebase mais devient inaccessible à l'app.
+    final query = uri.hasQuery ? '?${uri.query}' : '';
+    final fragment = uri.hasFragment ? '#${uri.fragment}' : '';
+    return '${uri.scheme}://${uri.host}$port/$encodedPath$query$fragment';
   }
 }

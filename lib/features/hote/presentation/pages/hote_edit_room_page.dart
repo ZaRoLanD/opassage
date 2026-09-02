@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
@@ -69,6 +73,10 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   late int _cancellationBeforeMinutes;
   late bool _isExpress;
   late bool _isAvailable;
+  late final List<RoomPhoto> _photos;
+  final List<XFile> _newPhotos = [];
+  final Set<String> _deletedPhotoIds = {};
+  final ImagePicker _imagePicker = ImagePicker();
   bool _saving = false;
 
   static const _accessValues = [0, 5, 10, 15, 30, 60];
@@ -101,6 +109,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
         _supportedValue(room.cancellationBeforeMinutes, _cancellationValues);
     _isExpress = room.isExpress;
     _isAvailable = room.isAvailable;
+    _photos = room.sortedPhotos.toList(growable: true);
   }
 
   @override
@@ -157,6 +166,23 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                   ),
                 ],
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _Section(
+            title: 'Photos de la chambre',
+            children: [
+              const Text(
+                'La première photo est utilisée comme couverture. '
+                'Tu peux ajouter ou retirer des photos avant d’enregistrer.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _buildPhotoEditor(),
             ],
           ),
           const SizedBox(height: 16),
@@ -286,6 +312,67 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     );
   }
 
+  Widget _buildPhotoEditor() {
+    final totalPhotos = _photos.length + _newPhotos.length;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        ..._photos.asMap().entries.map(
+              (entry) => _EditablePhotoTile.network(
+                url: entry.value.photoUrl,
+                isCover: entry.key == 0,
+                onRemove: _saving
+                    ? null
+                    : () => setState(() {
+                          _deletedPhotoIds.add(entry.value.id);
+                          _photos.removeAt(entry.key);
+                        }),
+              ),
+            ),
+        ..._newPhotos.asMap().entries.map(
+              (entry) => _EditablePhotoTile.file(
+                file: File(entry.value.path),
+                isCover: _photos.isEmpty && entry.key == 0,
+                onRemove: _saving
+                    ? null
+                    : () => setState(() => _newPhotos.removeAt(entry.key)),
+              ),
+            ),
+        if (totalPhotos < 10)
+          _AddPhotoTile(
+            onTap: _saving ? null : _pickPhotos,
+            label: totalPhotos == 0 ? 'Ajouter' : 'Ajouter des photos',
+          ),
+      ],
+    );
+  }
+
+  Future<void> _pickPhotos() async {
+    final remainingSlots = 10 - (_photos.length + _newPhotos.length);
+    if (remainingSlots <= 0) {
+      ToastService.error(context, 'Maximum 10 photos par chambre.');
+      return;
+    }
+
+    try {
+      final selected = await _imagePicker.pickMultiImage(imageQuality: 82);
+      if (selected.isEmpty || !mounted) return;
+      final accepted = selected.take(remainingSlots).toList(growable: false);
+      setState(() => _newPhotos.addAll(accepted));
+      if (selected.length > accepted.length && mounted) {
+        ToastService.info(
+          context,
+          'Seules $remainingSlots photo(s) ont été ajoutées : maximum 10.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ToastService.error(context, 'Sélection des photos impossible.');
+      }
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -321,6 +408,18 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
       await ref
           .read(hoteRepositoryProvider)
           .updateRoom(widget.room.id, payload);
+
+      for (final photoId in _deletedPhotoIds) {
+        await ref
+            .read(hoteRepositoryProvider)
+            .deleteRoomPhoto(widget.room.id, photoId);
+      }
+      if (_newPhotos.isNotEmpty) {
+        await ref.read(hoteRepositoryProvider).uploadRoomPhotos(
+              widget.room.id,
+              _newPhotos.map((photo) => photo.path).toList(growable: false),
+            );
+      }
 
       if (_isAvailable != widget.room.isAvailable) {
         await ref
@@ -375,6 +474,160 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
         ? value.round().toString()
         : value.toStringAsFixed(2);
   }
+}
+
+class _EditablePhotoTile extends StatelessWidget {
+  final String? url;
+  final File? file;
+  final bool isCover;
+  final VoidCallback? onRemove;
+
+  const _EditablePhotoTile._({
+    this.url,
+    this.file,
+    required this.isCover,
+    required this.onRemove,
+  });
+
+  factory _EditablePhotoTile.network({
+    required String url,
+    required bool isCover,
+    required VoidCallback? onRemove,
+  }) =>
+      _EditablePhotoTile._(
+        url: url,
+        isCover: isCover,
+        onRemove: onRemove,
+      );
+
+  factory _EditablePhotoTile.file({
+    required File file,
+    required bool isCover,
+    required VoidCallback? onRemove,
+  }) =>
+      _EditablePhotoTile._(
+        file: file,
+        isCover: isCover,
+        onRemove: onRemove,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedUrl = ImageUrl.resolve(url);
+    final image = file != null
+        ? Image.file(file!, fit: BoxFit.cover)
+        : resolvedUrl != null
+            ? Image.network(
+                resolvedUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _placeholder(),
+              )
+            : _placeholder();
+
+    return SizedBox(
+      width: 104,
+      height: 104,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: image,
+          ),
+          if (isCover)
+            Positioned(
+              left: 4,
+              bottom: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'Couverture',
+                  style: TextStyle(
+                    color: AppColors.accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          if (onRemove != null)
+            Positioned(
+              top: 0,
+              right: 0,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onRemove,
+                  child: const Padding(
+                    padding: EdgeInsets.all(5),
+                    child: Icon(Icons.close, size: 16, color: AppColors.white),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _placeholder() => Container(
+        color: AppColors.greyLight,
+        alignment: Alignment.center,
+        child: const Icon(Icons.image_not_supported_outlined),
+      );
+}
+
+class _AddPhotoTile extends StatelessWidget {
+  final VoidCallback? onTap;
+  final String label;
+
+  const _AddPhotoTile({required this.onTap, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 104,
+            height: 104,
+            decoration: BoxDecoration(
+              border:
+                  Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.add_a_photo_outlined,
+                      color: AppColors.primary),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _PricingControllers {

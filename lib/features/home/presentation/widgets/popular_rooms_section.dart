@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/home/presentation/widgets/room_card.dart';
 import 'package:opassage/features/sponsorship/domain/models/active_sponsorship.dart';
@@ -42,12 +43,7 @@ class PopularRoomsSection extends ConsumerWidget {
     AsyncValue<List<ActiveSponsorship>> sponsorshipsAsync,
   ) {
     return sponsorshipsAsync.when(
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-      ),
+      loading: () => const _PopularRoomsSkeleton(),
       error: (_, __) => Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -114,6 +110,49 @@ class PopularRoomsSection extends ConsumerWidget {
       weekdayPrice: sponsorship.weekdayPrice,
       averageRating: sponsorship.averageRating,
       reviewCount: sponsorship.reviewCount,
+    );
+  }
+}
+
+class _PopularRoomsSkeleton extends StatelessWidget {
+  const _PopularRoomsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final cardWidth = (MediaQuery.sizeOf(context).width * 0.62)
+        .clamp(190.0, 250.0)
+        .toDouble();
+    return SizedBox(
+      height: 250,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 3,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (_, __) => SizedBox(
+          width: cardWidth,
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: double.infinity, height: 145),
+              SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: SkeletonLine(widthFactor: 0.72)),
+                  SizedBox(width: 12),
+                  SkeletonBox(width: 72, height: 14),
+                ],
+              ),
+              SizedBox(height: 9),
+              SkeletonLine(widthFactor: 0.8, height: 17),
+              SizedBox(height: 9),
+              SkeletonLine(widthFactor: 0.65, height: 13),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

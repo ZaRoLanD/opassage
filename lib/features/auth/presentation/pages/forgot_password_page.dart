@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/auth/domain/models/password_reset_challenge.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
@@ -27,12 +30,16 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   _ResetStep _step = _ResetStep.contact;
   bool _useEmail = true;
   bool _loading = false;
+  bool _sendingCode = false;
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
   PasswordResetChallenge? _challenge;
   String? _resetToken;
   String? _error;
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _identifierController.dispose();
     _otpController.dispose();
     _newCodeController.dispose();
@@ -53,19 +60,51 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       setState(() => _error = 'Entre un numéro de téléphone valide');
       return;
     }
-    await _run(() async {
-      _challenge = await ref.read(authRepositoryProvider).requestPasswordReset(
-            identifier: identifier,
-            channel: _channel,
-          );
+
+    _resendTimer?.cancel();
+    setState(() {
+      _step = _ResetStep.otp;
+      _sendingCode = true;
+      _challenge = null;
+      _error = null;
+    });
+    try {
+      final challenge =
+          await ref.read(authRepositoryProvider).requestPasswordReset(
+                identifier: identifier,
+                channel: _channel,
+              );
       if (!mounted) return;
-      setState(() => _step = _ResetStep.otp);
+      setState(() {
+        _challenge = challenge;
+        _sendingCode = false;
+      });
+      _startResendCountdown();
       ToastService.success(
         context,
         _useEmail
             ? 'Code envoyé. Vérifie aussi tes spams.'
             : 'Code envoyé sur WhatsApp.',
       );
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() {
+        _sendingCode = false;
+        _error = exception.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _resendSeconds <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _resendSeconds = 0);
+        return;
+      }
+      setState(() => _resendSeconds--);
     });
   }
 
@@ -103,16 +142,17 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       return;
     }
     await _run(() async {
-      await ref.read(authRepositoryProvider).resetPassword(
-            resetToken: _resetToken!,
-            newPassword: code,
-          );
+      final user =
+          await ref.read(authNotifierProvider.notifier).resetPasswordAndLogin(
+                resetToken: _resetToken!,
+                newPassword: code,
+              );
       if (!mounted) return;
       ToastService.success(
         context,
-        'Ton code de sécurité a été modifié. Reconnecte-toi.',
+        'Ton code de sécurité a été modifié. Tu es connecté.',
       );
-      context.go(AppRoutes.login);
+      context.go(homeRouteFor(user));
     });
   }
 
@@ -139,72 +179,77 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
     final compact = media.size.height < 720 || media.size.width < 360;
     final heroHeight = media.size.height * (compact ? .34 : .4);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF9F7FF),
-      resizeToAvoidBottomInset: true,
-      body: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: heroHeight,
-            child: Image.asset('assets/images/register.jpg', fit: BoxFit.cover),
-          ),
-          Positioned.fill(
-            bottom: media.size.height - heroHeight,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black12, Colors.black54],
+    return DetailBackHandler(
+      fallbackRoute: AppRoutes.login,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF9F7FF),
+        resizeToAvoidBottomInset: true,
+        body: Stack(
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: heroHeight,
+              child: const AuthHeroCarousel(),
+            ),
+            Positioned.fill(
+              bottom: media.size.height - heroHeight,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black12, Colors.black54],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: media.padding.top + 4,
-            left: 8,
-            child: IconButton(
-              onPressed: () => context.pop(),
-              icon: const Icon(Icons.arrow_back, color: AppColors.accent),
-            ),
-          ),
-          Positioned(
-            top: media.padding.top + (compact ? 44 : 62),
-            left: -8,
-            child: AuthBrandLogo(compact: compact),
-          ),
-          Positioned(
-            top: heroHeight - 28,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF9F7FF),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+            Positioned(
+              top: media.padding.top + 4,
+              left: 8,
+              child: IconButton(
+                onPressed: () => context.goBack(AppRoutes.login),
+                icon: const Icon(Icons.arrow_back, color: AppColors.accent),
               ),
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  compact ? 18 : 24,
-                  compact ? 20 : 28,
-                  compact ? 18 : 24,
-                  media.viewInsets.bottom + 20,
+            ),
+            Positioned(
+              top: media.padding.top + (compact ? 44 : 62),
+              left: -8,
+              child: AuthBrandLogo(compact: compact),
+            ),
+            Positioned(
+              top: heroHeight - 28,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF9F7FF),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
                 ),
-                child: _content(compact),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 18 : 24,
+                    compact ? 20 : 28,
+                    compact ? 18 : 24,
+                    media.viewInsets.bottom + 20,
+                  ),
+                  child: _content(compact),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _content(bool compact) {
+    final otpUnavailable =
+        _step == _ResetStep.otp && (_sendingCode || _challenge == null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -231,7 +276,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: _loading ? null : _primaryAction,
+            onPressed: _loading || otpUnavailable ? null : _primaryAction,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.accent,
@@ -247,8 +292,16 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
         if (_step == _ResetStep.otp)
           Center(
             child: TextButton(
-              onPressed: _loading ? null : _requestCode,
-              child: const Text('Renvoyer le code'),
+              onPressed: _loading || _sendingCode || _resendSeconds > 0
+                  ? null
+                  : _requestCode,
+              child: Text(
+                _sendingCode
+                    ? 'Envoi du code en cours…'
+                    : _resendSeconds > 0
+                        ? 'Renvoyer le code dans $_resendSeconds s'
+                        : 'Renvoyer le code',
+              ),
             ),
           ),
       ],
@@ -281,6 +334,20 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
       ];
 
   List<Widget> _otpFields() => [
+        if (_sendingCode) ...[
+          const Row(
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 10),
+              Expanded(child: Text('Envoi sécurisé du code en cours…')),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         _field(
           controller: _otpController,
           label: 'Code reçu',

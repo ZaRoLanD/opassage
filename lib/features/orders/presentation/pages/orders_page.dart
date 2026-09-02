@@ -7,6 +7,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
+import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
@@ -937,9 +938,15 @@ class _OrdersLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.only(top: 90),
-      child: Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      padding: EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          ReservationCardSkeleton(),
+          SizedBox(height: 14),
+          ReservationCardSkeleton(),
+          SizedBox(height: 14),
+          ReservationCardSkeleton(),
+        ],
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
@@ -221,8 +222,9 @@ class _HoteRoomsPageState extends ConsumerState<HoteRoomsPage> {
           ),
           Expanded(
             child: rooms.when(
-              loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.primary)),
+              loading: () => SkeletonCardList(
+                itemBuilder: (_) => const _RoomCardSkeleton(),
+              ),
               error: (e, _) => Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -381,6 +383,88 @@ class _ReviewBadge extends StatelessWidget {
   }
 }
 
+class _RoomCardSkeleton extends StatelessWidget {
+  const _RoomCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    const details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SkeletonLine(widthFactor: 0.82, height: 18),
+        SizedBox(height: 8),
+        SkeletonLine(widthFactor: 0.65),
+        SizedBox(height: 12),
+        SkeletonLine(widthFactor: 0.48, height: 22),
+        SizedBox(height: 10),
+        SkeletonLine(widthFactor: 0.72, height: 16),
+        SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            SkeletonBox(width: 58, height: 22),
+            SkeletonBox(width: 70, height: 22),
+            SkeletonBox(width: 54, height: 22),
+          ],
+        ),
+        SizedBox(height: 12),
+        SkeletonLine(widthFactor: 0.55),
+        SizedBox(height: 12),
+        SkeletonLine(widthFactor: 0.9, height: 30),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 350) {
+            return const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: double.infinity, height: 170),
+                SizedBox(height: 8),
+                SkeletonLine(widthFactor: 0.58, height: 16),
+                SizedBox(height: 12),
+                details,
+              ],
+            );
+          }
+
+          final imageWidth =
+              (constraints.maxWidth * 0.38).clamp(130.0, 165.0).toDouble();
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: imageWidth,
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1.08,
+                      child: SkeletonBox(height: double.infinity),
+                    ),
+                    SizedBox(height: 8),
+                    SkeletonLine(widthFactor: 0.8, height: 16),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(child: details),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _LoadMoreTile extends StatelessWidget {
   final bool loading;
   final Object? error;
@@ -434,12 +518,190 @@ class _RoomCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final photo = ImageUrl.resolve(room.coverPhotoUrl);
     final displayPricings = room.displayPricings;
-    final cardFeatures = room.cardFeatures;
+    final cardFeatures = room.cardFeatures.take(5).toList(growable: false);
     final location =
         [room.neighborhood, room.city].whereType<String>().join(', ');
-    final imageWidth = (MediaQuery.sizeOf(context).width * 0.48)
-        .clamp(175.0, 190.0)
-        .toDouble();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final fontScale = (screenWidth / 390).clamp(0.88, 1.05).toDouble();
+
+    Widget imageColumn(double width, {required double aspectRatio}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: width,
+                child: AspectRatio(
+                  aspectRatio: aspectRatio,
+                  child: photo != null
+                      ? Image.network(
+                          photo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const _PhotoFallback(),
+                        )
+                      : const _PhotoFallback(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: width,
+              child: Text(
+                room.establishmentName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15 * fontScale,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ],
+        );
+
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          room.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w800,
+            fontSize: 17 * fontScale,
+            height: 1.12,
+          ),
+        ),
+        if (location.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.location_on,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Text(
+                  location,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5 * fontScale,
+                    color: AppColors.textSecondary,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        const SizedBox(height: 6),
+        _ReviewBadge(room: room),
+        const SizedBox(height: 4),
+        if (displayPricings.isNotEmpty)
+          ...displayPricings.map(
+            (pricing) => Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text.rich(
+                TextSpan(
+                  text: '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16 * fontScale,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: pricing.unitLabel,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13 * fontScale,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        if (cardFeatures.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: cardFeatures
+                .map(
+                  (feature) => _RoomCardBadge(
+                    label: feature,
+                    icon: _iconForCardFeature(feature),
+                  ),
+                )
+                .toList(growable: false),
+          ),
+        const SizedBox(height: 8),
+        Text(
+          '${room.capacity} adulte${room.capacity > 1 ? 's' : ''}',
+          style: TextStyle(
+            fontSize: 13.5 * fontScale,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 2,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (room.isSponsored)
+              const _RoomCardBadge(
+                label: 'Sponsorisé',
+                icon: Icons.star_rounded,
+              ),
+            TextButton.icon(
+              onPressed: () =>
+                  context.push(AppRoutes.hoteRoomDetailPath(room.id)),
+              icon: const Icon(Icons.help_outline, size: 16),
+              label: const Text('Détails'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                textStyle: TextStyle(
+                  fontSize: 13 * fontScale,
+                  fontWeight: FontWeight.w900,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () =>
+                  context.push(AppRoutes.hoteEditRoomPath(room.id)),
+              icon: const Icon(Icons.edit_note, size: 18),
+              label: const Text('Modifier'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                textStyle: TextStyle(
+                  fontSize: 13 * fontScale,
+                  fontWeight: FontWeight.w900,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
 
     return Dismissible(
       key: ValueKey('host-room-${room.id}'),
@@ -453,175 +715,32 @@ class _RoomCard extends ConsumerWidget {
           color: AppColors.background,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: imageWidth,
-                    child: AspectRatio(
-                      aspectRatio: 0.92,
-                      child: photo != null
-                          ? Image.network(photo,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  const _PhotoFallback())
-                          : const _PhotoFallback(),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: imageWidth,
-                  child: Text(
-                    room.establishmentName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useVerticalLayout = constraints.maxWidth < 350;
+
+            if (useVerticalLayout) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    room.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 17,
-                    ),
-                  ),
-                  if (location.isNotEmpty)
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on,
-                            size: 14, color: AppColors.primary),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12.5, color: AppColors.textSecondary),
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 6),
-                  _ReviewBadge(room: room),
-                  const SizedBox(height: 4),
-                  if (displayPricings.isNotEmpty)
-                    ...displayPricings.map(
-                      (pricing) => Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text.rich(
-                          TextSpan(
-                            text: '${_fcfa.format(pricing.weekdayPrice)} FCFA ',
-                            style: const TextStyle(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                            children: [
-                              TextSpan(
-                                text: pricing.unitLabel,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  if (cardFeatures.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: cardFeatures
-                          .map(
-                            (feature) => _RoomCardBadge(
-                              label: feature,
-                              icon: _iconForCardFeature(feature),
-                            ),
-                          )
-                          .toList(growable: false),
-                    ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${room.capacity} adulte${room.capacity > 1 ? 's' : ''}',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (room.isSponsored) ...[
-                          const _RoomCardBadge(
-                            label: 'Sponsorisé',
-                            icon: Icons.star_rounded,
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        TextButton.icon(
-                          onPressed: () => context
-                              .push(AppRoutes.hoteRoomDetailPath(room.id)),
-                          icon: const Icon(Icons.help_outline, size: 16),
-                          label: const Text('Détails'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            textStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () =>
-                              context.push(AppRoutes.hoteEditRoomPath(room.id)),
-                          icon: const Icon(Icons.edit_note, size: 18),
-                          label: const Text('Modifier'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            textStyle: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  imageColumn(constraints.maxWidth, aspectRatio: 16 / 9),
+                  const SizedBox(height: 10),
+                  details,
                 ],
-              ),
-            ),
-          ],
+              );
+            }
+
+            final imageWidth =
+                (constraints.maxWidth * 0.38).clamp(130.0, 165.0).toDouble();
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                imageColumn(imageWidth, aspectRatio: 1.08),
+                const SizedBox(width: 12),
+                Expanded(child: details),
+              ],
+            );
+          },
         ),
       ),
     );
