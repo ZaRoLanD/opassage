@@ -17,9 +17,17 @@ import 'package:opassage/firebase_options.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  // Les alertes critiques sont envoyées sans payload `notification` pour que
+  // Firebase ne les regroupe pas. L'application crée alors elle-même la
+  // notification et applique le son personnalisé, même en arrière-plan.
+  if (message.notification == null) {
+    await ForegroundNotificationService.initializeForBackground();
+    await ForegroundNotificationService.showRemoteMessage(message);
+  }
 }
 
 Future<void> main() async {

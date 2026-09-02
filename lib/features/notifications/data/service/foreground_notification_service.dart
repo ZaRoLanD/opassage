@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ForegroundNotificationService {
   ForegroundNotificationService._();
@@ -60,9 +61,42 @@ class ForegroundNotificationService {
 
   static final _plugin = FlutterLocalNotificationsPlugin();
   static StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  static bool _pluginInitialized = false;
+  static const _handledEventIdsKey = 'handled_fcm_event_ids';
+  static const _maxHandledEventIds = 100;
 
   static Future<void> initialize() async {
     if (kIsWeb) return;
+
+    await _initializePluginAndChannels();
+
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    }
+
+    await _foregroundSubscription?.cancel();
+    _foregroundSubscription = FirebaseMessaging.onMessage.listen(
+      showRemoteMessage,
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('FCM foreground listener failed: $error');
+      },
+    );
+  }
+
+  /// Initialise uniquement ce qui est nécessaire dans l'isolate Android
+  /// réveillé par Firebase lorsque l'application est en arrière-plan.
+  static Future<void> initializeForBackground() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await _initializePluginAndChannels();
+  }
+
+  static Future<void> _initializePluginAndChannels() async {
+    if (_pluginInitialized) return;
 
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -84,22 +118,8 @@ class ForegroundNotificationService {
         _confirmedReservationChannel,
       );
       await androidPlugin?.createNotificationChannel(_reminderChannel);
-    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-      await FirebaseMessaging.instance
-          .setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
     }
-
-    await _foregroundSubscription?.cancel();
-    _foregroundSubscription = FirebaseMessaging.onMessage.listen(
-      _showForegroundNotification,
-      onError: (Object error, StackTrace stackTrace) {
-        debugPrint('FCM foreground listener failed: $error');
-      },
-    );
+    _pluginInitialized = true;
   }
 
   static Future<bool> requestSystemPermission() async {
@@ -113,10 +133,20 @@ class ForegroundNotificationService {
         true;
   }
 
-  static Future<void> _showForegroundNotification(
+  static Future<void> showRemoteMessage(
     RemoteMessage message,
   ) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
+    if (_isExpired(message.data['expiresAtEpochMs'])) {
+      debugPrint(
+          'Notification FCM expirée ignorée: ${message.data['eventId']}');
+      return;
+    }
+    final eventId = message.data['eventId'];
+    if (await _wasAlreadyHandled(eventId)) {
+      debugPrint('Notification FCM dupliquée ignorée: $eventId');
+      return;
+    }
 
     final notification = message.notification;
     final title = notification?.title ?? message.data['title'];
@@ -149,6 +179,33 @@ class ForegroundNotificationService {
       ),
       payload: message.data['referenceId'],
     );
+    await _rememberHandled(eventId);
+  }
+
+  static bool _isExpired(String? expiresAtEpochMs) {
+    final value = int.tryParse(expiresAtEpochMs ?? '');
+    return value != null && DateTime.now().millisecondsSinceEpoch >= value;
+  }
+
+  static Future<bool> _wasAlreadyHandled(String? eventId) async {
+    if (eventId == null || eventId.isEmpty) return false;
+    final preferences = await SharedPreferences.getInstance();
+    return (preferences.getStringList(_handledEventIdsKey) ?? const [])
+        .contains(eventId);
+  }
+
+  static Future<void> _rememberHandled(String? eventId) async {
+    if (eventId == null || eventId.isEmpty) return;
+    final preferences = await SharedPreferences.getInstance();
+    final handled = List<String>.from(
+      preferences.getStringList(_handledEventIdsKey) ?? const [],
+    );
+    handled.remove(eventId);
+    handled.add(eventId);
+    if (handled.length > _maxHandledEventIds) {
+      handled.removeRange(0, handled.length - _maxHandledEventIds);
+    }
+    await preferences.setStringList(_handledEventIdsKey, handled);
   }
 
   static AndroidNotificationChannel _channelFor(String? type) {
@@ -172,7 +229,8 @@ class ForegroundNotificationService {
       type == 'CHECKOUT_REMINDER';
 
   static int _notificationId(RemoteMessage message) {
-    final seed = message.messageId ??
+    final seed = message.data['eventId'] ??
+        message.messageId ??
         '${message.sentTime?.millisecondsSinceEpoch}-${message.hashCode}';
     return seed.hashCode & 0x7fffffff;
   }
