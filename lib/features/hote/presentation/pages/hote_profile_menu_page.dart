@@ -23,11 +23,13 @@ final _hostPromotionsProvider =
 class HoteProfileMenuPage extends ConsumerStatefulWidget {
   final bool wrapBackHandler;
   final ValueChanged<String?>? onOpenReservations;
+  final VoidCallback? onOpenWallet;
 
   const HoteProfileMenuPage({
     super.key,
     this.wrapBackHandler = true,
     this.onOpenReservations,
+    this.onOpenWallet,
   });
 
   @override
@@ -120,7 +122,8 @@ class _HoteProfileMenuPageState extends ConsumerState<HoteProfileMenuPage> {
                 _MenuEntry(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Mon wallet',
-                  onTap: () => context.go(AppRoutes.hoteWalletTab),
+                  onTap: widget.onOpenWallet ??
+                      () => context.go(AppRoutes.hoteWalletTab),
                 ),
                 _MenuEntry(
                   icon: Icons.campaign_outlined,

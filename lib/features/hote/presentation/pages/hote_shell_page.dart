@@ -32,6 +32,7 @@ class _HoteShellPageState extends State<HoteShellPage> {
   late String? _reservationsFilter = widget.initialFilter;
   int _reservationsRequest = 0;
   DateTime? _lastBackPress;
+  bool _scannerOpen = false;
 
   @override
   void didUpdateWidget(covariant HoteShellPage oldWidget) {
@@ -53,9 +54,15 @@ class _HoteShellPageState extends State<HoteShellPage> {
     });
   }
 
-  void _onTap(int index) {
+  void _onTap(int index) async {
     if (index == 2) {
-      context.push(AppRoutes.hoteScanner);
+      if (_scannerOpen) return;
+      _scannerOpen = true;
+      try {
+        await context.push(AppRoutes.hoteScanner);
+      } finally {
+        _scannerOpen = false;
+      }
       return;
     }
     if (index == 1) {
@@ -118,6 +125,7 @@ class _HoteShellPageState extends State<HoteShellPage> {
             HoteProfileMenuPage(
               wrapBackHandler: false,
               onOpenReservations: _openReservations,
+              onOpenWallet: () => _onTap(3),
             ),
           ],
         ),

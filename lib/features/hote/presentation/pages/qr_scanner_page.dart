@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -14,13 +15,72 @@ class QrScannerPage extends ConsumerStatefulWidget {
   ConsumerState<QrScannerPage> createState() => _QrScannerPageState();
 }
 
-class _QrScannerPageState extends ConsumerState<QrScannerPage> {
+class _QrScannerPageState extends ConsumerState<QrScannerPage>
+    with WidgetsBindingObserver {
   final MobileScannerController _controller = MobileScannerController();
   bool _processing = false;
   bool _torchEnabled = false;
+  String? _cameraError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller.addListener(_cameraChanged);
+  }
+
+  void _cameraChanged() {
+    if (!mounted) return;
+    final error = _controller.value.error;
+    setState(() {
+      _torchEnabled = _controller.value.torchState == TorchState.on;
+      _cameraError = error == null
+          ? null
+          : error.errorCode == MobileScannerErrorCode.permissionDenied
+              ? "Autorise l'accès à la caméra dans les paramètres du téléphone, puis réessaie."
+              : "Impossible de démarrer la caméra. Ferme les autres applications qui l'utilisent, puis réessaie.";
+    });
+  }
+
+  Future<void> _startCamera() async {
+    if (!mounted ||
+        _processing ||
+        _controller.value.isRunning ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    try {
+      await _controller.start();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _cameraError =
+            'Caméra indisponible. Réessaie dans quelques instants.');
+      }
+    }
+  }
+
+  Future<void> _stopCamera() async {
+    try {
+      await _controller.stop();
+    } catch (_) {
+      // The camera may already be released during a lifecycle transition.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_controller.value.hasCameraPermission) return;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_startCamera());
+    } else if (state == AppLifecycleState.inactive) {
+      unawaited(_stopCamera());
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_cameraChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -32,7 +92,8 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
     if (raw == null || raw.isEmpty) return;
 
     setState(() => _processing = true);
-    await _controller.stop();
+    await _stopCamera();
+    if (!mounted) return;
 
     final token = raw.contains('/') ? raw.split('/').last : raw;
 
@@ -61,7 +122,7 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
 
     if (!mounted) return;
     setState(() => _processing = false);
-    await _controller.start();
+    await _startCamera();
   }
 
   Future<void> _showResult({
@@ -105,6 +166,7 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
+            errorBuilder: (context, error, child) => const SizedBox.expand(),
           ),
           Container(color: Colors.black.withValues(alpha: 0.38)),
           Positioned(
@@ -127,9 +189,17 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
                       ? Icons.flashlight_on_outlined
                       : Icons.flashlight_off_outlined,
                   onPressed: () async {
-                    await _controller.toggleTorch();
-                    if (mounted) {
-                      setState(() => _torchEnabled = !_torchEnabled);
+                    if (!_controller.value.isRunning ||
+                        _controller.value.torchState == TorchState.unavailable) {
+                      return;
+                    }
+                    try {
+                      await _controller.toggleTorch();
+                    } catch (_) {
+                      if (mounted) {
+                        setState(() => _cameraError =
+                            'Lampe indisponible sur cet appareil.');
+                      }
                     }
                   },
                 ),
@@ -148,9 +218,10 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                _processing
-                    ? 'Verification du code QR...'
-                    : "Scanne le code QR pour encaisser et recevoir l'OPasseur",
+                _cameraError ??
+                    (_processing
+                        ? 'Verification du code QR...'
+                        : "Scanne le code QR pour encaisser et recevoir l'OPasseur"),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.accent,
@@ -161,11 +232,11 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
             ),
           ),
           Positioned(
-            left: 92,
-            right: 92,
+            left: 24,
+            right: 24,
             bottom: padding.bottom + 44,
             child: ElevatedButton(
-              onPressed: _processing ? null : () {},
+              onPressed: _processing ? null : _startCamera,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
                 backgroundColor: AppColors.primary,
@@ -185,7 +256,11 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage> {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              child: Text(_processing ? 'Scan en cours' : 'Scanne un code'),
+              child: Text(_processing
+                  ? 'Scan en cours'
+                  : _cameraError != null
+                      ? 'Réessayer'
+                      : 'Scanne un code'),
             ),
           ),
         ],
