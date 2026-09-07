@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 
@@ -59,11 +60,9 @@ class EstablishmentRoomsPage extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               background: establishment.coverPhotoUrl != null
-                  ? Image.network(
-                      establishment.coverPhotoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          Container(color: AppColors.primary),
+                  ? AppNetworkImage(
+                      imageUrl: establishment.coverPhotoUrl,
+                      fallback: Container(color: AppColors.primary),
                     )
                   : Container(color: AppColors.primary),
             ),
@@ -223,13 +222,12 @@ class _RoomPricingCard extends StatelessWidget {
               child: SizedBox(
                 width: 110,
                 height: 110,
-                child: room.coverPhotoUrl != null
-                    ? Image.network(
-                        room.coverPhotoUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _placeholder(),
-                      )
-                    : _placeholder(),
+                child: AppNetworkImage(
+                  imageUrl: room.coverPhotoUrl,
+                  width: 110,
+                  height: 110,
+                  fallback: _placeholder(),
+                ),
               ),
             ),
 

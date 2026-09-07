@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/presentation/widgets/room_card.dart';
 import 'package:opassage/features/home/presentation/widgets/popular_rooms_section.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
@@ -816,14 +817,12 @@ class _NearbyPreviewMap extends StatelessWidget {
                   child: SizedBox(
                     width: 42,
                     height: 42,
-                    child: imageUrl == null
-                        ? _markerPlaceholder(establishment.type)
-                        : Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                _markerPlaceholder(establishment.type),
-                          ),
+                    child: AppNetworkImage(
+                      imageUrl: imageUrl,
+                      width: 42,
+                      height: 42,
+                      fallback: _markerPlaceholder(establishment.type),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 7),

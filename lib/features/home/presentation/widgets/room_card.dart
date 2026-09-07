@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 
 class RoomCard extends StatelessWidget {
@@ -25,19 +25,10 @@ class RoomCard extends StatelessWidget {
               children: [
                 AspectRatio(
                   aspectRatio: 4 / 3,
-                  child: () {
-                    final url = ImageUrl.resolve(room.coverPhotoUrl);
-                    debugPrint('=== PHOTO URL: $url');
-                    return url != null
-                        ? Image.network(
-                            url,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _placeholder(),
-                            loadingBuilder: (_, child, progress) =>
-                                progress == null ? child : _placeholder(),
-                          )
-                        : _placeholder();
-                  }(),
+                  child: AppNetworkImage(
+                    imageUrl: room.coverPhotoUrl,
+                    fallback: _placeholder(),
+                  ),
                 ),
                 if (room.isExpress)
                   Positioned(

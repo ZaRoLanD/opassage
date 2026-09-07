@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/core/utils/location_service.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
@@ -1429,14 +1430,12 @@ class _EstablishmentMarker extends StatelessWidget {
                   border: Border.all(color: AppColors.primary, width: 2),
                 ),
                 child: ClipOval(
-                  child: establishment.coverPhotoUrl != null
-                      ? Image.network(
-                          establishment.coverPhotoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              _PlaceholderAvatar(type: establishment.type),
-                        )
-                      : _PlaceholderAvatar(type: establishment.type),
+                  child: AppNetworkImage(
+                    imageUrl: establishment.coverPhotoUrl,
+                    width: 42,
+                    height: 42,
+                    fallback: _PlaceholderAvatar(type: establishment.type),
+                  ),
                 ),
               ),
               const SizedBox(width: 9),
