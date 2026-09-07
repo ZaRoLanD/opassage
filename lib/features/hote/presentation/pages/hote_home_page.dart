@@ -8,6 +8,7 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
@@ -781,11 +782,11 @@ class _EstablishmentCard extends StatelessWidget {
           SizedBox(
             width: 120,
             height: double.infinity,
-            child: photo != null
-                ? Image.network(photo,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const _PhotoFallback())
-                : const _PhotoFallback(),
+            child: AppNetworkImage(
+              imageUrl: photo,
+              width: 120,
+              fallback: const _PhotoFallback(),
+            ),
           ),
           Expanded(
             child: Padding(

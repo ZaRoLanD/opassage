@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
@@ -527,11 +528,12 @@ class _RoomHeader extends StatelessWidget {
             child: SizedBox(
               width: 80,
               height: 80,
-              child: photoUrl != null
-                  ? Image.network(photoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _placeholder())
-                  : _placeholder(),
+              child: AppNetworkImage(
+                imageUrl: photoUrl,
+                width: 80,
+                height: 80,
+                fallback: _placeholder(),
+              ),
             ),
           ),
           const SizedBox(width: 14),

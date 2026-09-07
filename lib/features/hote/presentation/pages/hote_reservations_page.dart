@@ -5,6 +5,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
@@ -422,12 +423,12 @@ class _ReservationCard extends StatelessWidget {
                   child: SizedBox(
                     width: 110,
                     height: 96,
-                    child: photo != null
-                        ? Image.network(photo,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const _PhotoFallback())
-                        : const _PhotoFallback(),
+                    child: AppNetworkImage(
+                      imageUrl: photo,
+                      width: 110,
+                      height: 96,
+                      fallback: const _PhotoFallback(),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

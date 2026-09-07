@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
@@ -378,10 +379,9 @@ class _FavoriteCard extends StatelessWidget {
         ),
       );
     }
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => Container(
+    return AppNetworkImage(
+      imageUrl: url,
+      fallback: Container(
         color: AppColors.primary.withValues(alpha: 0.08),
       ),
     );

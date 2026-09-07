@@ -9,6 +9,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/utils/toast_service.dart';
+import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
@@ -517,10 +518,11 @@ class _EditablePhotoTile extends StatelessWidget {
     final image = file != null
         ? Image.file(file!, fit: BoxFit.cover)
         : resolvedUrl != null
-            ? Image.network(
-                resolvedUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(),
+            ? AppNetworkImage(
+                imageUrl: resolvedUrl,
+                width: 104,
+                height: 104,
+                fallback: _placeholder(),
               )
             : _placeholder();
 
