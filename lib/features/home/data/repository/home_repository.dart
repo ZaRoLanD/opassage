@@ -1,9 +1,18 @@
+import 'package:opassage/core/cache/timed_memory_cache.dart';
 import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
 import 'package:opassage/features/home/domain/models/home_promotion.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 
 class HomeRepository {
   final HomeRemoteDatasource _datasource;
+  final _promotionsCache = TimedMemoryCache<String, List<HomePromotion>>(
+    ttl: const Duration(minutes: 2),
+    maxEntries: 4,
+  );
+  final _promotedRoomsCache = TimedMemoryCache<int, List<HomeRoom>>(
+    ttl: const Duration(minutes: 2),
+    maxEntries: 4,
+  );
 
   HomeRepository(this._datasource);
 
@@ -49,20 +58,26 @@ class HomeRepository {
   Future<List<HomePromotion>> getActivePromotions({
     String audience = 'OPASSEUR',
   }) async {
-    final promotions = await _datasource.getActivePromotions(
-      audience: audience,
+    return _promotionsCache.getOrLoad(
+      audience,
+      () async {
+        final promotions = await _datasource.getActivePromotions(
+          audience: audience,
+        );
+        return List.unmodifiable(promotions.map(_promotionFromJson));
+      },
     );
-
-    return promotions.map(_promotionFromJson).toList(growable: false);
   }
 
   Future<List<HomeRoom>> getPromotedRooms(
       {String? type, int limit = 10}) async {
-    final rooms = await _datasource.getHomePromotedRooms(limit: limit);
-    final mappedRooms = rooms.map(_promotionRoomFromJson);
+    final mappedRooms = await _promotedRoomsCache.getOrLoad(limit, () async {
+      final rooms = await _datasource.getHomePromotedRooms(limit: limit);
+      return List.unmodifiable(rooms.map(_promotionRoomFromJson));
+    });
 
     if (type == null) {
-      return mappedRooms.toList(growable: false);
+      return mappedRooms;
     }
 
     return mappedRooms

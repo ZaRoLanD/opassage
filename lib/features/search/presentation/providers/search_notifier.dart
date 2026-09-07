@@ -171,6 +171,8 @@ final searchNotifierProvider =
 class SearchNotifier extends StateNotifier<SearchState> {
   final SearchRepository _repository;
   final LocationService _locationService;
+  int _suggestionsRequestId = 0;
+  int _roomsRequestId = 0;
 
   SearchNotifier(this._repository, this._locationService)
       : super(const SearchState());
@@ -179,18 +181,25 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   Future<bool> searchLocations(String query) async {
     if (query.trim().length < 2) {
-      state = state.copyWith(clearSuggestions: true);
+      _suggestionsRequestId++;
+      state = state.copyWith(
+        clearSuggestions: true,
+        isLoadingSuggestions: false,
+      );
       return false;
     }
+    final requestId = ++_suggestionsRequestId;
     state = state.copyWith(isLoadingSuggestions: true);
     try {
       final suggestions = await _repository.searchLocations(query);
+      if (requestId != _suggestionsRequestId) return false;
       state = state.copyWith(
         suggestions: suggestions,
         isLoadingSuggestions: false,
       );
       return true;
     } catch (_) {
+      if (requestId != _suggestionsRequestId) return false;
       state = state.copyWith(
         isLoadingSuggestions: false,
         clearSuggestions: true,
@@ -202,6 +211,8 @@ class SearchNotifier extends StateNotifier<SearchState> {
   // ── Sélection d'une localisation ─────────────
 
   Future<void> selectLocation(Location location) async {
+    _suggestionsRequestId++;
+    final requestId = ++_roomsRequestId;
     state = state.copyWith(
       selectedLocation: location,
       clearSuggestions: true,
@@ -221,23 +232,32 @@ class SearchNotifier extends StateNotifier<SearchState> {
       type: state.selectedType,
     );
 
-    final results = await Future.wait([coordsFuture, roomsFuture]);
-    final coords = results[0] as LatLng?;
-    final rooms = results[1] as List<HomeRoom>;
+    try {
+      final results = await Future.wait([coordsFuture, roomsFuture]);
+      if (requestId != _roomsRequestId) return;
+      final coords = results[0] as LatLng?;
+      final rooms = results[1] as List<HomeRoom>;
+      final establishments = _applyFilters(rooms, clearRadius: true);
 
-    final establishments = _applyFilters(rooms, clearRadius: true);
-
-    state = state.copyWith(
-      allRooms: rooms,
-      establishments: establishments,
-      isLoadingRooms: false,
-      mapCenter: coords,
-    );
+      state = state.copyWith(
+        allRooms: rooms,
+        establishments: establishments,
+        isLoadingRooms: false,
+        mapCenter: coords,
+      );
+    } catch (_) {
+      if (requestId != _roomsRequestId) return;
+      state = state.copyWith(
+        isLoadingRooms: false,
+        error: 'Impossible de charger les établissements.',
+      );
+    }
   }
 
   // ── Ma position ───────────────────────────────
 
   Future<void> searchNearMe(LatLng position) async {
+    final requestId = ++_roomsRequestId;
     state = state.copyWith(
       isLoadingRooms: true,
       clearError: true,
@@ -246,21 +266,23 @@ class SearchNotifier extends StateNotifier<SearchState> {
       userPosition: position,
     );
 
-    final result = await _locationService.reverseGeocode(position);
-    if (result == null) {
-      state = state.copyWith(
-        isLoadingRooms: false,
-        error: 'Impossible de détecter votre zone.',
-      );
-      return;
-    }
-
     try {
+      final result = await _locationService.reverseGeocode(position);
+      if (requestId != _roomsRequestId) return;
+      if (result == null) {
+        state = state.copyWith(
+          isLoadingRooms: false,
+          error: 'Impossible de détecter votre zone.',
+        );
+        return;
+      }
+
       final rooms = await _repository.searchRooms(
         city: result.city,
         neighborhood: result.neighborhood,
         type: state.selectedType,
       );
+      if (requestId != _roomsRequestId) return;
       final establishments = _applyFilters(
         rooms,
         radiusCenter: position,
@@ -273,6 +295,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         radiusCenter: position,
       );
     } catch (_) {
+      if (requestId != _roomsRequestId) return;
       state = state.copyWith(
         isLoadingRooms: false,
         error: 'Impossible de charger les établissements.',
@@ -290,6 +313,8 @@ class SearchNotifier extends StateNotifier<SearchState> {
     double? radiusKm,
     int? minimumRoomCount,
   }) async {
+    _suggestionsRequestId++;
+    final requestId = ++_roomsRequestId;
     assert(location != null || nearMePosition != null);
     final minBudget = maxBudget == null ? null : maxBudget * 0.7;
 
@@ -319,6 +344,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
       if (nearMePosition != null) {
         final area = await _locationService.reverseGeocode(nearMePosition);
+        if (requestId != _roomsRequestId) return;
         if (area == null) {
           state = state.copyWith(
             isLoadingRooms: false,
@@ -333,6 +359,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         center = location!.hasCoordinates
             ? LatLng(location.latitude!, location.longitude!)
             : await _locationService.geocodeByName(location.displayName);
+        if (requestId != _roomsRequestId) return;
         city = location.city;
         neighborhood = location.neighborhood;
       }
@@ -342,6 +369,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood: neighborhood,
         type: type,
       );
+      if (requestId != _roomsRequestId) return;
       var appliedRadius = nearMePosition == null ? null : radiusKm;
       var establishments = _applyFilters(
         rooms,
@@ -400,6 +428,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         minimumRoomCount: minimumRoomCount,
       );
     } catch (_) {
+      if (requestId != _roomsRequestId) return;
       state = state.copyWith(
         isLoadingRooms: false,
         error: 'Impossible de charger les établissements.',
@@ -420,6 +449,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
   // ── Filtre type établissement ─────────────────
 
   Future<void> filterByType(String? type) async {
+    final requestId = ++_roomsRequestId;
     final newType = type == state.selectedType ? null : type;
     state = state.copyWith(
       selectedType: newType,
@@ -441,6 +471,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood: state.selectedLocation!.neighborhood,
         type: newType,
       );
+      if (requestId != _roomsRequestId) return;
       final establishments = _applyFilters(rooms);
       state = state.copyWith(
         allRooms: rooms,
@@ -448,6 +479,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         isLoadingRooms: false,
       );
     } catch (_) {
+      if (requestId != _roomsRequestId) return;
       state = state.copyWith(
         isLoadingRooms: false,
         error: 'Impossible de charger les établissements.',

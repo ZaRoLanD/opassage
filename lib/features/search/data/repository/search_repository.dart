@@ -1,3 +1,4 @@
+import 'package:opassage/core/cache/timed_memory_cache.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
@@ -7,22 +8,33 @@ import 'package:opassage/features/search/domain/models/location.dart';
 class SearchRepository {
   final SearchRemoteDatasource _datasource;
   final HomeRemoteDatasource _homeDatasource;
+  final _locationsCache = TimedMemoryCache<String, List<Location>>(
+    ttl: const Duration(minutes: 5),
+    maxEntries: 30,
+  );
+  final _roomsCache = TimedMemoryCache<String, List<HomeRoom>>(
+    ttl: const Duration(seconds: 45),
+    maxEntries: 20,
+  );
 
   SearchRepository(this._datasource, this._homeDatasource);
 
   // ── Autocomplétion ────────────────────────────
 
   Future<List<Location>> searchLocations(String query) async {
-    final dtos = await _datasource.searchLocations(query);
-    return dtos
-        .map((dto) => Location(
+    final normalizedQuery = query.trim().toLowerCase();
+    return _locationsCache.getOrLoad(normalizedQuery, () async {
+      final dtos = await _datasource.searchLocations(normalizedQuery);
+      return List.unmodifiable(
+        dtos.map((dto) => Location(
               city: dto.city,
               neighborhood: dto.neighborhood,
               displayName: dto.displayName,
               latitude: dto.latitude,
               longitude: dto.longitude,
-            ))
-        .toList();
+            )),
+      );
+    });
   }
 
   // ── Recherche chambres carte (tous pricingTypes) ──
@@ -34,15 +46,23 @@ class SearchRepository {
     int page = 0,
     int size = 100,
   }) async {
-    final pageDto = await _homeDatasource.searchRooms(
-      city: city,
-      neighborhood: neighborhood,
-      type: type,
-      page: page,
-      size: size,
-    );
-
-    return pageDto.content.map(_toRoom).toList();
+    final key = [
+      city?.trim().toLowerCase() ?? '',
+      neighborhood?.trim().toLowerCase() ?? '',
+      type ?? '',
+      page,
+      size,
+    ].join('|');
+    return _roomsCache.getOrLoad(key, () async {
+      final pageDto = await _homeDatasource.searchRooms(
+        city: city,
+        neighborhood: neighborhood,
+        type: type,
+        page: page,
+        size: size,
+      );
+      return List.unmodifiable(pageDto.content.map(_toRoom));
+    });
   }
 
   // ── Toutes les chambres d'un établissement (tous pricingTypes) ──

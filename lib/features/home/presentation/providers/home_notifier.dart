@@ -25,6 +25,8 @@ final homeNotifierProvider =
 
 class HomeNotifier extends StateNotifier<HomeState> {
   final HomeRepository _repository;
+  int _roomsRequestId = 0;
+  int _promotionsRequestId = 0;
 
   HomeNotifier(this._repository) : super(const HomeState()) {
     loadRooms();
@@ -32,6 +34,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
   }
 
   Future<void> loadRooms({String? type}) async {
+    final requestId = ++_roomsRequestId;
     state = state.copyWith(
       isLoading: true,
       clearError: true,
@@ -40,8 +43,10 @@ class HomeNotifier extends StateNotifier<HomeState> {
 
     try {
       final rooms = await _repository.getPromotedRooms(type: type, limit: 20);
+      if (requestId != _roomsRequestId) return;
       state = state.copyWith(rooms: rooms, isLoading: false);
     } catch (_) {
+      if (requestId != _roomsRequestId) return;
       state = state.copyWith(
         isLoading: false,
         error: 'Impossible de charger les chambres.',
@@ -58,15 +63,18 @@ class HomeNotifier extends StateNotifier<HomeState> {
   }
 
   Future<void> loadPromotions() async {
+    final requestId = ++_promotionsRequestId;
     state = state.copyWith(isLoadingPromotions: true);
 
     try {
       final promotions = await _repository.getActivePromotions();
+      if (requestId != _promotionsRequestId) return;
       state = state.copyWith(
         promotions: promotions,
         isLoadingPromotions: false,
       );
     } catch (_) {
+      if (requestId != _promotionsRequestId) return;
       state = state.copyWith(isLoadingPromotions: false);
     }
   }
