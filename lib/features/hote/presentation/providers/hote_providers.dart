@@ -134,7 +134,7 @@ final hoteStatsProvider = FutureProvider.autoDispose<HostStats>((ref) {
 final hoteEstablishmentsProvider =
     FutureProvider.autoDispose<List<HostEstablishment>>((ref) {
   ref.cacheFor(const Duration(minutes: 2));
-  return ref.watch(hoteRepositoryProvider).getMyEstablishments();
+  return ref.watch(hoteRepositoryProvider).getMyEstablishments(size: 100);
 });
 
 class HostEstablishmentsPageState {

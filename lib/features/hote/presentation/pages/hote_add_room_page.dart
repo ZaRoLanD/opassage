@@ -40,8 +40,15 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   int _reposHourCount = 4;
   int _longStayNightCount = 1;
   String _pricingType = 'REPOS';
+  String? _selectedEstablishmentId;
   final bool _isExpress = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedEstablishmentId = widget.establishment?.id;
+  }
 
   @override
   void dispose() {
@@ -63,42 +70,9 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
 
   @override
   Widget build(BuildContext context) {
-    final establishment = widget.establishment;
-    if (establishment == null) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.home_work_outlined,
-                  color: AppColors.primary,
-                  size: 42,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Residence introuvable.',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => context.goBack(AppRoutes.hoteHome),
-                  child: const Text('Retour'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
+    final establishments = ref.watch(hoteEstablishmentsProvider);
+    final establishmentOptions = _establishmentOptions(establishments);
+    final establishment = _selectedEstablishment(establishmentOptions);
     final roomFeatures = ref.watch(roomFeaturesProvider);
     final featureCategories = _groupFeatureCategories(
       roomFeatures.valueOrNull ?? const [],
@@ -116,7 +90,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
         children: [
           _Header(
             title: title,
-            subtitle: establishment.name,
+            subtitle: establishment?.name ?? 'Sélectionne un établissement',
             stepLabel: 'Etape ${currentStep + 1}/$totalSteps',
           ),
           Expanded(
@@ -153,6 +127,23 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                     const SizedBox(height: 10),
                     _PhotoStrip(photos: _photos, onRemove: _removePhoto),
                     const SizedBox(height: 22),
+                    _SectionTitle(
+                      title: 'Établissement',
+                      subtitle: 'Choisis où cette chambre sera enregistrée',
+                    ),
+                    const SizedBox(height: 12),
+                    _EstablishmentSelect(
+                      establishments: establishments,
+                      options: establishmentOptions,
+                      selectedId: _selectedEstablishmentId,
+                      onChanged: (id) => setState(
+                        () => _selectedEstablishmentId = id,
+                      ),
+                      onRetry: () => ref.invalidate(hoteEstablishmentsProvider),
+                      onAddEstablishment: () =>
+                          context.push(AppRoutes.hoteAddEstablishment),
+                    ),
+                    const SizedBox(height: 24),
                     _SectionTitle(title: 'Informations de la chambre'),
                     const SizedBox(height: 12),
                     _TextInput(
@@ -190,7 +181,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                       maxLines: 7,
                     ),
                     const SizedBox(height: 24),
-                    _SectionTitle(title: 'Mode de commande'),
+                    _SectionTitle(title: 'Catégorie de commande'),
                     const SizedBox(height: 12),
                     _PricingTypeSelect(
                       value: _pricingType,
@@ -210,7 +201,6 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                       onAddReposHour: _addReposHour,
                       onAddLongStayNight: _addLongStayNight,
                     ),
-                    // Mode de commande mis de cote pour l'instant.
                     const SizedBox(height: 20),
                     _SectionTitle(title: "Politique d'acces"),
                     const SizedBox(height: 12),
@@ -411,6 +401,10 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     final quantity = int.tryParse(_quantity.text.trim());
     final pricings = _buildPricings();
 
+    if (_selectedEstablishmentId == null) {
+      ToastService.error(context, 'Sélectionne un établissement.');
+      return false;
+    }
     if (name.isEmpty) {
       ToastService.error(context, 'Le nom de la chambre est obligatoire.');
       return false;
@@ -435,8 +429,11 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   }
 
   Future<void> _submit() async {
-    final establishment = widget.establishment;
-    if (establishment == null) return;
+    final establishmentId = _selectedEstablishmentId;
+    if (establishmentId == null) {
+      ToastService.error(context, 'Sélectionne un établissement.');
+      return;
+    }
 
     final name = _name.text.trim();
     final capacity = int.tryParse(_capacity.text.trim());
@@ -467,7 +464,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     setState(() => _saving = true);
     try {
       final room = await ref.read(hoteRepositoryProvider).createRoom(
-        establishment.id,
+        establishmentId,
         {
           'name': name,
           'description': _emptyToNull(_description.text),
@@ -503,7 +500,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
 
       ref.invalidate(hoteRoomsProvider);
       ref.invalidate(hoteRoomsPagerProvider);
-      ref.invalidate(hoteEstablishmentDetailProvider(establishment.id));
+      ref.invalidate(hoteEstablishmentDetailProvider(establishmentId));
       ref.invalidate(hoteEstablishmentsProvider);
       ref.invalidate(hoteEstablishmentsPagerProvider);
       ref.invalidate(hoteDashboardProvider);
@@ -527,6 +524,30 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  List<HostEstablishment> _establishmentOptions(
+    AsyncValue<List<HostEstablishment>> establishments,
+  ) {
+    final options = List<HostEstablishment>.of(
+      establishments.valueOrNull ?? const [],
+    );
+    final initial = widget.establishment;
+    if (initial != null && !options.any((item) => item.id == initial.id)) {
+      options.insert(0, initial);
+    }
+    return options;
+  }
+
+  HostEstablishment? _selectedEstablishment(
+    List<HostEstablishment> establishments,
+  ) {
+    final selectedId = _selectedEstablishmentId;
+    if (selectedId == null) return null;
+    for (final establishment in establishments) {
+      if (establishment.id == selectedId) return establishment;
+    }
+    return null;
   }
 
   List<Map<String, dynamic>> _buildPricings() {
@@ -731,6 +752,127 @@ class _Header extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EstablishmentSelect extends StatelessWidget {
+  final AsyncValue<List<HostEstablishment>> establishments;
+  final List<HostEstablishment> options;
+  final String? selectedId;
+  final ValueChanged<String?> onChanged;
+  final VoidCallback onRetry;
+  final VoidCallback onAddEstablishment;
+
+  const _EstablishmentSelect({
+    required this.establishments,
+    required this.options,
+    required this.selectedId,
+    required this.onChanged,
+    required this.onRetry,
+    required this.onAddEstablishment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (options.isNotEmpty) {
+      final validSelectedId =
+          options.any((item) => item.id == selectedId) ? selectedId : null;
+      return DropdownButtonFormField<String>(
+        key: ValueKey(validSelectedId),
+        initialValue: validSelectedId,
+        isExpanded: true,
+        decoration: _inputDecoration(hint: 'Sélectionner un établissement'),
+        icon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: AppColors.primary,
+        ),
+        items: options
+            .map(
+              (establishment) => DropdownMenuItem<String>(
+                value: establishment.id,
+                child: Text(
+                  establishment.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            )
+            .toList(growable: false),
+        onChanged: onChanged,
+      );
+    }
+
+    if (establishments.isLoading) {
+      return const SizedBox(
+        height: 52,
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
+    }
+
+    if (establishments.hasError) {
+      return _EstablishmentSelectMessage(
+        icon: Icons.cloud_off_outlined,
+        message: 'Impossible de charger les établissements.',
+        actionLabel: 'Réessayer',
+        onAction: onRetry,
+      );
+    }
+
+    return _EstablishmentSelectMessage(
+      icon: Icons.home_work_outlined,
+      message: "Ajoute d'abord un établissement pour créer une chambre.",
+      actionLabel: 'Ajouter un établissement',
+      onAction: onAddEstablishment,
+    );
+  }
+}
+
+class _EstablishmentSelectMessage extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  const _EstablishmentSelectMessage({
+    required this.icon,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: AppColors.primary),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          TextButton(onPressed: onAction, child: Text(actionLabel)),
         ],
       ),
     );
