@@ -12,10 +12,10 @@ class ForegroundNotificationService {
   // nouvelles versions évitent de réutiliser d'anciens canaux qui auraient
   // été créés sans son, sans vibration ou désactivés par l'utilisateur.
   static const channelId = 'opassage_general_v4';
-  static const newOrderChannelId = 'opassage_new_order_v2';
+  static const newOrderChannelId = 'opassage_new_order_v3';
   static const confirmedReservationChannelId =
-      'opassage_reservation_confirmed_v2';
-  static const reminderChannelId = 'opassage_reminders_v2';
+      'opassage_reservation_confirmed_v3';
+  static const reminderChannelId = 'opassage_reminders_v3';
 
   static const _defaultChannel = AndroidNotificationChannel(
     channelId,
@@ -64,6 +64,7 @@ class ForegroundNotificationService {
   static bool _pluginInitialized = false;
   static const _handledEventIdsKey = 'handled_fcm_event_ids';
   static const _maxHandledEventIds = 100;
+  static const _missedSummaryNotificationId = 1879048191;
 
   static Future<void> initialize() async {
     if (kIsWeb) return;
@@ -180,6 +181,36 @@ class ForegroundNotificationService {
       payload: message.data['referenceId'],
     );
     await _rememberHandled(eventId);
+  }
+
+  static Future<void> showMissedNotificationsSummary(int count) async {
+    if (count <= 0 ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
+    await _initializePluginAndChannels();
+    await _plugin.show(
+      id: _missedSummaryNotificationId,
+      title: 'Notifications manquées',
+      body: count == 1
+          ? 'Vous avez une nouvelle notification à consulter.'
+          : 'Vous avez $count nouvelles notifications à consulter.',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _defaultChannel.id,
+          _defaultChannel.name,
+          channelDescription: _defaultChannel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          visibility: NotificationVisibility.public,
+          category: AndroidNotificationCategory.message,
+          playSound: true,
+          enableVibration: true,
+        ),
+      ),
+      payload: 'notifications',
+    );
   }
 
   static bool _isExpired(String? expiresAtEpochMs) {

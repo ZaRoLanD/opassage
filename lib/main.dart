@@ -21,9 +21,9 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  // Les alertes critiques sont envoyées sans payload `notification` pour que
-  // Firebase ne les regroupe pas. L'application crée alors elle-même la
-  // notification et applique le son personnalisé, même en arrière-plan.
+  // Compatibilité avec d'anciens messages ou des messages de données : les
+  // alertes actuelles possèdent un payload système et sont affichées
+  // directement par Android lorsque l'application est en arrière-plan.
   if (message.notification == null) {
     await ForegroundNotificationService.initializeForBackground();
     await ForegroundNotificationService.showRemoteMessage(message);

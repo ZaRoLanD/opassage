@@ -5,20 +5,27 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:opassage/features/notifications/data/repository/notification_repository.dart';
 import 'package:opassage/features/notifications/data/service/foreground_notification_service.dart';
+import 'package:opassage/features/notifications/data/service/missed_notification_tracker.dart';
 
 class PushNotificationService {
   final NotificationRepository _repository;
   final FirebaseMessaging _messaging;
+  final MissedNotificationTracker _missedNotificationTracker;
 
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   bool _registrationPending = false;
   bool _registrationInProgress = false;
+  bool _missedSyncInProgress = false;
+  bool _systemPermissionGranted = true;
 
   PushNotificationService(
     this._repository, {
     FirebaseMessaging? messaging,
-  }) : _messaging = messaging ?? FirebaseMessaging.instance;
+    MissedNotificationTracker? missedNotificationTracker,
+  })  : _messaging = messaging ?? FirebaseMessaging.instance,
+        _missedNotificationTracker =
+            missedNotificationTracker ?? MissedNotificationTracker();
 
   Future<void> registerCurrentDevice() async {
     if (kIsWeb || _registrationInProgress) return;
@@ -29,6 +36,7 @@ class PushNotificationService {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final granted =
             await ForegroundNotificationService.requestSystemPermission();
+        _systemPermissionGranted = granted;
         if (!granted) {
           debugPrint('Notifications systeme Android refusees');
         }
@@ -69,10 +77,36 @@ class PushNotificationService {
         platform: _platformName,
       );
       _registrationPending = false;
+      await _synchronizeMissedNotifications();
     } catch (error, stackTrace) {
       _registrationPending = true;
       debugPrint('FCM token registration deferred: $error');
       debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> _synchronizeMissedNotifications() async {
+    if (!_systemPermissionGranted ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _missedSyncInProgress) {
+      return;
+    }
+    _missedSyncInProgress = true;
+    try {
+      final notifications = await _repository.getMy(size: 100);
+      final missed =
+          await _missedNotificationTracker.unseenUnread(notifications);
+      if (missed.isEmpty) return;
+
+      await ForegroundNotificationService.showMissedNotificationsSummary(
+        missed.length,
+      );
+      await _missedNotificationTracker.markSignaled(missed);
+    } catch (error, stackTrace) {
+      debugPrint('Missed notifications synchronization skipped: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _missedSyncInProgress = false;
     }
   }
 

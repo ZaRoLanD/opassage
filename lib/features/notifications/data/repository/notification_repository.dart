@@ -6,8 +6,11 @@ class NotificationRepository {
 
   NotificationRepository(this._datasource);
 
-  Future<List<AppNotification>> getMy() async {
-    final items = await _datasource.getMy();
+  Future<List<AppNotification>> getMy({
+    int page = 0,
+    int size = 30,
+  }) async {
+    final items = await _datasource.getMy(page: page, size: size);
     return items.map(AppNotification.fromJson).toList(growable: false);
   }
 
