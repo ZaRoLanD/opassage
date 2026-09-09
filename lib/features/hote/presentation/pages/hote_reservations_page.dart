@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +16,7 @@ import 'package:opassage/features/hote/presentation/utils/hote_error_message.dar
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
+import 'package:opassage/features/notifications/presentation/utils/host_notification_target.dart';
 
 String _normalizeFilter(String? filter) {
   return switch (filter) {
@@ -37,24 +41,56 @@ class HoteReservationsPage extends ConsumerStatefulWidget {
       _HoteReservationsPageState();
 }
 
-class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
+class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
+    with WidgetsBindingObserver {
   late String _filter = _normalizeFilter(widget.initialFilter);
   String _search = '';
   final Set<String> _busy = {};
   final _scrollController = ScrollController();
+  StreamSubscription<RemoteMessage>? _notificationSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_loadMoreNearBottom);
+    _notificationSubscription = FirebaseMessaging.onMessage.listen((message) {
+      if (isHostReservationNotificationType(message.data['type'])) {
+        _invalidateReservations();
+      }
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_notificationSubscription?.cancel());
     _scrollController
       ..removeListener(_loadMoreNearBottom)
       ..dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _invalidateReservations();
+    }
+  }
+
+  void _invalidateReservations() {
+    if (!mounted) return;
+    ref.invalidate(hoteReservationsProvider);
+    ref.invalidate(hoteReservationsPagerProvider);
+    ref.invalidate(hoteStatsProvider);
+    ref.invalidate(hoteDashboardProvider);
+  }
+
+  Future<void> _refreshReservations() async {
+    ref.invalidate(hoteReservationsProvider);
+    ref.invalidate(hoteStatsProvider);
+    ref.invalidate(hoteDashboardProvider);
+    final _ = await ref.refresh(hoteReservationsPagerProvider.future);
   }
 
   @override
@@ -251,41 +287,49 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage> {
             ),
             data: (page) {
               final items = _apply(page.items);
-              if (items.isEmpty && !page.hasMore) {
-                return _Empty(filter: _filter);
-              }
               return RefreshIndicator(
                 color: AppColors.primary,
-                onRefresh: () async =>
-                    ref.refresh(hoteReservationsPagerProvider.future),
-                child: ListView.separated(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-                  itemCount: items.length +
-                      (page.hasMore ||
-                              page.isLoadingMore ||
-                              page.loadMoreError != null
-                          ? 1
-                          : 0),
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) {
-                    if (i >= items.length) {
-                      return _LoadMoreTile(
-                        loading: page.isLoadingMore,
-                        error: page.loadMoreError,
-                        onRetry: () => ref
-                            .read(hoteReservationsPagerProvider.notifier)
-                            .loadMore(),
-                      );
-                    }
-                    return _ReservationCard(
-                      reservation: items[i],
-                      busy: _busy.contains(items[i].id),
-                      onApprove: () => _approve(items[i]),
-                      onReject: () => _reject(items[i]),
-                    );
-                  },
-                ),
+                onRefresh: _refreshReservations,
+                child: items.isEmpty && !page.hasMore
+                    ? ListView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: MediaQuery.sizeOf(context).height * 0.5,
+                            child: _Empty(filter: _filter),
+                          ),
+                        ],
+                      )
+                    : ListView.separated(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                        itemCount: items.length +
+                            (page.hasMore ||
+                                    page.isLoadingMore ||
+                                    page.loadMoreError != null
+                                ? 1
+                                : 0),
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, i) {
+                          if (i >= items.length) {
+                            return _LoadMoreTile(
+                              loading: page.isLoadingMore,
+                              error: page.loadMoreError,
+                              onRetry: () => ref
+                                  .read(hoteReservationsPagerProvider.notifier)
+                                  .loadMore(),
+                            );
+                          }
+                          return _ReservationCard(
+                            reservation: items[i],
+                            busy: _busy.contains(items[i].id),
+                            onApprove: () => _approve(items[i]),
+                            onReject: () => _reject(items[i]),
+                          );
+                        },
+                      ),
               );
             },
           ),

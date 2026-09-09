@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -7,13 +8,14 @@ import 'package:opassage/features/hote/presentation/pages/hote_home_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_profile_menu_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_reservations_page.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_wallet_page.dart';
+import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_bottom_nav_bar.dart';
 
 /// Coquille du côté Hôte : bottom nav persistante + onglets.
 /// Le Scanner (index 2) est une page plein écran poussée par-dessus
 /// (la caméra n'a pas à vivre dans un IndexedStack), et le Profil
 /// (index 4) réutilise la page profil existante.
-class HoteShellPage extends StatefulWidget {
+class HoteShellPage extends ConsumerStatefulWidget {
   final int initialIndex;
   final String? initialFilter;
 
@@ -24,10 +26,10 @@ class HoteShellPage extends StatefulWidget {
   });
 
   @override
-  State<HoteShellPage> createState() => _HoteShellPageState();
+  ConsumerState<HoteShellPage> createState() => _HoteShellPageState();
 }
 
-class _HoteShellPageState extends State<HoteShellPage> {
+class _HoteShellPageState extends ConsumerState<HoteShellPage> {
   late int _index = widget.initialIndex;
   late String? _reservationsFilter = widget.initialFilter;
   int _reservationsRequest = 0;
@@ -39,14 +41,21 @@ class _HoteShellPageState extends State<HoteShellPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialIndex != widget.initialIndex) {
       _index = widget.initialIndex;
+      if (_index == 1) {
+        ref.invalidate(hoteReservationsPagerProvider);
+      }
     }
     if (widget.initialFilter != oldWidget.initialFilter) {
       _reservationsFilter = widget.initialFilter;
       _reservationsRequest++;
+      if (_index == 1) {
+        ref.invalidate(hoteReservationsPagerProvider);
+      }
     }
   }
 
   void _openReservations(String? filter) {
+    ref.invalidate(hoteReservationsPagerProvider);
     setState(() {
       _index = 1;
       _reservationsFilter = filter;

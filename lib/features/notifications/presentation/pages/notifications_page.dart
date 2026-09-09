@@ -9,6 +9,7 @@ import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 import 'package:opassage/features/notifications/domain/models/app_notification.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/features/notifications/presentation/utils/host_notification_target.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
@@ -21,16 +22,6 @@ class NotificationsPage extends ConsumerStatefulWidget {
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final Set<String> _hiddenNotificationIds = {};
   bool _markingAllAsRead = false;
-
-  // Notifications hôte liées à un mouvement d'argent (acompte reçu,
-  // remboursement, retrait) — renvoient vers l'historique des
-  // transactions (onglet Wallet), pas vers les réservations.
-  static const _hoteWalletNotificationTypes = {
-    'DEPOSIT_RECEIVED',
-    'REFUND_PROCESSED',
-    'WITHDRAWAL_COMPLETED',
-    'WITHDRAWAL_REJECTED',
-  };
 
   Future<void> _openNotification(
     BuildContext context,
@@ -50,14 +41,19 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final isHost = user?.roles.contains(UserRole.hote) ?? false;
 
     if (isHost) {
-      // Toutes les notifications hôte redirigent quelque part, quel
-      // que soit leur referenceType (WITHDRAWAL, RESERVATION...) :
-      // paiement/remboursement -> Wallet, tout le reste (nouvelle
-      // commande, annulation, expiration...) -> Mes réservations.
-      if (_hoteWalletNotificationTypes.contains(notification.type)) {
-        context.go(AppRoutes.hoteWalletTab);
-      } else {
-        context.go(AppRoutes.hoteReservationsTab);
+      final target = hostNotificationTarget(notification);
+      switch (target.destination) {
+        case HostNotificationDestination.reservations:
+          final filter = target.reservationFilter;
+          context.go(
+            filter == null
+                ? AppRoutes.hoteReservationsTab
+                : AppRoutes.hoteReservationsFilteredPath(filter),
+          );
+        case HostNotificationDestination.wallet:
+          context.go(AppRoutes.hoteWalletTab);
+        case HostNotificationDestination.none:
+          break;
       }
       return;
     }
