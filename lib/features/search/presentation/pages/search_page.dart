@@ -832,19 +832,19 @@ class _NearbyPreviewMap extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        establishment.neighborhood.isEmpty
-                            ? establishment.city
-                            : establishment.neighborhood,
+                        establishment.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
-                        establishment.typeLabel,
+                        establishment.neighborhood.isEmpty
+                            ? establishment.city
+                            : establishment.neighborhood,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
