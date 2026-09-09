@@ -113,34 +113,44 @@ class _HoteReservationDetailPageState
                               color: AppColors.primary),
                         ),
                       )
-                    : Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: AppColors.accent,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              onPressed: () => _approve(r),
-                              child: const Text('Disponible'),
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final availableButton = FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.accent,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                                foregroundColor: AppColors.primary,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                              ),
-                              onPressed: () => _reject(r),
-                              child: const Text('Indisponible'),
+                            onPressed: () => _approve(r),
+                            child: const Text('Disponible'),
+                          );
+                          final unavailableButton = FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
-                          ),
-                        ],
+                            onPressed: () => _reject(r),
+                            child: const Text('Indisponible'),
+                          );
+                          if (constraints.maxWidth < 330) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                availableButton,
+                                const SizedBox(height: 8),
+                                unavailableButton,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: availableButton),
+                              const SizedBox(width: 12),
+                              Expanded(child: unavailableButton),
+                            ],
+                          );
+                        },
                       ),
               ),
             ),
@@ -240,91 +250,104 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  r.establishmentName,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+          _AdaptivePair(
+            leading: Text(
+              r.establishmentName,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
               ),
-              if (location.isNotEmpty)
-                Text(location,
-                    style: const TextStyle(color: AppColors.textSecondary)),
-            ],
+            ),
+            trailing: location.isEmpty
+                ? null
+                : Text(
+                    location,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
           ),
           const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Text(
-                  typeLabel ?? '—',
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+          _AdaptivePair(
+            leading: Text(
+              typeLabel ?? '—',
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
               ),
-              if (r.unitPrice != null)
-                Text(
-                  'Prix : ${fcfaFormat.format(r.unitPrice)} FCFA',
-                  style: const TextStyle(color: AppColors.textSecondary),
-                ),
-            ],
+            ),
+            trailing: r.unitPrice == null
+                ? null
+                : Text(
+                    'Prix : ${fcfaFormat.format(r.unitPrice)} FCFA',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
           ),
-          Text(r.roomName,
-              style: const TextStyle(color: AppColors.textPrimary)),
+          Text(
+            r.roomName,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
           const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Field(
-                        label: 'CATÉGORIE DE COMMANDE',
-                        value: pricingLabels[r.pricingType] ?? '—'),
-                    const SizedBox(height: 14),
-                    _Field(label: 'PÉRIODE', value: periodLabel(r)),
-                    const SizedBox(height: 14),
-                    _Field(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final fieldWidth = constraints.maxWidth < 330
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 16) / 2;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 14,
+                children: [
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(
+                      label: 'CATÉGORIE DE COMMANDE',
+                      value: pricingLabels[r.pricingType] ?? '—',
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(
+                      label: 'MONTANT',
+                      value: '${fcfaFormat.format(r.totalAmount)} Fr CFA',
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(label: 'PÉRIODE', value: periodLabel(r)),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(
+                      label: 'N° RÉSERVATION',
+                      value: r.reservationNumber,
+                    ),
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(
                       label: 'DATE',
                       value: r.createdAt != null
                           ? longDateFormat.format(r.createdAt!)
                           : '—',
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Field(
-                      label: 'MONTANT',
-                      value: '${fcfaFormat.format(r.totalAmount)} Fr CFA',
-                    ),
-                    const SizedBox(height: 14),
-                    _Field(label: 'N° RÉSERVATION', value: r.reservationNumber),
-                    const SizedBox(height: 14),
-                    _Field(
+                  ),
+                  SizedBox(
+                    width: fieldWidth,
+                    child: _Field(
                       label: 'DATE DÉBUT DE COMMANDE',
                       value: r.checkInAt != null
                           ? compactDateFormat.format(r.checkInAt!)
                           : '—',
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -360,6 +383,48 @@ class _Field extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AdaptivePair extends StatelessWidget {
+  final Widget leading;
+  final Widget? trailing;
+
+  const _AdaptivePair({required this.leading, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    if (trailing == null) return leading;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 330) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leading,
+              const SizedBox(height: 6),
+              DefaultTextStyle.merge(
+                textAlign: TextAlign.start,
+                child: trailing!,
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: leading),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: trailing,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -401,23 +466,21 @@ class _OrderCard extends StatelessWidget {
               style: const TextStyle(
                   color: AppColors.textPrimary, fontWeight: FontWeight.w700)),
           const Divider(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Coût total commande'),
-              Text('${fcfaFormat.format(r.totalAmount)} FCFA',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ],
+          _AdaptivePair(
+            leading: const Text('Coût total commande'),
+            trailing: Text(
+              '${fcfaFormat.format(r.totalAmount)} FCFA',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
           if (depositValue != null) ...[
             const Divider(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(depositLabel),
-                Text('${fcfaFormat.format(depositValue)} FCFA',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-              ],
+            _AdaptivePair(
+              leading: Text(depositLabel),
+              trailing: Text(
+                '${fcfaFormat.format(depositValue)} FCFA',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ],
