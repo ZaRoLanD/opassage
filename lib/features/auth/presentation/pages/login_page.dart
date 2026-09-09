@@ -181,7 +181,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Bienvenue,\nRetrouve ton compte',
+          'Bienvenue,',
           style: TextStyle(
             color: AppColors.primary,
             fontSize: compact ? 24 : 30,
@@ -189,7 +189,43 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             height: 1.05,
           ),
         ),
-        SizedBox(height: compact ? 16 : 22),
+        const SizedBox(height: 8),
+        Text(
+          'Si c’est ta première fois ici, crée ton compte.',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: compact ? 14 : 15,
+            height: 1.35,
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => context.push(AppRoutes.register),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w900,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+            child: const Text('S’inscrire'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Si tu as déjà un compte, renseigne ton numéro WhatsApp ou ton adresse email.',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: compact ? 14 : 15,
+            fontWeight: FontWeight.w600,
+            height: 1.35,
+          ),
+        ),
+        SizedBox(height: compact ? 14 : 18),
         AnimatedOpacity(
           opacity: _hasEmail ? .42 : 1,
           duration: const Duration(milliseconds: 180),
@@ -322,26 +358,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ),
           orElse: () => const SizedBox.shrink(),
-        ),
-        const SizedBox(height: 14),
-        Center(
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              const Text('Pas encore de compte ? '),
-              GestureDetector(
-                onTap: () => context.push(AppRoutes.register),
-                child: const Text(
-                  'S’inscrire',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );
