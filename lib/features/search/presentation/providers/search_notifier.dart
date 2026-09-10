@@ -80,6 +80,11 @@ class SearchState {
 
   bool get hasBudgetFilter => minBudget != null || maxBudget != null;
   bool get hasRadiusFilter => radiusCenter != null && radiusKm != null;
+  bool get shouldShowEmptyMapResults =>
+      !isLoadingRooms &&
+      error == null &&
+      establishments.isEmpty &&
+      (selectedLocation != null || mapCenter != null || radiusCenter != null);
 
   SearchState copyWith({
     List<Location>? suggestions,

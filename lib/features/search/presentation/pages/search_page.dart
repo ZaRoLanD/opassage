@@ -16,6 +16,7 @@ import 'package:opassage/features/search/domain/models/location.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
+import 'package:opassage/features/search/presentation/widgets/search_map_empty_state.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
   final String? initialType;
@@ -470,6 +471,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     userPosition: searchState.userPosition ?? _userPosition,
                     establishments: searchState.establishments,
                     isLoading: _isInitializing || searchState.isLoadingRooms,
+                    showEmptyState: searchState.shouldShowEmptyMapResults,
                     onEstablishmentTap: _openEstablishmentRooms,
                   ),
                 ),
@@ -743,6 +745,7 @@ class _NearbyPreviewMap extends StatelessWidget {
   final LatLng? userPosition;
   final List<MapEstablishment> establishments;
   final bool isLoading;
+  final bool showEmptyState;
   final ValueChanged<MapEstablishment> onEstablishmentTap;
 
   const _NearbyPreviewMap({
@@ -750,6 +753,7 @@ class _NearbyPreviewMap extends StatelessWidget {
     required this.userPosition,
     required this.establishments,
     required this.isLoading,
+    required this.showEmptyState,
     required this.onEstablishmentTap,
   });
 
@@ -784,6 +788,13 @@ class _NearbyPreviewMap extends StatelessWidget {
                 child: CircularProgressIndicator(color: AppColors.primary),
               ),
             ),
+          ),
+        if (!isLoading && showEmptyState)
+          const Positioned(
+            left: 16,
+            right: 16,
+            bottom: 18,
+            child: SearchMapEmptyState(compact: true),
           ),
       ],
     );

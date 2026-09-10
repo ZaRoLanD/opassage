@@ -15,6 +15,7 @@ import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
+import 'package:opassage/features/search/presentation/widgets/search_map_empty_state.dart';
 
 class SearchMapPage extends ConsumerStatefulWidget {
   final String title;
@@ -378,6 +379,16 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                 ),
               ),
             ),
+
+            if (_isInitialized && searchState.shouldShowEmptyMapResults)
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + 82,
+                left: 20,
+                right: 20,
+                child: SearchMapEmptyState(
+                  onModifySearch: () => Navigator.of(context).pop(),
+                ),
+              ),
 
             if (searchState.selectedEstablishment != null)
               Positioned(
