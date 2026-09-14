@@ -7,6 +7,7 @@ class HomeRoom {
   final String establishmentName;
   final String establishmentType;
   final int? establishmentTotalRooms;
+  final int? numberOfPieces;
   final String city;
   final String neighborhood;
   final String? coverPhotoUrl;
@@ -17,6 +18,7 @@ class HomeRoom {
   final String? endTime;
   final double? weekdayPrice;
   final double? weekendPrice;
+  final List<HomeRoomPricing> pricings;
   final bool isExpress;
   final int capacity;
   final double? establishmentLatitude;
@@ -31,6 +33,7 @@ class HomeRoom {
     required this.establishmentName,
     required this.establishmentType,
     this.establishmentTotalRooms,
+    this.numberOfPieces,
     required this.city,
     required this.neighborhood,
     this.coverPhotoUrl,
@@ -41,6 +44,7 @@ class HomeRoom {
     this.endTime,
     this.weekdayPrice,
     this.weekendPrice,
+    this.pricings = const [],
     this.isExpress = false,
     this.capacity = 1,
     this.establishmentLatitude,
@@ -56,6 +60,52 @@ class HomeRoom {
   bool get isHalfDay => pricingType == 'HALF_DAY';
   bool get isNightlyStay =>
       pricingType == 'SHORT_STAY' || pricingType == 'LONG_STAY';
+
+  HomeRoomPricing? pricingForTypes(List<String> pricingTypes) {
+    final matches = pricings
+        .where((pricing) => pricingTypes.contains(pricing.pricingType))
+        .toList()
+      ..sort(HomeRoomPricing.compareDisplayOrder);
+    if (matches.isNotEmpty) return matches.first;
+    if (pricingTypes.contains(pricingType) && weekdayPrice != null) {
+      return HomeRoomPricing(
+        pricingType: pricingType!,
+        durationValue: durationValue ?? 1,
+        startTime: startTime,
+        endTime: endTime,
+        weekdayPrice: weekdayPrice!,
+        weekendPrice: weekendPrice ?? weekdayPrice!,
+      );
+    }
+    return null;
+  }
+
+  HomeRoom withPricing(HomeRoomPricing pricing) => HomeRoom(
+        roomId: roomId,
+        roomName: roomName,
+        establishmentId: establishmentId,
+        establishmentName: establishmentName,
+        establishmentType: establishmentType,
+        establishmentTotalRooms: establishmentTotalRooms,
+        numberOfPieces: numberOfPieces,
+        city: city,
+        neighborhood: neighborhood,
+        coverPhotoUrl: coverPhotoUrl,
+        establishmentCoverPhotoUrl: establishmentCoverPhotoUrl,
+        pricingType: pricing.pricingType,
+        durationValue: pricing.durationValue,
+        startTime: pricing.startTime,
+        endTime: pricing.endTime,
+        weekdayPrice: pricing.weekdayPrice,
+        weekendPrice: pricing.weekendPrice,
+        pricings: pricings,
+        isExpress: isExpress,
+        capacity: capacity,
+        establishmentLatitude: establishmentLatitude,
+        establishmentLongitude: establishmentLongitude,
+        averageRating: averageRating,
+        reviewCount: reviewCount,
+      );
 
   String? get timeRangeLabel {
     if (startTime == null || endTime == null) return null;
@@ -126,5 +176,31 @@ class HomeRoom {
     final hour = parts[0].padLeft(2, '0');
     final minute = parts[1].padLeft(2, '0');
     return minute == '00' ? '${hour}h' : '${hour}h$minute';
+  }
+}
+
+class HomeRoomPricing {
+  final String pricingType;
+  final int durationValue;
+  final String? startTime;
+  final String? endTime;
+  final double weekdayPrice;
+  final double weekendPrice;
+
+  const HomeRoomPricing({
+    required this.pricingType,
+    required this.durationValue,
+    this.startTime,
+    this.endTime,
+    required this.weekdayPrice,
+    required this.weekendPrice,
+  });
+
+  static int compareDisplayOrder(HomeRoomPricing a, HomeRoomPricing b) {
+    final priceCompare = a.weekdayPrice.compareTo(b.weekdayPrice);
+    if (priceCompare != 0) return priceCompare;
+    final durationCompare = a.durationValue.compareTo(b.durationValue);
+    if (durationCompare != 0) return durationCompare;
+    return (a.startTime ?? '').compareTo(b.startTime ?? '');
   }
 }

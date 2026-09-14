@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Configuration de l'application selon l'environnement.
 /// Injectée via --dart-define au moment du build.
 ///
@@ -16,7 +18,9 @@ abstract class AppConfig {
   /// Utilisé uniquement si --dart-define n'est pas fourni.
   static String get apiBaseUrl => _definedApiBaseUrl.isNotEmpty
       ? _definedApiBaseUrl
-      : 'http://192.168.1.3:8080/api';
+      : kReleaseMode
+          ? 'https://opassage-backend.onrender.com/api'
+          : 'http://192.168.1.3:8080/api';
 
   /// Nom de l'application
   static const String appName = String.fromEnvironment(
@@ -30,15 +34,13 @@ abstract class AppConfig {
     defaultValue: 'dev',
   );
 
-  static bool get isProduction => environment == 'prod';
+  static bool get isProduction => environment == 'prod' || kReleaseMode;
   static bool get isDevelopment => environment == 'dev';
 
   static void validateForCurrentEnvironment() {
-    if (isProduction && _definedApiBaseUrl.isEmpty) {
-      throw StateError(
-        'API_BASE_URL est obligatoire pour un build de production',
-      );
-    }
+    // Une release sans --dart-define reste volontairement reliée à Render.
+    // Cela évite qu'un APK distribuable tente de joindre l'adresse locale de
+    // développement et affiche à tort un délai d'attente serveur.
   }
 
   /// Racine du serveur sans /api — pour les URLs de photos

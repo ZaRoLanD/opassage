@@ -11,6 +11,9 @@ import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code_usage.dart';
 import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
 
+double _pageHorizontalPadding(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 360 ? 12 : 20;
+
 class PromoCodesPage extends ConsumerStatefulWidget {
   const PromoCodesPage({super.key});
 
@@ -294,7 +297,9 @@ class _ActiveTab extends ConsumerWidget {
               }
 
               return SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: EdgeInsets.symmetric(
+                  horizontal: _pageHorizontalPadding(context),
+                ),
                 sliver: SliverList.separated(
                   itemCount: usable.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 16),
@@ -367,7 +372,9 @@ class _UsedTab extends ConsumerWidget {
               }
 
               return SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: EdgeInsets.symmetric(
+                  horizontal: _pageHorizontalPadding(context),
+                ),
                 sliver: SliverList.list(
                   children: [
                     for (final usage in filtered) ...[
@@ -413,7 +420,9 @@ class _PromoCodesHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: _pageHorizontalPadding(context),
+      ),
       child: Row(
         children: [
           SizedBox(
@@ -436,12 +445,12 @@ class _PromoCodesHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
               'Codes Promos & Privilèges',
               style: TextStyle(
                 color: AppColors.primary,
-                fontSize: 24,
+                fontSize: MediaQuery.sizeOf(context).width < 360 ? 21 : 24,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -462,7 +471,9 @@ class _TabsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: _pageHorizontalPadding(context),
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.white,
@@ -508,7 +519,9 @@ class _SearchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: _pageHorizontalPadding(context),
+      ),
       child: Container(
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -555,7 +568,9 @@ class _AddCodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: _pageHorizontalPadding(context),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -627,7 +642,10 @@ class _ActivePromoCard extends StatelessWidget {
     final days = promoCode.daysUntilExpiry;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      key: const Key('active-promo-card'),
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).width < 360 ? 16 : 20,
+      ),
       decoration: BoxDecoration(
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(20),
@@ -644,6 +662,8 @@ class _ActivePromoCard extends StatelessWidget {
                   children: [
                     Text(
                       promoCode.displayTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.accent,
                         fontSize: 16,
@@ -655,6 +675,8 @@ class _ActivePromoCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         promoCode.description!,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.white.withValues(alpha: 0.95),
                           fontSize: 13,
@@ -692,13 +714,18 @@ class _ActivePromoCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Text(
-                promoCode.valueLabel,
-                style: const TextStyle(
-                  color: AppColors.accent,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  promoCode.valueLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: AppColors.accent,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ],
@@ -742,7 +769,11 @@ class _ActivePromoCard extends StatelessWidget {
           ],
 
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // Bouton copie du code / coupon
               GestureDetector(
@@ -756,6 +787,10 @@ class _ActivePromoCard extends StatelessWidget {
                   );
                 },
                 child: Container(
+                  key: const Key('promo-code-copy'),
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width - 64,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 8,
@@ -767,12 +802,16 @@ class _ActivePromoCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Code ${promoCode.code}',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
+                      Flexible(
+                        child: Text(
+                          'Code ${promoCode.code}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -785,11 +824,10 @@ class _ActivePromoCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
-
               // Expiration avec urgence visuelle
               if (days != null)
                 Container(
+                  key: const Key('promo-expiry'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
@@ -835,7 +873,10 @@ class _UsageCard extends StatelessWidget {
         : null;
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      key: const Key('promo-usage-card'),
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).width < 360 ? 14 : 18,
+      ),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
@@ -865,6 +906,8 @@ class _UsageCard extends StatelessWidget {
               children: [
                 Text(
                   usage.promoCode,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.primary,
                     fontSize: 15,
@@ -899,12 +942,17 @@ class _UsageCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            '-${usage.amountLabel}',
-            style: const TextStyle(
-              color: AppColors.primary,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
+          Flexible(
+            child: Text(
+              '-${usage.amountLabel}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
         ],
@@ -923,7 +971,10 @@ class _ExpiredPromoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      key: const Key('expired-promo-card'),
+      padding: EdgeInsets.all(
+        MediaQuery.sizeOf(context).width < 360 ? 14 : 18,
+      ),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
@@ -951,6 +1002,8 @@ class _ExpiredPromoCard extends StatelessWidget {
               children: [
                 Text(
                   promoCode.displayTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 15,
@@ -987,12 +1040,18 @@ class _ExpiredPromoCard extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            promoCode.valueLabel,
-            style: const TextStyle(
-              color: AppColors.grey,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              promoCode.valueLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: AppColors.grey,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

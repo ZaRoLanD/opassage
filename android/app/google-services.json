@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "387741011710",
+    "project_id": "projet-opassage",
+    "storage_bucket": "projet-opassage.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:387741011710:android:2e3a655ae8dab029e95faf",
+        "android_client_info": {
+          "package_name": "com.opassage.opassage"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "387741011710-7hr60p1ijaf3liqcj29eqntug7uiinhq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.opassage.opassage",
+            "certificate_hash": "56ed80ea806c2f60c2325e6624c05c6b8fbf3be1"
+          }
+        },
+        {
+          "client_id": "387741011710-k23qecm4cedvsn3v12sernrolkovfajn.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.opassage.opassage",
+            "certificate_hash": "3cb902f626ff9a0ca6afaab1182a3d26375cb8fa"
+          }
+        },
+        {
+          "client_id": "387741011710-ffe42vl7udu1qkmdlufk4rmait7api5l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTgcwNljAbyTLUieqzERRiXCjh2z_7SNo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "387741011710-ffe42vl7udu1qkmdlufk4rmait7api5l.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "387741011710-u3ua57j7deduuq5141mqnp8oa2nleqq7.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.opassage.opassage"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

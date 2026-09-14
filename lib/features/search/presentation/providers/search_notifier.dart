@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:dio/dio.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/utils/location_service.dart';
 import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
@@ -231,7 +232,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         ? Future.value(LatLng(location.latitude!, location.longitude!))
         : _locationService.geocodeByName(location.displayName);
 
-    final roomsFuture = _repository.searchRooms(
+    final roomsFuture = _searchRoomsWithRetry(
       city: location.city,
       neighborhood: location.neighborhood,
       type: state.selectedType,
@@ -250,11 +251,12 @@ class SearchNotifier extends StateNotifier<SearchState> {
         isLoadingRooms: false,
         mapCenter: coords,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _roomsRequestId) return;
+      _logSearchError('selectLocation', error, stackTrace);
       state = state.copyWith(
         isLoadingRooms: false,
-        error: 'Impossible de charger les établissements.',
+        error: _searchErrorMessage(error),
       );
     }
   }
@@ -282,7 +284,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         return;
       }
 
-      final rooms = await _repository.searchRooms(
+      final rooms = await _searchRoomsWithRetry(
         city: result.city,
         neighborhood: result.neighborhood,
         type: state.selectedType,
@@ -299,11 +301,12 @@ class SearchNotifier extends StateNotifier<SearchState> {
         isLoadingRooms: false,
         radiusCenter: position,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _roomsRequestId) return;
+      _logSearchError('searchNearMe', error, stackTrace);
       state = state.copyWith(
         isLoadingRooms: false,
-        error: 'Impossible de charger les établissements.',
+        error: _searchErrorMessage(error),
       );
     }
   }
@@ -369,7 +372,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
         neighborhood = location.neighborhood;
       }
 
-      final rooms = await _repository.searchRooms(
+      final rooms = await _searchRoomsWithRetry(
         city: city,
         neighborhood: neighborhood,
         type: type,
@@ -432,11 +435,12 @@ class SearchNotifier extends StateNotifier<SearchState> {
         radiusKm: appliedRadius,
         minimumRoomCount: minimumRoomCount,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _roomsRequestId) return;
+      _logSearchError('searchWithCriteria', error, stackTrace);
       state = state.copyWith(
         isLoadingRooms: false,
-        error: 'Impossible de charger les établissements.',
+        error: _searchErrorMessage(error),
       );
     }
   }
@@ -460,6 +464,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
       selectedType: newType,
       clearType: newType == null,
       isLoadingRooms: true,
+      clearError: true,
     );
     if (state.selectedLocation == null) {
       final nearMePosition = state.radiusCenter;
@@ -471,7 +476,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
       return;
     }
     try {
-      final rooms = await _repository.searchRooms(
+      final rooms = await _searchRoomsWithRetry(
         city: state.selectedLocation!.city,
         neighborhood: state.selectedLocation!.neighborhood,
         type: newType,
@@ -482,12 +487,14 @@ class SearchNotifier extends StateNotifier<SearchState> {
         allRooms: rooms,
         establishments: establishments,
         isLoadingRooms: false,
+        clearError: true,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _roomsRequestId) return;
+      _logSearchError('filterByType', error, stackTrace);
       state = state.copyWith(
         isLoadingRooms: false,
-        error: 'Impossible de charger les établissements.',
+        error: _searchErrorMessage(error),
       );
     }
   }
@@ -567,6 +574,70 @@ class SearchNotifier extends StateNotifier<SearchState> {
     state = state.copyWith(clearSuggestions: true);
   }
 
+  Future<List<HomeRoom>> _searchRoomsWithRetry({
+    required String city,
+    required String neighborhood,
+    String? type,
+  }) async {
+    try {
+      return await _repository.searchRooms(
+        city: city,
+        neighborhood: neighborhood,
+        type: type,
+      );
+    } catch (error) {
+      if (!_isRetryableSearchError(error)) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      return _repository.searchRooms(
+        city: city,
+        neighborhood: neighborhood,
+        type: type,
+      );
+    }
+  }
+
+  bool _isRetryableSearchError(Object error) {
+    if (error is! DioException) return false;
+    return error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        (error.response?.statusCode ?? 0) >= 500;
+  }
+
+  String _searchErrorMessage(Object error) {
+    if (error is DioException) {
+      if (error.type == DioExceptionType.connectionError) {
+        return 'Connexion indisponible. Vérifie Internet puis réessaie.';
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return 'La recherche prend trop de temps. Réessaie dans un instant.';
+      }
+      final status = error.response?.statusCode;
+      if (status != null && status >= 500) {
+        return 'Le service de recherche est momentanément indisponible.';
+      }
+      if (status != null && status >= 400) {
+        return 'Certains critères de recherche ne sont pas acceptés.';
+      }
+    }
+    if (error is FormatException || error is TypeError) {
+      return 'Certaines données reçues sont invalides. Réessaie.';
+    }
+    return 'La recherche n’a pas pu être terminée. Réessaie.';
+  }
+
+  void _logSearchError(
+    String operation,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    debugPrint('[Search][$operation] $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+
   // ── Helpers ───────────────────────────────────
 
   /// Applique pricingFilter + budget sur une liste de chambres
@@ -589,26 +660,35 @@ class SearchNotifier extends StateNotifier<SearchState> {
       radiusKm ??= state.radiusKm;
     }
 
-    var filtered = rooms.where((r) {
-      // Filtre pricingType
-      if (pricingFilter != null && !pricingFilter.matches(r.pricingType)) {
-        return false;
-      }
-      // Filtre budget : au moins un des prix dans la plage
-      final best = _bestPrice(r);
-      if (minBudget != null && best < minBudget) return false;
-      if (maxBudget != null && best > maxBudget) return false;
-      return true;
-    }).toList();
+    var filtered = rooms
+        .map((room) {
+          if (pricingFilter == null) return room;
+          final matchingPricing = room.pricingForTypes(pricingFilter.types);
+          return matchingPricing == null
+              ? null
+              : room.withPricing(matchingPricing);
+        })
+        .whereType<HomeRoom>()
+        .where((r) {
+          // Filtre budget : au moins un des prix dans la plage
+          final best = _bestPrice(r);
+          if (minBudget != null && best < minBudget) return false;
+          if (maxBudget != null && best > maxBudget) return false;
+          return true;
+        })
+        .toList();
 
-    final establishments = _buildEstablishments(filtered);
-    final matchingRoomCount = minimumRoomCount == null
-        ? establishments
-        : establishments
+    final matchingPieces = minimumRoomCount == null
+        ? filtered
+        : filtered
             .where(
-                (establishment) => establishment.roomCount >= minimumRoomCount)
+              (room) =>
+                  room.establishmentType != 'RESIDENCE_MEUBLEE' ||
+                  (room.numberOfPieces ?? 0) >= minimumRoomCount,
+            )
             .toList(growable: false);
-    return _filterByRadius(matchingRoomCount, radiusCenter, radiusKm);
+    final establishments = _buildEstablishments(matchingPieces);
+    return _filterByRadius(establishments, radiusCenter, radiusKm);
   }
 
   List<MapEstablishment> _filterByRadius(

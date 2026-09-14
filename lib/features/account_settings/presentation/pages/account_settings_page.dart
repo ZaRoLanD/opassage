@@ -31,7 +31,7 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              "Aucun code d'accès (Face ID / empreinte) disponible sur cet appareil.",
+              "Aucun verrouillage sécurisé (empreinte, visage, PIN ou schéma) n'est configuré sur cet appareil.",
             ),
           ),
         );
@@ -101,9 +101,9 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
                 const SizedBox(height: 16),
                 _SettingsTile(
                   icon: Icons.vpn_key_outlined,
-                  title: "Ajout d'un code d'accès",
+                  title: "Accès rapide sécurisé",
                   subtitle:
-                      'Configure un code pour accéder à ton appli plus rapidement',
+                      'Utilise le verrouillage de ton téléphone pour ouvrir l’appli',
                   isLoading: _isCheckingBiometric,
                   onTap: _toggleAccessCode,
                 ),

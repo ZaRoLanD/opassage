@@ -757,6 +757,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
   late Animation<double> _fadeAnim;
   late Animation<double> _scaleAnim;
   String _statusLabel = 'Initialisation...';
+  bool _sessionRetryAvailable = false;
+  bool _checkingSession = false;
 
   @override
   void initState() {
@@ -797,6 +799,13 @@ class _SplashPageState extends ConsumerState<SplashPage>
   }
 
   Future<void> _initialize() async {
+    if (_checkingSession) return;
+    if (mounted) {
+      setState(() {
+        _checkingSession = true;
+        _sessionRetryAvailable = false;
+      });
+    }
     final sessionManager = ref.read(sessionManagerProvider);
     final repository = ref.read(authRepositoryProvider);
 
@@ -858,8 +867,22 @@ class _SplashPageState extends ConsumerState<SplashPage>
       context.go(AppRoutes.biometricUnlock);
     } catch (e) {
       if (!mounted) return;
-      // ignore: use_build_context_synchronously
-      context.go(AppRoutes.login);
+      final stillHasSession = await sessionManager.hasSession();
+      if (!mounted) return;
+      if (!stillHasSession) {
+        // Le serveur a refusé le refresh token : une reconnexion est requise.
+        // ignore: use_build_context_synchronously
+        context.go(AppRoutes.login);
+        return;
+      }
+      // Une erreur réseau ou serveur temporaire ne doit pas pousser l'utilisateur
+      // vers un nouveau parcours OTP alors que ses jetons sont toujours présents.
+      setState(() {
+        _checkingSession = false;
+        _sessionRetryAvailable = true;
+        _statusLabel =
+            'Connexion momentanément indisponible. Ta session est conservée.';
+      });
     }
   }
 
@@ -891,14 +914,25 @@ class _SplashPageState extends ConsumerState<SplashPage>
                   style: AppTextStyles.tagline,
                 ),
                 const SizedBox(height: 60),
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: AppColors.accent,
+                if (!_sessionRetryAvailable)
+                  const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: AppColors.accent,
+                    ),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: _checkingSession ? null : _initialize,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Réessayer'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: AppColors.primary,
+                    ),
                   ),
-                ),
                 const SizedBox(height: 18),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),

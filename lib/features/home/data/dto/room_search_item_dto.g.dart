@@ -16,6 +16,7 @@ _$RoomSearchItemDtoImpl _$$RoomSearchItemDtoImplFromJson(
       establishmentType: json['establishmentType'] as String,
       establishmentTotalRooms:
           (json['establishmentTotalRooms'] as num?)?.toInt(),
+      numberOfPieces: (json['numberOfPieces'] as num?)?.toInt(),
       city: json['city'] as String,
       neighborhood: json['neighborhood'] as String,
       coverPhotoUrl: json['coverPhotoUrl'] as String?,
@@ -26,6 +27,11 @@ _$RoomSearchItemDtoImpl _$$RoomSearchItemDtoImplFromJson(
       endTime: json['endTime'] as String?,
       weekdayPrice: (json['weekdayPrice'] as num?)?.toDouble(),
       weekendPrice: (json['weekendPrice'] as num?)?.toDouble(),
+      pricings: (json['pricings'] as List<dynamic>?)
+              ?.map((e) =>
+                  RoomSearchPricingDto.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
       isExpress: json['isExpress'] as bool? ?? false,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,
       establishmentLatitude: (json['latitude'] as num?)?.toDouble(),
@@ -41,6 +47,7 @@ Map<String, dynamic> _$$RoomSearchItemDtoImplToJson(
       'establishmentName': instance.establishmentName,
       'establishmentType': instance.establishmentType,
       'establishmentTotalRooms': instance.establishmentTotalRooms,
+      'numberOfPieces': instance.numberOfPieces,
       'city': instance.city,
       'neighborhood': instance.neighborhood,
       'coverPhotoUrl': instance.coverPhotoUrl,
@@ -51,6 +58,7 @@ Map<String, dynamic> _$$RoomSearchItemDtoImplToJson(
       'endTime': instance.endTime,
       'weekdayPrice': instance.weekdayPrice,
       'weekendPrice': instance.weekendPrice,
+      'pricings': instance.pricings,
       'isExpress': instance.isExpress,
       'capacity': instance.capacity,
       'latitude': instance.establishmentLatitude,

@@ -96,7 +96,10 @@ class PushNotificationService {
       final notifications = await _repository.getMy(size: 100);
       final missed =
           await _missedNotificationTracker.unseenUnread(notifications);
-      if (missed.isEmpty) return;
+      if (missed.isEmpty) {
+        await ForegroundNotificationService.cancelMissedNotificationsSummary();
+        return;
+      }
 
       await ForegroundNotificationService.showMissedNotificationsSummary(
         missed.length,

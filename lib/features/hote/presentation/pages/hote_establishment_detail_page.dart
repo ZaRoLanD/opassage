@@ -198,12 +198,16 @@ class _DetailContent extends StatelessWidget {
                 value: _typeLabel(establishment.establishmentType)),
             _InfoLine(label: 'Localisation', value: location),
             _InfoLine(label: 'Adresse', value: establishment.address),
-            _InfoLine(
-              label: establishment.establishmentType == 'RESIDENCE_MEUBLEE'
-                  ? 'Nombre de pièces'
-                  : 'Nombre de chambres',
-              value: establishment.totalRooms?.toString(),
-            ),
+            if (establishment.establishmentType == 'HOTEL')
+              _InfoLine(
+                label: 'Nombre de chambres',
+                value: establishment.totalRooms?.toString(),
+              ),
+            if (establishment.establishmentType == 'RESIDENCE_MEUBLEE')
+              _InfoLine(
+                label: 'Nombre de résidences',
+                value: establishment.totalResidences?.toString(),
+              ),
             _InfoLine(label: 'Telephone', value: establishment.phoneNumber),
             _InfoLine(label: 'Email', value: establishment.email),
           ],
@@ -294,6 +298,9 @@ class _EditEstablishmentSheetState
   late final _totalRooms = TextEditingController(
     text: widget.establishment.totalRooms?.toString() ?? '',
   );
+  late final _totalResidences = TextEditingController(
+    text: widget.establishment.totalResidences?.toString() ?? '',
+  );
   late final _description =
       TextEditingController(text: widget.establishment.description ?? '');
 
@@ -308,6 +315,7 @@ class _EditEstablishmentSheetState
     _phone.dispose();
     _email.dispose();
     _totalRooms.dispose();
+    _totalResidences.dispose();
     _description.dispose();
     super.dispose();
   }
@@ -331,8 +339,12 @@ class _EditEstablishmentSheetState
           'phoneNumber': _emptyToNull(_phone.text),
           'email': _emptyToNull(_email.text),
           'description': _emptyToNull(_description.text),
-          if (int.tryParse(_totalRooms.text.trim()) != null)
+          if (widget.establishment.establishmentType == 'HOTEL' &&
+              int.tryParse(_totalRooms.text.trim()) != null)
             'totalRooms': int.parse(_totalRooms.text.trim()),
+          if (widget.establishment.establishmentType == 'RESIDENCE_MEUBLEE' &&
+              int.tryParse(_totalResidences.text.trim()) != null)
+            'totalResidences': int.parse(_totalResidences.text.trim()),
         },
       );
       ref.invalidate(hoteEstablishmentsProvider);
@@ -393,14 +405,18 @@ class _EditEstablishmentSheetState
             _EditField(controller: _address, label: 'Adresse'),
             _EditField(controller: _phone, label: 'Telephone'),
             _EditField(controller: _email, label: 'Email'),
-            _EditField(
-              controller: _totalRooms,
-              label:
-                  widget.establishment.establishmentType == 'RESIDENCE_MEUBLEE'
-                      ? 'Nombre de pièces'
-                      : 'Nombre de chambres',
-              keyboardType: TextInputType.number,
-            ),
+            if (widget.establishment.establishmentType == 'HOTEL')
+              _EditField(
+                controller: _totalRooms,
+                label: 'Nombre de chambres',
+                keyboardType: TextInputType.number,
+              ),
+            if (widget.establishment.establishmentType == 'RESIDENCE_MEUBLEE')
+              _EditField(
+                controller: _totalResidences,
+                label: 'Nombre de résidences',
+                keyboardType: TextInputType.number,
+              ),
             _EditField(
               controller: _description,
               label: 'Description',

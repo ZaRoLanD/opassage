@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -10,6 +9,7 @@ import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/booking/presentation/utils/reservation_period_format.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
 import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
 
@@ -1061,9 +1061,6 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
 
   Widget _buildSummaryStep() {
     final reservation = widget.reservation;
-    final dateFormat = DateFormat('dd MMM', 'fr_FR');
-    final period = '${dateFormat.format(reservation.checkInAt)} - '
-        '${dateFormat.format(reservation.checkOutAt)}';
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -1215,7 +1212,20 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                     value: _pricingLabel(reservation.pricingType),
                   ),
                   const Divider(color: AppColors.primary, height: 1),
-                  _SummaryRow(label: 'Période', value: period),
+                  _SummaryRow(
+                    label: 'Arrivée',
+                    value: reservationDateTimeLabel(reservation.checkInAt),
+                  ),
+                  const Divider(color: AppColors.primary, height: 1),
+                  _SummaryRow(
+                    label: 'Départ',
+                    value: reservationDateTimeLabel(reservation.checkOutAt),
+                  ),
+                  const Divider(color: AppColors.primary, height: 1),
+                  _SummaryRow(
+                    label: 'Durée',
+                    value: reservationDurationLabel(reservation),
+                  ),
                   const Divider(color: AppColors.primary, height: 1),
                   if (_hasPromo) ...[
                     _SummaryRow(
@@ -1498,12 +1508,16 @@ class _SummaryRow extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              color: valueColor ?? AppColors.textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: valueColor ?? AppColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

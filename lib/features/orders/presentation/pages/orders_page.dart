@@ -10,6 +10,7 @@ import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/booking/presentation/utils/reservation_period_format.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/shared/models/user_role.dart';
 
@@ -419,8 +420,6 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = _OrderStatusStyle.fromStatus(reservation.status).held();
-    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -517,8 +516,8 @@ class _OrderCard extends StatelessWidget {
                   Expanded(
                     child: _OrderInfo(
                       icon: Icons.event_available_outlined,
-                      label: 'Arrivée',
-                      value: dateFormat.format(reservation.checkInAt),
+                      label: 'Période',
+                      value: reservationCompactPeriodLabel(reservation),
                       color: style.textColor,
                     ),
                   ),
@@ -786,7 +785,7 @@ class _OrderInfo extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
             ],

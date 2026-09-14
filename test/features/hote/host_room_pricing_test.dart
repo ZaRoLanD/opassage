@@ -76,6 +76,21 @@ void main() {
       expect(room.displayPricings.single.durationValue, 2);
       expect(room.displayPricings.single.unitLabel, '/ 2 nuits');
     });
+
+    test('affiche un tarif représentatif pour chaque catégorie', () {
+      final room = _room([
+        _pricing(type: 'LONG_STAY', duration: 2, price: 40000),
+        _pricing(type: 'REPOS', duration: 2, price: 8000),
+        _pricing(type: 'REPOS', duration: 1, price: 5000),
+        _pricing(type: 'SHORT_STAY', price: 25000),
+      ]);
+
+      expect(
+        room.displayPricings.map((pricing) => pricing.pricingType),
+        ['REPOS', 'SHORT_STAY', 'LONG_STAY'],
+      );
+      expect(room.displayPricings.first.weekdayPrice, 5000);
+    });
   });
 }
 

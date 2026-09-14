@@ -20,8 +20,8 @@ ios/.symlinks/
 # Environment — ne jamais versionner
 .env
 ANALYSE.md
-# Stray nested Flutter scaffold
-app/
+# Stray nested Flutter scaffold at the repository root.
+/app/
 # Outils IA locaux
 .claude/
 .codex/

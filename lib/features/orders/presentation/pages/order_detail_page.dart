@@ -17,6 +17,7 @@ import 'package:opassage/shared/widgets/in_app_directions_page.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/reservation_payment.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/booking/presentation/utils/reservation_period_format.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -583,7 +584,6 @@ class _OrderDetailContent extends StatelessWidget {
     final reservation = data.reservation;
     final payments = data.payments;
     final dateFormat = DateFormat('dd/MM/yyyy');
-    final timeFormat = DateFormat('HH:mm');
 
     return CustomScrollView(
       slivers: [
@@ -608,17 +608,20 @@ class _OrderDetailContent extends StatelessWidget {
                       'Catégorie de commande', _categoryLabel(reservation)),
                   const _InfoItem('Type de réservation', 'Classic'),
                   _InfoItem(
-                    'Période',
-                    '${timeFormat.format(reservation.checkInAt)} - '
-                        '${timeFormat.format(reservation.checkOutAt)}',
+                    'Arrivée',
+                    reservationDateTimeLabel(reservation.checkInAt),
+                  ),
+                  _InfoItem(
+                    'Départ',
+                    reservationDateTimeLabel(reservation.checkOutAt),
+                  ),
+                  _InfoItem(
+                    'Durée',
+                    reservationDurationLabel(reservation),
                   ),
                   _InfoItem('Tarif total', reservation.totalLabel),
                   _InfoItem('Date d’émission',
                       dateFormat.format(reservation.createdAt)),
-                  _InfoItem(
-                    'Début de commande',
-                    dateFormat.format(reservation.checkInAt),
-                  ),
                   _InfoItem('N° commande', reservation.reservationNumber),
                   _InfoItem('Statut commande', reservation.statusLabel),
                 ],

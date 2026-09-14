@@ -247,7 +247,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final error = ref.read(searchNotifierProvider).error;
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text(error),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Réessayer',
+            onPressed: _submit,
+          ),
+        ),
       );
       return;
     }

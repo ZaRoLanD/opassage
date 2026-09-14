@@ -12,6 +12,7 @@ import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
+import 'package:opassage/features/auth/presentation/widgets/social_auth_button.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   final RegistrationDraft? verifiedContact;
@@ -175,7 +176,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Widget _contactForm(AuthState authState, bool compact) {
-    final googleLoading =
+    final socialLoading =
         authState.maybeWhen(loading: () => true, orElse: () => false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,6 +196,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           style: TextStyle(
             color: AppColors.textSecondary,
             fontSize: compact ? 14 : 15,
+            fontWeight: FontWeight.w600,
             height: 1.35,
           ),
         ),
@@ -207,12 +209,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(
+            ),
+            child: Text(
+              'S’inscrire',
+              style: TextStyle(
+                fontSize: compact ? 15 : 16,
                 fontWeight: FontWeight.w900,
                 decoration: TextDecoration.underline,
+                decorationThickness: 1.5,
               ),
             ),
-            child: const Text('S’inscrire'),
           ),
         ),
         const SizedBox(height: 8),
@@ -325,25 +331,40 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         const SizedBox(height: 8),
         Center(
-          child: IconButton.filled(
-            onPressed: _loadingContact || googleLoading
-                ? null
-                : () =>
-                    ref.read(authNotifierProvider.notifier).loginWithGoogle(),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              fixedSize: const Size.square(56),
-            ),
-            icon: googleLoading
-                ? const SizedBox.square(
-                    dimension: 24,
+          child: socialLoading
+              ? const SizedBox.square(
+                  dimension: 56,
+                  child: Center(
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: AppColors.primary,
                     ),
-                  )
-                : Image.asset('assets/images/google-logo.png', width: 28),
-          ),
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SocialAuthButton(
+                      semanticLabel: 'Continuer avec Google',
+                      assetPath: 'assets/images/google-logo.png',
+                      onPressed: _loadingContact
+                          ? null
+                          : () => ref
+                              .read(authNotifierProvider.notifier)
+                              .loginWithGoogle(),
+                    ),
+                    const SizedBox(width: 16),
+                    SocialAuthButton(
+                      semanticLabel: 'Continuer avec Facebook',
+                      assetPath: 'assets/images/facebook-logo.jpg',
+                      onPressed: _loadingContact
+                          ? null
+                          : () => ref
+                              .read(authNotifierProvider.notifier)
+                              .loginWithFacebook(),
+                    ),
+                  ],
+                ),
         ),
         authState.maybeWhen(
           failure: (message) => Padding(

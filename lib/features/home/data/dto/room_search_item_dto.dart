@@ -16,6 +16,7 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
     required String establishmentName,
     required String establishmentType,
     int? establishmentTotalRooms,
+    int? numberOfPieces,
     required String city,
     required String neighborhood,
     String? coverPhotoUrl,
@@ -26,6 +27,7 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
     String? endTime,
     double? weekdayPrice,
     double? weekendPrice,
+    @Default([]) List<RoomSearchPricingDto> pricings,
     @Default(false) bool isExpress,
     @Default(1) int capacity,
     // L'API renvoie "latitude"/"longitude" au niveau chambre
@@ -36,6 +38,43 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
 
   factory RoomSearchItemDto.fromJson(Map<String, dynamic> json) =>
       _$RoomSearchItemDtoFromJson(json);
+}
+
+class RoomSearchPricingDto {
+  final String pricingType;
+  final int durationValue;
+  final String? startTime;
+  final String? endTime;
+  final double weekdayPrice;
+  final double weekendPrice;
+
+  const RoomSearchPricingDto({
+    required this.pricingType,
+    required this.durationValue,
+    this.startTime,
+    this.endTime,
+    required this.weekdayPrice,
+    required this.weekendPrice,
+  });
+
+  factory RoomSearchPricingDto.fromJson(Map<String, dynamic> json) =>
+      RoomSearchPricingDto(
+        pricingType: json['pricingType'] as String,
+        durationValue: (json['durationValue'] as num).toInt(),
+        startTime: json['startTime'] as String?,
+        endTime: json['endTime'] as String?,
+        weekdayPrice: (json['weekdayPrice'] as num).toDouble(),
+        weekendPrice: (json['weekendPrice'] as num).toDouble(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'pricingType': pricingType,
+        'durationValue': durationValue,
+        'startTime': startTime,
+        'endTime': endTime,
+        'weekdayPrice': weekdayPrice,
+        'weekendPrice': weekendPrice,
+      };
 }
 
 /// Page paginée retournée par l'API

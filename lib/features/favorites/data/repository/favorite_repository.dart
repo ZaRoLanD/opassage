@@ -26,6 +26,18 @@ class FavoriteRepository {
               endTime: dto.endTime,
               weekdayPrice: dto.weekdayPrice,
               weekendPrice: dto.weekendPrice,
+              pricings: dto.pricings
+                  .map(
+                    (pricing) => HomeRoomPricing(
+                      pricingType: pricing.pricingType,
+                      durationValue: pricing.durationValue,
+                      startTime: pricing.startTime,
+                      endTime: pricing.endTime,
+                      weekdayPrice: pricing.weekdayPrice,
+                      weekendPrice: pricing.weekendPrice,
+                    ),
+                  )
+                  .toList(growable: false),
               isExpress: dto.isExpress,
               capacity: dto.capacity,
               establishmentLatitude: dto.establishmentLatitude,

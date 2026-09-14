@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:opassage/features/home/data/dto/room_search_item_dto.dart';
 import 'package:opassage/shared/models/api_response.dart';
 
@@ -34,7 +35,37 @@ class HomeRemoteDatasource {
       throw Exception(apiResponse.message ?? 'Recherche chambres indisponible');
     }
 
-    return RoomSearchPageDto.fromJson(apiResponse.data!);
+    final payload = apiResponse.data!;
+    final rawContent = payload['content'];
+    if (rawContent is! List) {
+      throw const FormatException('Liste de chambres absente');
+    }
+
+    final rooms = <RoomSearchItemDto>[];
+    for (final rawRoom in rawContent) {
+      if (rawRoom is! Map<String, dynamic>) continue;
+      try {
+        rooms.add(RoomSearchItemDto.fromJson(rawRoom));
+      } catch (error) {
+        // Une chambre historique incomplète ne doit pas empêcher les autres
+        // établissements valides de s'afficher sur la carte.
+        debugPrint('[RoomSearch] Chambre ignorée: $error');
+      }
+    }
+    if (rawContent.isNotEmpty && rooms.isEmpty) {
+      throw const FormatException('Aucune chambre reçue n’est exploitable');
+    }
+
+    return RoomSearchPageDto(
+      content: rooms,
+      totalElements:
+          (payload['totalElements'] as num?)?.toInt() ?? rooms.length,
+      totalPages: (payload['totalPages'] as num?)?.toInt() ?? 0,
+      first: payload['first'] as bool? ?? true,
+      last: payload['last'] as bool? ?? true,
+      number: (payload['number'] as num?)?.toInt() ?? 0,
+      size: (payload['size'] as num?)?.toInt() ?? rooms.length,
+    );
   }
 
   Future<List<Map<String, dynamic>>> getActivePromotions({

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ForegroundNotificationService {
@@ -16,6 +17,15 @@ class ForegroundNotificationService {
   static const confirmedReservationChannelId =
       'opassage_reservation_confirmed_v3';
   static const reminderChannelId = 'opassage_reminders_v3';
+
+  // Le backend de production utilise encore les identifiants v2. Ils doivent
+  // rester enregistrés pendant la migration : lorsqu'une notification FCM
+  // arrive en arrière-plan, Android choisit directement le canal demandé par
+  // le serveur, avant que le code Dart puisse la rediriger vers le canal v3.
+  static const _legacyNewOrderChannelId = 'opassage_new_order_v2';
+  static const _legacyConfirmedReservationChannelId =
+      'opassage_reservation_confirmed_v2';
+  static const _legacyReminderChannelId = 'opassage_reminders_v2';
 
   static const _defaultChannel = AndroidNotificationChannel(
     channelId,
@@ -49,6 +59,39 @@ class ForegroundNotificationService {
   );
   static const _reminderChannel = AndroidNotificationChannel(
     reminderChannelId,
+    'Rappels O\'Passage',
+    description: 'Rappels de paiement, de venue et de fin de séjour',
+    importance: Importance.high,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound(
+      'nouvelle_commande_opassage',
+    ),
+    enableVibration: true,
+  );
+  static const _legacyNewOrderChannel = AndroidNotificationChannel(
+    _legacyNewOrderChannelId,
+    'Nouvelles commandes',
+    description: 'Nouvelles demandes de réservation reçues par les hôtes',
+    importance: Importance.max,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound(
+      'nouvelle_commande_opassage',
+    ),
+    enableVibration: true,
+  );
+  static const _legacyConfirmedReservationChannel = AndroidNotificationChannel(
+    _legacyConfirmedReservationChannelId,
+    'Réservations confirmées',
+    description: 'Acomptes reçus et réservations confirmées pour les hôtes',
+    importance: Importance.max,
+    playSound: true,
+    sound: RawResourceAndroidNotificationSound(
+      'reservation_opassage_confirmee',
+    ),
+    enableVibration: true,
+  );
+  static const _legacyReminderChannel = AndroidNotificationChannel(
+    _legacyReminderChannelId,
     'Rappels O\'Passage',
     description: 'Rappels de paiement, de venue et de fin de séjour',
     importance: Importance.high,
@@ -96,6 +139,13 @@ class ForegroundNotificationService {
     await _initializePluginAndChannels();
   }
 
+  /// Mémorise une alerte que Firebase/Android a déjà affichée lui-même quand
+  /// l'application était en arrière-plan, sans créer une seconde notification.
+  static Future<void> markSystemDisplayedMessage(RemoteMessage message) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await _rememberHandled(message.data['eventId']);
+  }
+
   static Future<void> _initializePluginAndChannels() async {
     if (_pluginInitialized) return;
 
@@ -119,6 +169,11 @@ class ForegroundNotificationService {
         _confirmedReservationChannel,
       );
       await androidPlugin?.createNotificationChannel(_reminderChannel);
+      await androidPlugin?.createNotificationChannel(_legacyNewOrderChannel);
+      await androidPlugin?.createNotificationChannel(
+        _legacyConfirmedReservationChannel,
+      );
+      await androidPlugin?.createNotificationChannel(_legacyReminderChannel);
     }
     _pluginInitialized = true;
   }
@@ -159,8 +214,44 @@ class ForegroundNotificationService {
     final type = message.data['type'];
     final channel = _channelFor(type);
     final isPriority = _isHostPriority(type);
+    final notificationId = _notificationId(message);
+    try {
+      await _showAndroidNotification(
+        id: notificationId,
+        title: title,
+        body: body,
+        channel: channel,
+        isPriority: isPriority,
+        payload: message.data['referenceId'],
+      );
+    } on PlatformException catch (error) {
+      if (error.code != 'invalid_sound') rethrow;
+      debugPrint(
+        'Son de notification Android indisponible, utilisation du canal '
+        'général: $error',
+      );
+      await _showAndroidNotification(
+        id: notificationId,
+        title: title,
+        body: body,
+        channel: _defaultChannel,
+        isPriority: isPriority,
+        payload: message.data['referenceId'],
+      );
+    }
+    await _rememberHandled(eventId);
+  }
+
+  static Future<void> _showAndroidNotification({
+    required int id,
+    required String? title,
+    required String? body,
+    required AndroidNotificationChannel channel,
+    required bool isPriority,
+    required String? payload,
+  }) async {
     await _plugin.show(
-      id: _notificationId(message),
+      id: id,
       title: title,
       body: body,
       notificationDetails: NotificationDetails(
@@ -178,9 +269,8 @@ class ForegroundNotificationService {
           enableVibration: true,
         ),
       ),
-      payload: message.data['referenceId'],
+      payload: payload,
     );
-    await _rememberHandled(eventId);
   }
 
   static Future<void> showMissedNotificationsSummary(int count) async {
@@ -211,6 +301,11 @@ class ForegroundNotificationService {
       ),
       payload: 'notifications',
     );
+  }
+
+  static Future<void> cancelMissedNotificationsSummary() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    await _plugin.cancel(id: _missedSummaryNotificationId);
   }
 
   static bool _isExpired(String? expiresAtEpochMs) {

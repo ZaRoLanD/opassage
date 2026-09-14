@@ -32,6 +32,27 @@
 				<string>com.googleusercontent.apps.387741011710-u3ua57j7deduuq5141mqnp8oa2nleqq7</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb1385592216481216</string>
+			</array>
+		</dict>
+	</array>
+	<key>FacebookAppID</key>
+	<string>1385592216481216</string>
+	<key>FacebookClientToken</key>
+	<string>4ce01f607173fb932974d3c3e3924f3d</string>
+	<key>FacebookDisplayName</key>
+	<string>O'Passage</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>fbapi</string>
+		<string>fb-messenger-share-api</string>
+		<string>fbauth2</string>
+		<string>fbshareextension</string>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>

@@ -22,13 +22,27 @@ class HoteAddRoomPage extends ConsumerStatefulWidget {
 }
 
 class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
+  static const _pricingTypeOrder = [
+    'REPOS',
+    'HALF_DAY',
+    'SHORT_STAY',
+    'LONG_STAY',
+  ];
+
   final _picker = ImagePicker();
   final _name = TextEditingController();
   final _description = TextEditingController();
   final _capacity = TextEditingController(text: '2');
+  final _numberOfPieces = TextEditingController(text: '1');
   final _quantity = TextEditingController(text: '1');
-  final _weekdayPrices = List.generate(4, (_) => TextEditingController());
-  final _weekendPrices = List.generate(4, (_) => TextEditingController());
+  final Map<String, List<TextEditingController>> _weekdayPrices = {
+    for (final type in _pricingTypeOrder)
+      type: List.generate(4, (_) => TextEditingController()),
+  };
+  final Map<String, List<TextEditingController>> _weekendPrices = {
+    for (final type in _pricingTypeOrder)
+      type: List.generate(4, (_) => TextEditingController()),
+  };
 
   final List<XFile> _photos = [];
   final Map<String, bool> _booleanFeatureValues = {};
@@ -39,7 +53,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   int _step = 0;
   int _reposHourCount = 4;
   int _longStayNightCount = 1;
-  String _pricingType = 'REPOS';
+  final Set<String> _pricingTypes = {'REPOS'};
   String? _selectedEstablishmentId;
   final bool _isExpress = false;
   bool _saving = false;
@@ -55,12 +69,17 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     _name.dispose();
     _description.dispose();
     _capacity.dispose();
+    _numberOfPieces.dispose();
     _quantity.dispose();
-    for (final controller in _weekdayPrices) {
-      controller.dispose();
+    for (final controllers in _weekdayPrices.values) {
+      for (final controller in controllers) {
+        controller.dispose();
+      }
     }
-    for (final controller in _weekendPrices) {
-      controller.dispose();
+    for (final controllers in _weekendPrices.values) {
+      for (final controller in controllers) {
+        controller.dispose();
+      }
     }
     for (final controller in _customFeatureValues.values) {
       controller.dispose();
@@ -171,6 +190,14 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                         ),
                       ],
                     ),
+                    if (establishment?.establishmentType ==
+                        'RESIDENCE_MEUBLEE') ...[
+                      const SizedBox(height: 12),
+                      _StepperInput(
+                        controller: _numberOfPieces,
+                        label: 'Nombre de pièces dans cet hébergement',
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     _SectionTitle(title: 'Ajouter une description'),
                     const SizedBox(height: 12),
@@ -181,26 +208,32 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                       maxLines: 7,
                     ),
                     const SizedBox(height: 24),
-                    _SectionTitle(title: 'Catégorie de commande'),
+                    _SectionTitle(
+                      title: 'Catégories de commande',
+                      subtitle:
+                          'Sélectionne tous les usages proposés par cette chambre',
+                    ),
                     const SizedBox(height: 12),
                     _PricingTypeSelect(
-                      value: _pricingType,
-                      onChanged: (value) => setState(() {
-                        _pricingType = value;
-                      }),
+                      values: _pricingTypes,
+                      onChanged: _setPricingTypeSelected,
                     ),
                     const SizedBox(height: 24),
                     _SectionTitle(title: 'Tarification'),
                     const SizedBox(height: 16),
-                    _PricingGrid(
-                      pricingType: _pricingType,
-                      reposHourCount: _reposHourCount,
-                      longStayNightCount: _longStayNightCount,
-                      weekdayPrices: _weekdayPrices,
-                      weekendPrices: _weekendPrices,
-                      onAddReposHour: _addReposHour,
-                      onAddLongStayNight: _addLongStayNight,
-                    ),
+                    for (final pricingType
+                        in _pricingTypeOrder.where(_pricingTypes.contains)) ...[
+                      _PricingGrid(
+                        pricingType: pricingType,
+                        reposHourCount: _reposHourCount,
+                        longStayNightCount: _longStayNightCount,
+                        weekdayPrices: _weekdayPrices[pricingType]!,
+                        weekendPrices: _weekendPrices[pricingType]!,
+                        onAddReposHour: _addReposHour,
+                        onAddLongStayNight: _addLongStayNight,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     const SizedBox(height: 20),
                     _SectionTitle(title: "Politique d'acces"),
                     const SizedBox(height: 12),
@@ -356,24 +389,36 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     setState(() => _photos.removeAt(index));
   }
 
+  void _setPricingTypeSelected(String pricingType, bool selected) {
+    setState(() {
+      if (selected) {
+        _pricingTypes.add(pricingType);
+      } else {
+        _pricingTypes.remove(pricingType);
+      }
+    });
+  }
+
   void _addReposHour() {
     setState(() {
       _reposHourCount += 1;
-      _ensurePricingControllers(_reposHourCount);
+      _ensurePricingControllers('REPOS', _reposHourCount);
     });
   }
 
   void _addLongStayNight() {
     setState(() {
       _longStayNightCount += 1;
-      _ensurePricingControllers(_longStayNightCount);
+      _ensurePricingControllers('LONG_STAY', _longStayNightCount);
     });
   }
 
-  void _ensurePricingControllers(int count) {
-    while (_weekdayPrices.length < count) {
-      _weekdayPrices.add(TextEditingController());
-      _weekendPrices.add(TextEditingController());
+  void _ensurePricingControllers(String pricingType, int count) {
+    final weekdayPrices = _weekdayPrices[pricingType]!;
+    final weekendPrices = _weekendPrices[pricingType]!;
+    while (weekdayPrices.length < count) {
+      weekdayPrices.add(TextEditingController());
+      weekendPrices.add(TextEditingController());
     }
   }
 
@@ -399,6 +444,12 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     final name = _name.text.trim();
     final capacity = int.tryParse(_capacity.text.trim());
     final quantity = int.tryParse(_quantity.text.trim());
+    final numberOfPieces = int.tryParse(_numberOfPieces.text.trim());
+    final selectedEstablishment = _selectedEstablishment(
+      _establishmentOptions(ref.read(hoteEstablishmentsProvider)),
+    );
+    final isResidence =
+        selectedEstablishment?.establishmentType == 'RESIDENCE_MEUBLEE';
     final pricings = _buildPricings();
 
     if (_selectedEstablishmentId == null) {
@@ -421,6 +472,13 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       ToastService.error(context, 'Le nombre doit etre au moins 1.');
       return false;
     }
+    if (isResidence && (numberOfPieces == null || numberOfPieces < 1)) {
+      ToastService.error(
+        context,
+        'Le nombre de pièces doit être au moins 1.',
+      );
+      return false;
+    }
     if (pricings.isEmpty) {
       ToastService.error(context, 'Renseigne au moins un tarif complet.');
       return false;
@@ -438,6 +496,12 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     final name = _name.text.trim();
     final capacity = int.tryParse(_capacity.text.trim());
     final quantity = int.tryParse(_quantity.text.trim());
+    final numberOfPieces = int.tryParse(_numberOfPieces.text.trim());
+    final selectedEstablishment = _selectedEstablishment(
+      _establishmentOptions(ref.read(hoteEstablishmentsProvider)),
+    );
+    final isResidence =
+        selectedEstablishment?.establishmentType == 'RESIDENCE_MEUBLEE';
     final pricings = _buildPricings();
 
     if (name.isEmpty) {
@@ -456,6 +520,13 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       ToastService.error(context, 'Le nombre doit etre au moins 1.');
       return;
     }
+    if (isResidence && (numberOfPieces == null || numberOfPieces < 1)) {
+      ToastService.error(
+        context,
+        'Le nombre de pièces doit être au moins 1.',
+      );
+      return;
+    }
     if (pricings.isEmpty) {
       ToastService.error(context, 'Renseigne au moins un tarif complet.');
       return;
@@ -469,6 +540,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           'name': name,
           'description': _emptyToNull(_description.text),
           'capacity': capacity,
+          if (isResidence) 'numberOfPieces': numberOfPieces,
           'quantity': quantity,
           'isExpress': _isExpress,
           'accessBeforeMinutes': _accessBeforeMinutes,
@@ -553,17 +625,28 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   List<Map<String, dynamic>> _buildPricings() {
     final pricings = <Map<String, dynamic>>[];
 
-    if (_pricingType == 'HALF_DAY') {
+    if (_pricingTypes.isEmpty) return const [];
+    for (final pricingType in _pricingTypeOrder.where(_pricingTypes.contains)) {
+      final categoryPricings = _buildPricingsForType(pricingType);
+      if (categoryPricings.isEmpty) return const [];
+      pricings.addAll(categoryPricings);
+    }
+    return pricings;
+  }
+
+  List<Map<String, dynamic>> _buildPricingsForType(String pricingType) {
+    final pricings = <Map<String, dynamic>>[];
+    final weekdayPrices = _weekdayPrices[pricingType]!;
+    final weekendPrices = _weekendPrices[pricingType]!;
+
+    if (pricingType == 'HALF_DAY') {
       const slots = [
         {'startTime': '08:00:00', 'endTime': '14:00:00'},
         {'startTime': '14:00:00', 'endTime': '20:00:00'},
       ];
       for (var index = 0; index < slots.length; index++) {
-        final weekday = _parsePrice(_weekdayPrices[index].text);
-        final weekend = _parsePrice(_weekendPrices[index].text);
-        final bothEmpty = _weekdayPrices[index].text.trim().isEmpty &&
-            _weekendPrices[index].text.trim().isEmpty;
-        if (bothEmpty) continue;
+        final weekday = _parsePrice(weekdayPrices[index].text);
+        final weekend = _parsePrice(weekendPrices[index].text);
         if (weekday == null ||
             weekend == null ||
             weekday <= 0 ||
@@ -582,9 +665,9 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       return pricings;
     }
 
-    if (_pricingType == 'SHORT_STAY') {
-      final weekday = _parsePrice(_weekdayPrices.first.text);
-      final weekend = _parsePrice(_weekendPrices.first.text);
+    if (pricingType == 'SHORT_STAY') {
+      final weekday = _parsePrice(weekdayPrices.first.text);
+      final weekend = _parsePrice(weekendPrices.first.text);
       if (weekday == null || weekend == null || weekday <= 0 || weekend <= 0) {
         return const [];
       }
@@ -599,19 +682,19 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     }
 
     final rowCount =
-        _pricingType == 'LONG_STAY' ? _longStayNightCount : _reposHourCount;
+        pricingType == 'LONG_STAY' ? _longStayNightCount : _reposHourCount;
     for (var index = 0; index < rowCount; index++) {
-      final weekday = _parsePrice(_weekdayPrices[index].text);
-      final weekend = _parsePrice(_weekendPrices[index].text);
-      final bothEmpty = _weekdayPrices[index].text.trim().isEmpty &&
-          _weekendPrices[index].text.trim().isEmpty;
+      final weekday = _parsePrice(weekdayPrices[index].text);
+      final weekend = _parsePrice(weekendPrices[index].text);
+      final bothEmpty = weekdayPrices[index].text.trim().isEmpty &&
+          weekendPrices[index].text.trim().isEmpty;
       if (bothEmpty) continue;
       if (weekday == null || weekend == null || weekday <= 0 || weekend <= 0) {
         return const [];
       }
       pricings.add({
-        'pricingType': _pricingType,
-        'durationValue': _pricingType == 'LONG_STAY' ? index + 2 : index + 1,
+        'pricingType': pricingType,
+        'durationValue': pricingType == 'LONG_STAY' ? index + 2 : index + 1,
         'weekdayPrice': weekday,
         'weekendPrice': weekend,
       });
@@ -1099,41 +1182,53 @@ class _StepperInput extends StatelessWidget {
 }
 
 class _PricingTypeSelect extends StatelessWidget {
-  final String value;
-  final ValueChanged<String> onChanged;
+  final Set<String> values;
+  final void Function(String pricingType, bool selected) onChanged;
 
   const _PricingTypeSelect({
-    required this.value,
+    required this.values,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      decoration: _inputDecoration(hint: 'selectionner'),
-      isExpanded: true,
-      items: const [
-        DropdownMenuItem(
-          value: 'REPOS',
-          child: Text('Repos/Dayuse - tarif par heure'),
-        ),
-        DropdownMenuItem(
-          value: 'HALF_DAY',
-          child: Text('Demi-journee - creneaux 8H-14H / 14H-20H'),
-        ),
-        DropdownMenuItem(
-          value: 'SHORT_STAY',
-          child: Text('Sejour/nuit - tarif par nuit'),
-        ),
-        DropdownMenuItem(
-          value: 'LONG_STAY',
-          child: Text('Long sejour - plusieurs nuits'),
-        ),
-      ],
-      onChanged: (next) {
-        if (next != null) onChanged(next);
-      },
+    const options = [
+      ('REPOS', 'Repos/Dayuse', 'Tarif par heure'),
+      ('HALF_DAY', 'Demi-journée', 'Créneaux 8H-14H / 14H-20H'),
+      ('SHORT_STAY', 'Court séjour', 'Tarif pour une nuit'),
+      ('LONG_STAY', 'Long séjour', 'Tarifs pour plusieurs nuits'),
+    ];
+
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: Color(0xFFE5E0EA)),
+      ),
+      child: Column(
+        children: [
+          for (var index = 0; index < options.length; index++) ...[
+            CheckboxListTile(
+              key: ValueKey('pricing-type-${options[index].$1}'),
+              value: values.contains(options[index].$1),
+              onChanged: (selected) =>
+                  onChanged(options[index].$1, selected ?? false),
+              activeColor: AppColors.primary,
+              checkColor: AppColors.accent,
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              title: Text(
+                options[index].$2,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(options[index].$3),
+            ),
+            if (index != options.length - 1)
+              const Divider(height: 1, indent: 52),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1170,7 +1265,23 @@ class _PricingGrid extends StatelessWidget {
     };
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          switch (pricingType) {
+            'REPOS' => 'Tarifs Repos/Dayuse',
+            'HALF_DAY' => 'Tarifs Demi-journée',
+            'SHORT_STAY' => 'Tarifs Court séjour',
+            'LONG_STAY' => 'Tarifs Long séjour',
+            _ => 'Tarifs',
+          },
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

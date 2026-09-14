@@ -38,6 +38,7 @@ class HomeRepository {
               establishmentName: dto.establishmentName,
               establishmentType: dto.establishmentType,
               establishmentTotalRooms: dto.establishmentTotalRooms,
+              numberOfPieces: dto.numberOfPieces,
               city: dto.city,
               neighborhood: dto.neighborhood,
               coverPhotoUrl: dto.coverPhotoUrl,
@@ -47,6 +48,18 @@ class HomeRepository {
               endTime: dto.endTime,
               weekdayPrice: dto.weekdayPrice,
               weekendPrice: dto.weekendPrice,
+              pricings: dto.pricings
+                  .map(
+                    (pricing) => HomeRoomPricing(
+                      pricingType: pricing.pricingType,
+                      durationValue: pricing.durationValue,
+                      startTime: pricing.startTime,
+                      endTime: pricing.endTime,
+                      weekdayPrice: pricing.weekdayPrice,
+                      weekendPrice: pricing.weekendPrice,
+                    ),
+                  )
+                  .toList(growable: false),
               isExpress: dto.isExpress,
               capacity: dto.capacity,
               establishmentLatitude: dto.establishmentLatitude,
@@ -117,6 +130,7 @@ class HomeRepository {
       establishmentName: json['establishmentName']?.toString() ?? '',
       establishmentType: json['establishmentType']?.toString() ?? 'HOTEL',
       establishmentTotalRooms: _asInt(json['establishmentTotalRooms']),
+      numberOfPieces: _asInt(json['numberOfPieces']),
       city: json['city']?.toString() ?? '',
       neighborhood: json['neighborhood']?.toString() ?? '',
       coverPhotoUrl: json['roomCoverPhotoUrl']?.toString(),

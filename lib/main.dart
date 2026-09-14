@@ -27,6 +27,8 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (message.notification == null) {
     await ForegroundNotificationService.initializeForBackground();
     await ForegroundNotificationService.showRemoteMessage(message);
+  } else {
+    await ForegroundNotificationService.markSystemDisplayedMessage(message);
   }
 }
 

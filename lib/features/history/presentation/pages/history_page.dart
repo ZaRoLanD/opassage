@@ -7,6 +7,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/booking/presentation/utils/reservation_period_format.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/core/widgets/skeleton.dart';
@@ -592,8 +593,8 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.schedule_outlined,
-                    label: 'PÉRIODE',
-                    value: _timeRangeLabel(reservation),
+                    label: 'DURÉE',
+                    value: reservationDurationLabel(reservation),
                     labelColor: labelColor,
                     valueColor: valueColor,
                   ),
@@ -614,8 +615,16 @@ class _ReservationCardContent extends StatelessWidget {
                   const SizedBox(height: 18),
                   _InfoBlock(
                     icon: Icons.event_available_outlined,
-                    label: 'DATE DÉBUT DE COMMANDE',
-                    value: _shortDateLabel(reservation.checkInAt),
+                    label: 'ARRIVÉE',
+                    value: reservationDateTimeLabel(reservation.checkInAt),
+                    labelColor: labelColor,
+                    valueColor: valueColor,
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoBlock(
+                    icon: Icons.event_busy_outlined,
+                    label: 'DÉPART',
+                    value: reservationDateTimeLabel(reservation.checkOutAt),
                     labelColor: labelColor,
                     valueColor: valueColor,
                   ),
@@ -965,12 +974,6 @@ String _categoryLabel(Reservation reservation) {
     default:
       return 'Réservation';
   }
-}
-
-String _timeRangeLabel(Reservation reservation) {
-  final start = DateFormat('HH:mm').format(reservation.checkInAt);
-  final end = DateFormat('HH:mm').format(reservation.checkOutAt);
-  return 'De $start à $end';
 }
 
 String _dateLabel(DateTime date) {

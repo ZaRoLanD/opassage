@@ -64,6 +64,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
         _isInitialized = true;
       });
       _mapController.move(_center, _zoom);
+      _fitMapToEstablishments(searchState.establishments);
       return;
     }
 
@@ -85,6 +86,49 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     if (gps != null) {
       ref.read(searchNotifierProvider.notifier).searchNearMe(gps);
     }
+  }
+
+  void _fitMapToEstablishments(
+    List<MapEstablishment> establishments,
+  ) {
+    final coordinates = <LatLng>[];
+    for (final establishment in establishments) {
+      if (!establishment.hasCoordinates) continue;
+      final coordinate = LatLng(
+        establishment.latitude!,
+        establishment.longitude!,
+      );
+      if (!coordinates.contains(coordinate)) {
+        coordinates.add(coordinate);
+      }
+    }
+    if (coordinates.isEmpty) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isInitialized) return;
+
+      if (coordinates.length == 1) {
+        _mapController.move(coordinates.single, 15.0);
+        return;
+      }
+
+      final screenWidth = MediaQuery.sizeOf(context).width;
+      final horizontalPadding =
+          (screenWidth * .22).clamp(52.0, 96.0).toDouble();
+      _mapController.fitCamera(
+        CameraFit.coordinates(
+          coordinates: coordinates,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            150,
+            horizontalPadding,
+            110,
+          ),
+          maxZoom: 15,
+          minZoom: 3,
+        ),
+      );
+    });
   }
 
   Future<void> _goToMyPosition() async {
@@ -248,6 +292,11 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
           _locationService.saveLastLocation(center, 13.0);
         }
       },
+    );
+
+    ref.listen<List<MapEstablishment>>(
+      searchNotifierProvider.select((s) => s.establishments),
+      (_, establishments) => _fitMapToEstablishments(establishments),
     );
 
     final bottomOffset =

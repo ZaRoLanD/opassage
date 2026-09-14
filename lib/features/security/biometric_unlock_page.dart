@@ -9,8 +9,9 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 
 /// Verrou local présenté à chaque nouvelle ouverture d'une session existante.
-/// L'empreinte est proposée en priorité lorsqu'elle a été activée. Le code de
-/// sécurité est toujours vérifié par le backend et n'est jamais stocké ici.
+/// Le verrouillage du téléphone est proposé en priorité lorsqu'il a été activé
+/// (empreinte, visage, PIN, schéma ou mot de passe local). Le code de sécurité
+/// O'Passage reste vérifié par le backend et n'est jamais stocké ici.
 class BiometricUnlockPage extends ConsumerStatefulWidget {
   const BiometricUnlockPage({super.key});
 
@@ -63,7 +64,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
       _openHome();
     } else {
       setState(() => _error =
-          'Empreinte non reconnue ou vérification annulée. Utilise ton code.');
+          'Vérification du téléphone annulée ou indisponible. Utilise ton code.');
     }
   }
 
@@ -224,7 +225,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Entre ton code de sécurité pour te connecter',
+                        'Déverrouille avec ton téléphone ou entre ton code de sécurité',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.accent, fontSize: 15),
                       ),

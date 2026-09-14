@@ -5,6 +5,7 @@ class RoomDetail {
   final String id;
   final String establishmentId;
   final String? establishmentName;
+  final String? establishmentType;
   final String? establishmentDescription;
   final String? city;
   final String? neighborhood;
@@ -13,6 +14,7 @@ class RoomDetail {
   final String name;
   final String? description;
   final int capacity;
+  final int? numberOfPieces;
   final int quantity;
   final bool isExpress;
   final bool isAvailable;
@@ -27,6 +29,7 @@ class RoomDetail {
     required this.id,
     required this.establishmentId,
     this.establishmentName,
+    this.establishmentType,
     this.establishmentDescription,
     this.city,
     this.neighborhood,
@@ -35,6 +38,7 @@ class RoomDetail {
     required this.name,
     this.description,
     this.capacity = 1,
+    this.numberOfPieces,
     this.quantity = 1,
     this.isExpress = false,
     this.isAvailable = true,

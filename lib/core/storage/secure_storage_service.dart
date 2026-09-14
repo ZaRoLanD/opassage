@@ -57,8 +57,10 @@ class SecureStorageService {
   }
 
   Future<bool> hasSession() async {
-    final token = await getAccessToken();
-    return token != null && token.isNotEmpty;
+    final accessToken = await getAccessToken();
+    if (accessToken != null && accessToken.isNotEmpty) return true;
+    final refreshToken = await getRefreshToken();
+    return refreshToken != null && refreshToken.isNotEmpty;
   }
 
   Future<bool> hasRefreshToken() async {

@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,11 @@ import 'package:opassage/features/auth/presentation/pages/register_role_page.dar
 import 'package:opassage/features/auth/domain/models/registration_draft.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setupFirebaseCoreMocks();
+
+  setUpAll(Firebase.initializeApp);
+
   Future<void> useSmallPhone(WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -38,7 +45,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('Retrouve ton compte'), findsOneWidget);
+    expect(find.text('Bienvenue,'), findsOneWidget);
+    expect(find.text('S’inscrire'), findsOneWidget);
     expect(find.text('Suivant'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

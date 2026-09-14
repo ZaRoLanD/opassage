@@ -3,6 +3,7 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/auth/session_manager.dart';
 import 'package:opassage/features/auth/data/datasource/auth_remote_datasource.dart';
 import 'package:opassage/features/auth/data/repository/auth_repository.dart';
+import 'package:opassage/features/auth/data/service/facebook_auth_service.dart';
 import 'package:opassage/features/auth/data/service/firebase_phone_auth_service.dart';
 import 'package:opassage/features/auth/data/service/firebase_identity_service.dart';
 import 'package:opassage/features/auth/data/service/google_auth_service.dart';
@@ -29,6 +30,10 @@ final googleAuthServiceProvider = Provider<GoogleAuthService>((ref) {
   return GoogleAuthService();
 });
 
+final facebookAuthServiceProvider = Provider<FacebookAuthService>((ref) {
+  return FacebookAuthService();
+});
+
 final pendingOtpServiceProvider = Provider<PendingOtpService>((ref) {
   return PendingOtpService(ref.watch(secureStorageProvider));
 });
@@ -49,6 +54,7 @@ final authNotifierProvider =
     repository: ref.watch(authRepositoryProvider),
     sessionManager: ref.watch(sessionManagerProvider),
     googleAuthService: ref.watch(googleAuthServiceProvider),
+    facebookAuthService: ref.watch(facebookAuthServiceProvider),
     firebaseIdentityService: ref.watch(firebaseIdentityServiceProvider),
     pushNotifications: ref.watch(pushNotificationServiceProvider),
   );
@@ -60,6 +66,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _repository;
   final SessionManager _sessionManager;
   final GoogleAuthService _googleAuthService;
+  final FacebookAuthService _facebookAuthService;
   final FirebaseIdentityService _firebaseIdentityService;
   final PushNotificationService _pushNotifications;
 
@@ -67,11 +74,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required AuthRepository repository,
     required SessionManager sessionManager,
     required GoogleAuthService googleAuthService,
+    required FacebookAuthService facebookAuthService,
     required FirebaseIdentityService firebaseIdentityService,
     required PushNotificationService pushNotifications,
   })  : _repository = repository,
         _sessionManager = sessionManager,
         _googleAuthService = googleAuthService,
+        _facebookAuthService = facebookAuthService,
         _firebaseIdentityService = firebaseIdentityService,
         _pushNotifications = pushNotifications,
         super(const AuthState.initial());
@@ -148,6 +157,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
 
       final (session, failure) = await _repository.loginWithGoogle(
+        firebaseIdToken: firebaseIdToken,
+      );
+
+      if (failure != null) {
+        state = AuthState.failure(failure.message);
+        return;
+      }
+
+      state = AuthState.authenticated(session!.user);
+      await _pushNotifications.registerCurrentDevice();
+    } catch (e) {
+      state = AuthState.failure(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    }
+  }
+
+  Future<void> loginWithFacebook() async {
+    state = const AuthState.loading();
+
+    try {
+      final firebaseIdToken =
+          await _facebookAuthService.signInAndGetFirebaseIdToken();
+      if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+        state = const AuthState.initial();
+        return;
+      }
+
+      final (session, failure) = await _repository.loginWithFacebook(
         firebaseIdToken: firebaseIdToken,
       );
 
@@ -340,9 +378,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     try {
       await _googleAuthService.signOut();
-      await _firebaseIdentityService.signOut();
     } catch (_) {
       // La session O'Passage doit rester fermable même si Google est indisponible.
+    }
+    try {
+      await _facebookAuthService.signOut();
+    } catch (_) {
+      // La session O'Passage doit rester fermable même si Facebook est indisponible.
+    }
+    try {
+      await _firebaseIdentityService.signOut();
+    } catch (_) {
+      // La déconnexion locale reste prioritaire si Firebase est indisponible.
     }
     await _repository.logout();
     state = const AuthState.unauthenticated();

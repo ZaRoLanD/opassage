@@ -68,6 +68,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   late final TextEditingController _name;
   late final TextEditingController _description;
   late final TextEditingController _capacity;
+  late final TextEditingController _numberOfPieces;
   late final TextEditingController _quantity;
   late final List<_PricingControllers> _pricings;
   late int _accessBeforeMinutes;
@@ -90,6 +91,9 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     _name = TextEditingController(text: room.name);
     _description = TextEditingController(text: room.description ?? '');
     _capacity = TextEditingController(text: room.capacity.toString());
+    _numberOfPieces = TextEditingController(
+      text: room.numberOfPieces?.toString() ?? '1',
+    );
     _quantity = TextEditingController(text: room.quantity.toString());
     _pricings = room.sortedPricings
         .map(
@@ -118,6 +122,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     _name.dispose();
     _description.dispose();
     _capacity.dispose();
+    _numberOfPieces.dispose();
     _quantity.dispose();
     for (final pricing in _pricings) {
       pricing.dispose();
@@ -167,6 +172,13 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                   ),
                 ],
               ),
+              if (widget.room.establishmentType == 'RESIDENCE_MEUBLEE') ...[
+                const SizedBox(height: 14),
+                _NumberField(
+                  controller: _numberOfPieces,
+                  label: 'Nombre de pièces dans cet hébergement',
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -378,6 +390,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     if (!_formKey.currentState!.validate()) return;
 
     final capacity = int.parse(_capacity.text);
+    final numberOfPieces = int.parse(_numberOfPieces.text);
     final quantity = int.parse(_quantity.text);
     setState(() => _saving = true);
 
@@ -386,6 +399,8 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
         'name': _name.text.trim(),
         'description': _emptyToNull(_description.text),
         'capacity': capacity,
+        if (widget.room.establishmentType == 'RESIDENCE_MEUBLEE')
+          'numberOfPieces': numberOfPieces,
         'quantity': quantity,
         'isExpress': _isExpress,
         'accessBeforeMinutes': _accessBeforeMinutes,

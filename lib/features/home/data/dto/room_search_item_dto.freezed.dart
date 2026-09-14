@@ -26,6 +26,7 @@ mixin _$RoomSearchItemDto {
   String get establishmentName => throw _privateConstructorUsedError;
   String get establishmentType => throw _privateConstructorUsedError;
   int? get establishmentTotalRooms => throw _privateConstructorUsedError;
+  int? get numberOfPieces => throw _privateConstructorUsedError;
   String get city => throw _privateConstructorUsedError;
   String get neighborhood => throw _privateConstructorUsedError;
   String? get coverPhotoUrl => throw _privateConstructorUsedError;
@@ -36,6 +37,7 @@ mixin _$RoomSearchItemDto {
   String? get endTime => throw _privateConstructorUsedError;
   double? get weekdayPrice => throw _privateConstructorUsedError;
   double? get weekendPrice => throw _privateConstructorUsedError;
+  List<RoomSearchPricingDto> get pricings => throw _privateConstructorUsedError;
   bool get isExpress => throw _privateConstructorUsedError;
   int get capacity =>
       throw _privateConstructorUsedError; // L'API renvoie "latitude"/"longitude" au niveau chambre
@@ -68,6 +70,7 @@ abstract class $RoomSearchItemDtoCopyWith<$Res> {
       String establishmentName,
       String establishmentType,
       int? establishmentTotalRooms,
+      int? numberOfPieces,
       String city,
       String neighborhood,
       String? coverPhotoUrl,
@@ -78,6 +81,7 @@ abstract class $RoomSearchItemDtoCopyWith<$Res> {
       String? endTime,
       double? weekdayPrice,
       double? weekendPrice,
+      List<RoomSearchPricingDto> pricings,
       bool isExpress,
       int capacity,
       @JsonKey(name: 'latitude') double? establishmentLatitude,
@@ -105,6 +109,7 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
     Object? establishmentName = null,
     Object? establishmentType = null,
     Object? establishmentTotalRooms = freezed,
+    Object? numberOfPieces = freezed,
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
@@ -115,6 +120,7 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
     Object? endTime = freezed,
     Object? weekdayPrice = freezed,
     Object? weekendPrice = freezed,
+    Object? pricings = null,
     Object? isExpress = null,
     Object? capacity = null,
     Object? establishmentLatitude = freezed,
@@ -144,6 +150,10 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
       establishmentTotalRooms: freezed == establishmentTotalRooms
           ? _value.establishmentTotalRooms
           : establishmentTotalRooms // ignore: cast_nullable_to_non_nullable
+              as int?,
+      numberOfPieces: freezed == numberOfPieces
+          ? _value.numberOfPieces
+          : numberOfPieces // ignore: cast_nullable_to_non_nullable
               as int?,
       city: null == city
           ? _value.city
@@ -185,6 +195,10 @@ class _$RoomSearchItemDtoCopyWithImpl<$Res, $Val extends RoomSearchItemDto>
           ? _value.weekendPrice
           : weekendPrice // ignore: cast_nullable_to_non_nullable
               as double?,
+      pricings: null == pricings
+          ? _value.pricings
+          : pricings // ignore: cast_nullable_to_non_nullable
+              as List<RoomSearchPricingDto>,
       isExpress: null == isExpress
           ? _value.isExpress
           : isExpress // ignore: cast_nullable_to_non_nullable
@@ -220,6 +234,7 @@ abstract class _$$RoomSearchItemDtoImplCopyWith<$Res>
       String establishmentName,
       String establishmentType,
       int? establishmentTotalRooms,
+      int? numberOfPieces,
       String city,
       String neighborhood,
       String? coverPhotoUrl,
@@ -230,6 +245,7 @@ abstract class _$$RoomSearchItemDtoImplCopyWith<$Res>
       String? endTime,
       double? weekdayPrice,
       double? weekendPrice,
+      List<RoomSearchPricingDto> pricings,
       bool isExpress,
       int capacity,
       @JsonKey(name: 'latitude') double? establishmentLatitude,
@@ -255,6 +271,7 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
     Object? establishmentName = null,
     Object? establishmentType = null,
     Object? establishmentTotalRooms = freezed,
+    Object? numberOfPieces = freezed,
     Object? city = null,
     Object? neighborhood = null,
     Object? coverPhotoUrl = freezed,
@@ -265,6 +282,7 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
     Object? endTime = freezed,
     Object? weekdayPrice = freezed,
     Object? weekendPrice = freezed,
+    Object? pricings = null,
     Object? isExpress = null,
     Object? capacity = null,
     Object? establishmentLatitude = freezed,
@@ -294,6 +312,10 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
       establishmentTotalRooms: freezed == establishmentTotalRooms
           ? _value.establishmentTotalRooms
           : establishmentTotalRooms // ignore: cast_nullable_to_non_nullable
+              as int?,
+      numberOfPieces: freezed == numberOfPieces
+          ? _value.numberOfPieces
+          : numberOfPieces // ignore: cast_nullable_to_non_nullable
               as int?,
       city: null == city
           ? _value.city
@@ -335,6 +357,10 @@ class __$$RoomSearchItemDtoImplCopyWithImpl<$Res>
           ? _value.weekendPrice
           : weekendPrice // ignore: cast_nullable_to_non_nullable
               as double?,
+      pricings: null == pricings
+          ? _value._pricings
+          : pricings // ignore: cast_nullable_to_non_nullable
+              as List<RoomSearchPricingDto>,
       isExpress: null == isExpress
           ? _value.isExpress
           : isExpress // ignore: cast_nullable_to_non_nullable
@@ -365,6 +391,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       required this.establishmentName,
       required this.establishmentType,
       this.establishmentTotalRooms,
+      this.numberOfPieces,
       required this.city,
       required this.neighborhood,
       this.coverPhotoUrl,
@@ -375,10 +402,12 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
       this.endTime,
       this.weekdayPrice,
       this.weekendPrice,
+      final List<RoomSearchPricingDto> pricings = const [],
       this.isExpress = false,
       this.capacity = 1,
       @JsonKey(name: 'latitude') this.establishmentLatitude,
-      @JsonKey(name: 'longitude') this.establishmentLongitude});
+      @JsonKey(name: 'longitude') this.establishmentLongitude})
+      : _pricings = pricings;
 
   factory _$RoomSearchItemDtoImpl.fromJson(Map<String, dynamic> json) =>
       _$$RoomSearchItemDtoImplFromJson(json);
@@ -395,6 +424,8 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
   final String establishmentType;
   @override
   final int? establishmentTotalRooms;
+  @override
+  final int? numberOfPieces;
   @override
   final String city;
   @override
@@ -415,6 +446,14 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
   final double? weekdayPrice;
   @override
   final double? weekendPrice;
+  final List<RoomSearchPricingDto> _pricings;
+  @override
+  @JsonKey()
+  List<RoomSearchPricingDto> get pricings {
+    if (_pricings is EqualUnmodifiableListView) return _pricings;
+    return EqualUnmodifiableListView(_pricings);
+  }
+
   @override
   @JsonKey()
   final bool isExpress;
@@ -432,7 +471,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
 
   @override
   String toString() {
-    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, establishmentTotalRooms: $establishmentTotalRooms, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, establishmentCoverPhotoUrl: $establishmentCoverPhotoUrl, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
+    return 'RoomSearchItemDto(roomId: $roomId, roomName: $roomName, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, establishmentTotalRooms: $establishmentTotalRooms, numberOfPieces: $numberOfPieces, city: $city, neighborhood: $neighborhood, coverPhotoUrl: $coverPhotoUrl, establishmentCoverPhotoUrl: $establishmentCoverPhotoUrl, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, pricings: $pricings, isExpress: $isExpress, capacity: $capacity, establishmentLatitude: $establishmentLatitude, establishmentLongitude: $establishmentLongitude)';
   }
 
   @override
@@ -452,6 +491,8 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
             (identical(
                     other.establishmentTotalRooms, establishmentTotalRooms) ||
                 other.establishmentTotalRooms == establishmentTotalRooms) &&
+            (identical(other.numberOfPieces, numberOfPieces) ||
+                other.numberOfPieces == numberOfPieces) &&
             (identical(other.city, city) || other.city == city) &&
             (identical(other.neighborhood, neighborhood) ||
                 other.neighborhood == neighborhood) &&
@@ -472,6 +513,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
                 other.weekdayPrice == weekdayPrice) &&
             (identical(other.weekendPrice, weekendPrice) ||
                 other.weekendPrice == weekendPrice) &&
+            const DeepCollectionEquality().equals(other._pricings, _pricings) &&
             (identical(other.isExpress, isExpress) ||
                 other.isExpress == isExpress) &&
             (identical(other.capacity, capacity) ||
@@ -492,6 +534,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
         establishmentName,
         establishmentType,
         establishmentTotalRooms,
+        numberOfPieces,
         city,
         neighborhood,
         coverPhotoUrl,
@@ -502,6 +545,7 @@ class _$RoomSearchItemDtoImpl implements _RoomSearchItemDto {
         endTime,
         weekdayPrice,
         weekendPrice,
+        const DeepCollectionEquality().hash(_pricings),
         isExpress,
         capacity,
         establishmentLatitude,
@@ -533,6 +577,7 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
           required final String establishmentName,
           required final String establishmentType,
           final int? establishmentTotalRooms,
+          final int? numberOfPieces,
           required final String city,
           required final String neighborhood,
           final String? coverPhotoUrl,
@@ -543,6 +588,7 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
           final String? endTime,
           final double? weekdayPrice,
           final double? weekendPrice,
+          final List<RoomSearchPricingDto> pricings,
           final bool isExpress,
           final int capacity,
           @JsonKey(name: 'latitude') final double? establishmentLatitude,
@@ -565,6 +611,8 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   @override
   int? get establishmentTotalRooms;
   @override
+  int? get numberOfPieces;
+  @override
   String get city;
   @override
   String get neighborhood;
@@ -584,6 +632,8 @@ abstract class _RoomSearchItemDto implements RoomSearchItemDto {
   double? get weekdayPrice;
   @override
   double? get weekendPrice;
+  @override
+  List<RoomSearchPricingDto> get pricings;
   @override
   bool get isExpress;
   @override

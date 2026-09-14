@@ -40,27 +40,50 @@ class AuthInterceptor extends Interceptor {
       return;
     }
 
+    String? newAccessToken;
     try {
       _refreshFuture ??= _refreshAccessToken();
-      final newAccessToken = await _refreshFuture;
-
-      if (newAccessToken == null) {
+      newAccessToken = await _refreshFuture;
+    } on DioException catch (refreshError) {
+      if (_isDefinitiveRefreshRejection(refreshError)) {
         await _sessionManager.closeSession();
-        handler.next(_toApiException(err));
-        return;
       }
+      // Une coupure réseau, un timeout ou une erreur serveur temporaire ne doit
+      // pas déconnecter l'utilisateur. Le prochain appel pourra retenter le
+      // rafraîchissement avec le même refresh token.
+      handler.next(_toApiException(refreshError));
+      return;
+    } catch (_) {
+      handler.next(_toApiException(err));
+      return;
+    } finally {
+      _refreshFuture = null;
+    }
 
+    if (newAccessToken == null) {
+      await _sessionManager.closeSession();
+      handler.next(_toApiException(err));
+      return;
+    }
+
+    try {
       final retryOptions = err.requestOptions;
       retryOptions.headers['Authorization'] = 'Bearer $newAccessToken';
 
       final retryResponse = await _refreshDio.fetch(retryOptions);
       handler.resolve(retryResponse);
+    } on DioException catch (retryError) {
+      // Le refresh a réussi : un échec de la requête rejouée n'invalide pas la
+      // nouvelle session et ne doit pas supprimer ses jetons.
+      handler.next(_toApiException(retryError));
     } catch (_) {
-      await _sessionManager.closeSession();
       handler.next(_toApiException(err));
-    } finally {
-      _refreshFuture = null;
     }
+  }
+
+  bool _isDefinitiveRefreshRejection(DioException error) {
+    final statusCode = error.response?.statusCode;
+    return statusCode == 400 || statusCode == 401 || statusCode == 403;
   }
 
   Future<String?> _refreshAccessToken() async {

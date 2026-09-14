@@ -47,7 +47,19 @@ String durationLabel(HostReservation r) {
   final start = r.checkInAt;
   final end = r.checkOutAt;
   if (start == null || end == null) return '';
+
   final diff = end.difference(start);
+  final pricingType = r.pricingType?.toUpperCase();
+  final isStay = pricingType == 'SHORT_STAY' || pricingType == 'LONG_STAY';
+
+  if (isStay) {
+    final startDate = DateTime.utc(start.year, start.month, start.day);
+    final endDate = DateTime.utc(end.year, end.month, end.day);
+    final calendarNights = endDate.difference(startDate).inDays;
+    final nights = calendarNights < 1 ? 1 : calendarNights;
+    return '($nights nuitée${nights > 1 ? 's' : ''})';
+  }
+
   if (diff.inHours < 24) return '(${diff.inHours} h)';
   final days = diff.inDays;
   return '($days jour${days > 1 ? 's' : ''})';

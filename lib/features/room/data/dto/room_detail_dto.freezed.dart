@@ -23,6 +23,7 @@ mixin _$RoomDetailDto {
   String get id => throw _privateConstructorUsedError;
   String get establishmentId => throw _privateConstructorUsedError;
   String? get establishmentName => throw _privateConstructorUsedError;
+  String? get establishmentType => throw _privateConstructorUsedError;
   String? get establishmentDescription => throw _privateConstructorUsedError;
   String? get city => throw _privateConstructorUsedError;
   String? get neighborhood => throw _privateConstructorUsedError;
@@ -31,6 +32,7 @@ mixin _$RoomDetailDto {
   String get name => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
   int get capacity => throw _privateConstructorUsedError;
+  int? get numberOfPieces => throw _privateConstructorUsedError;
   int get quantity => throw _privateConstructorUsedError;
   bool get isExpress => throw _privateConstructorUsedError;
   bool get isAvailable => throw _privateConstructorUsedError;
@@ -62,6 +64,7 @@ abstract class $RoomDetailDtoCopyWith<$Res> {
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? establishmentType,
       String? establishmentDescription,
       String? city,
       String? neighborhood,
@@ -70,6 +73,7 @@ abstract class $RoomDetailDtoCopyWith<$Res> {
       String name,
       String? description,
       int capacity,
+      int? numberOfPieces,
       int quantity,
       bool isExpress,
       bool isAvailable,
@@ -99,6 +103,7 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? establishmentType = freezed,
     Object? establishmentDescription = freezed,
     Object? city = freezed,
     Object? neighborhood = freezed,
@@ -107,6 +112,7 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
     Object? name = null,
     Object? description = freezed,
     Object? capacity = null,
+    Object? numberOfPieces = freezed,
     Object? quantity = null,
     Object? isExpress = null,
     Object? isAvailable = null,
@@ -129,6 +135,10 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
       establishmentName: freezed == establishmentName
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      establishmentType: freezed == establishmentType
+          ? _value.establishmentType
+          : establishmentType // ignore: cast_nullable_to_non_nullable
               as String?,
       establishmentDescription: freezed == establishmentDescription
           ? _value.establishmentDescription
@@ -162,6 +172,10 @@ class _$RoomDetailDtoCopyWithImpl<$Res, $Val extends RoomDetailDto>
           ? _value.capacity
           : capacity // ignore: cast_nullable_to_non_nullable
               as int,
+      numberOfPieces: freezed == numberOfPieces
+          ? _value.numberOfPieces
+          : numberOfPieces // ignore: cast_nullable_to_non_nullable
+              as int?,
       quantity: null == quantity
           ? _value.quantity
           : quantity // ignore: cast_nullable_to_non_nullable
@@ -214,6 +228,7 @@ abstract class _$$RoomDetailDtoImplCopyWith<$Res>
       {String id,
       String establishmentId,
       String? establishmentName,
+      String? establishmentType,
       String? establishmentDescription,
       String? city,
       String? neighborhood,
@@ -222,6 +237,7 @@ abstract class _$$RoomDetailDtoImplCopyWith<$Res>
       String name,
       String? description,
       int capacity,
+      int? numberOfPieces,
       int quantity,
       bool isExpress,
       bool isAvailable,
@@ -249,6 +265,7 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? establishmentId = null,
     Object? establishmentName = freezed,
+    Object? establishmentType = freezed,
     Object? establishmentDescription = freezed,
     Object? city = freezed,
     Object? neighborhood = freezed,
@@ -257,6 +274,7 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
     Object? name = null,
     Object? description = freezed,
     Object? capacity = null,
+    Object? numberOfPieces = freezed,
     Object? quantity = null,
     Object? isExpress = null,
     Object? isAvailable = null,
@@ -279,6 +297,10 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
       establishmentName: freezed == establishmentName
           ? _value.establishmentName
           : establishmentName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      establishmentType: freezed == establishmentType
+          ? _value.establishmentType
+          : establishmentType // ignore: cast_nullable_to_non_nullable
               as String?,
       establishmentDescription: freezed == establishmentDescription
           ? _value.establishmentDescription
@@ -312,6 +334,10 @@ class __$$RoomDetailDtoImplCopyWithImpl<$Res>
           ? _value.capacity
           : capacity // ignore: cast_nullable_to_non_nullable
               as int,
+      numberOfPieces: freezed == numberOfPieces
+          ? _value.numberOfPieces
+          : numberOfPieces // ignore: cast_nullable_to_non_nullable
+              as int?,
       quantity: null == quantity
           ? _value.quantity
           : quantity // ignore: cast_nullable_to_non_nullable
@@ -359,6 +385,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       {required this.id,
       required this.establishmentId,
       this.establishmentName,
+      this.establishmentType,
       this.establishmentDescription,
       this.city,
       this.neighborhood,
@@ -367,6 +394,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
       required this.name,
       this.description,
       this.capacity = 1,
+      this.numberOfPieces,
       this.quantity = 0,
       this.isExpress = false,
       this.isAvailable = true,
@@ -391,6 +419,8 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
   @override
   final String? establishmentName;
   @override
+  final String? establishmentType;
+  @override
   final String? establishmentDescription;
   @override
   final String? city;
@@ -407,6 +437,8 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
   @override
   @JsonKey()
   final int capacity;
+  @override
+  final int? numberOfPieces;
   @override
   @JsonKey()
   final int quantity;
@@ -461,7 +493,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
 
   @override
   String toString() {
-    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentDescription: $establishmentDescription, city: $city, neighborhood: $neighborhood, latitude: $latitude, longitude: $longitude, name: $name, description: $description, capacity: $capacity, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features, establishmentFeatures: $establishmentFeatures)';
+    return 'RoomDetailDto(id: $id, establishmentId: $establishmentId, establishmentName: $establishmentName, establishmentType: $establishmentType, establishmentDescription: $establishmentDescription, city: $city, neighborhood: $neighborhood, latitude: $latitude, longitude: $longitude, name: $name, description: $description, capacity: $capacity, numberOfPieces: $numberOfPieces, quantity: $quantity, isExpress: $isExpress, isAvailable: $isAvailable, accessBeforeMinutes: $accessBeforeMinutes, cancellationBeforeMinutes: $cancellationBeforeMinutes, photos: $photos, pricings: $pricings, features: $features, establishmentFeatures: $establishmentFeatures)';
   }
 
   @override
@@ -474,6 +506,8 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
                 other.establishmentId == establishmentId) &&
             (identical(other.establishmentName, establishmentName) ||
                 other.establishmentName == establishmentName) &&
+            (identical(other.establishmentType, establishmentType) ||
+                other.establishmentType == establishmentType) &&
             (identical(
                     other.establishmentDescription, establishmentDescription) ||
                 other.establishmentDescription == establishmentDescription) &&
@@ -489,6 +523,8 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
                 other.description == description) &&
             (identical(other.capacity, capacity) ||
                 other.capacity == capacity) &&
+            (identical(other.numberOfPieces, numberOfPieces) ||
+                other.numberOfPieces == numberOfPieces) &&
             (identical(other.quantity, quantity) ||
                 other.quantity == quantity) &&
             (identical(other.isExpress, isExpress) ||
@@ -514,6 +550,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
         id,
         establishmentId,
         establishmentName,
+        establishmentType,
         establishmentDescription,
         city,
         neighborhood,
@@ -522,6 +559,7 @@ class _$RoomDetailDtoImpl implements _RoomDetailDto {
         name,
         description,
         capacity,
+        numberOfPieces,
         quantity,
         isExpress,
         isAvailable,
@@ -554,6 +592,7 @@ abstract class _RoomDetailDto implements RoomDetailDto {
       {required final String id,
       required final String establishmentId,
       final String? establishmentName,
+      final String? establishmentType,
       final String? establishmentDescription,
       final String? city,
       final String? neighborhood,
@@ -562,6 +601,7 @@ abstract class _RoomDetailDto implements RoomDetailDto {
       required final String name,
       final String? description,
       final int capacity,
+      final int? numberOfPieces,
       final int quantity,
       final bool isExpress,
       final bool isAvailable,
@@ -582,6 +622,8 @@ abstract class _RoomDetailDto implements RoomDetailDto {
   @override
   String? get establishmentName;
   @override
+  String? get establishmentType;
+  @override
   String? get establishmentDescription;
   @override
   String? get city;
@@ -597,6 +639,8 @@ abstract class _RoomDetailDto implements RoomDetailDto {
   String? get description;
   @override
   int get capacity;
+  @override
+  int? get numberOfPieces;
   @override
   int get quantity;
   @override

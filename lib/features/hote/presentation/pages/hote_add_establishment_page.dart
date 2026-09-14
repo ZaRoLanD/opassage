@@ -39,6 +39,7 @@ class _HoteAddEstablishmentPageState
   final _address = TextEditingController();
   final _phone = TextEditingController();
   int _totalRooms = 1;
+  int _totalResidences = 1;
   double? _latitude;
   double? _longitude;
   bool _locating = false;
@@ -141,7 +142,8 @@ class _HoteAddEstablishmentPageState
         'address': _address.text.trim().isEmpty
             ? '${_neighborhood.text.trim()}, ${_city.text.trim()}'
             : _address.text.trim(),
-        'totalRooms': _totalRooms,
+        if (_type == 'HOTEL') 'totalRooms': _totalRooms,
+        if (_type == 'RESIDENCE_MEUBLEE') 'totalResidences': _totalResidences,
         'latitude': _latitude,
         'longitude': _longitude,
       };
@@ -222,6 +224,7 @@ class _HoteAddEstablishmentPageState
         c.clear();
       }
       _totalRooms = 1;
+      _totalResidences = 1;
       _latitude = null;
       _longitude = null;
       _booleanFeatureValues.clear();
@@ -499,15 +502,20 @@ class _HoteAddEstablishmentPageState
           ],
         ),
         const SizedBox(height: 14),
-        _FieldLabel(
-          _type == 'RESIDENCE_MEUBLEE'
-              ? 'Nombre de pièces dans la résidence'
-              : "Nombre de chambres dans l'établissement",
-        ),
-        _RoomStepper(
-          value: _totalRooms,
-          onChanged: (v) => setState(() => _totalRooms = v),
-        ),
+        if (_type == 'HOTEL') ...[
+          const _FieldLabel("Nombre de chambres dans l'établissement"),
+          _RoomStepper(
+            value: _totalRooms,
+            onChanged: (v) => setState(() => _totalRooms = v),
+          ),
+        ],
+        if (_type == 'RESIDENCE_MEUBLEE') ...[
+          const _FieldLabel("Nombre de résidences dans l'établissement"),
+          _RoomStepper(
+            value: _totalResidences,
+            onChanged: (v) => setState(() => _totalResidences = v),
+          ),
+        ],
         const SizedBox(height: 14),
         const _FieldLabel('Numéro de la réception / Établissement'),
         _Input(

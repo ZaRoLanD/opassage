@@ -35,6 +35,20 @@ void main() {
     await tracker.markSignaled([notification]);
     expect(await tracker.unseenUnread([notification]), isEmpty);
   });
+
+  test('ne résume pas une notification déjà affichée par Firebase', () async {
+    SharedPreferences.setMockInitialValues({
+      'handled_fcm_event_ids': ['delivered'],
+    });
+    final tracker = MissedNotificationTracker();
+
+    final missed = await tracker.unseenUnread([
+      _notification('delivered'),
+      _notification('actually-missed'),
+    ]);
+
+    expect(missed.map((item) => item.id), ['actually-missed']);
+  });
 }
 
 AppNotification _notification(String id, {bool isRead = false}) {

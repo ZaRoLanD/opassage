@@ -6,6 +6,9 @@ typedef PreferencesLoader = Future<SharedPreferences> Function();
 /// Mémorise sur l'appareil les notifications non lues déjà résumées.
 class MissedNotificationTracker {
   static const _signaledIdsKey = 'signaled_missed_notification_ids';
+  // Même clé que ForegroundNotificationService : le backend utilise l'ID de
+  // la notification persistée comme eventId Firebase.
+  static const _handledFcmEventIdsKey = 'handled_fcm_event_ids';
   static const _maxRememberedIds = 500;
 
   final PreferencesLoader _preferencesLoader;
@@ -20,11 +23,16 @@ class MissedNotificationTracker {
     final signaledIds =
         (preferences.getStringList(_signaledIdsKey) ?? const <String>[])
             .toSet();
+    final handledFcmEventIds =
+        (preferences.getStringList(_handledFcmEventIdsKey) ?? const <String>[])
+            .toSet();
 
     return List.unmodifiable(
       notifications.where(
         (notification) =>
-            !notification.isRead && !signaledIds.contains(notification.id),
+            !notification.isRead &&
+            !signaledIds.contains(notification.id) &&
+            !handledFcmEventIds.contains(notification.id),
       ),
     );
   }

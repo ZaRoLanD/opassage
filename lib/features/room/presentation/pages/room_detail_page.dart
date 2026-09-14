@@ -679,6 +679,18 @@ class _PolicySection extends StatelessWidget {
               icon: Icons.group_outlined,
             ),
           ),
+          if (room.establishmentType == 'RESIDENCE_MEUBLEE' &&
+              room.numberOfPieces != null) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: _MetricTile(
+                title: 'Pièces',
+                subtitle:
+                    '${room.numberOfPieces} pièce${room.numberOfPieces! > 1 ? 's' : ''}',
+                icon: Icons.meeting_room_outlined,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -17,8 +17,14 @@ class QrScannerPage extends ConsumerStatefulWidget {
 
 class _QrScannerPageState extends ConsumerState<QrScannerPage>
     with WidgetsBindingObserver {
-  final MobileScannerController _controller = MobileScannerController();
+  final MobileScannerController _controller = MobileScannerController(
+    autoStart: false,
+    formats: const [BarcodeFormat.qrCode],
+  );
+  Future<void> _cameraQueue = Future<void>.value();
   bool _processing = false;
+  bool _retrying = false;
+  bool _disposing = false;
   bool _torchEnabled = false;
   String? _cameraError;
 
@@ -27,61 +33,136 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_cameraChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_startCamera());
+    });
   }
 
   void _cameraChanged() {
     if (!mounted) return;
     final error = _controller.value.error;
+    final torchEnabled = _controller.value.torchState == TorchState.on;
+    final cameraError = error == null ? null : _cameraErrorMessage(error);
+    if (_torchEnabled == torchEnabled && _cameraError == cameraError) return;
     setState(() {
-      _torchEnabled = _controller.value.torchState == TorchState.on;
-      _cameraError = error == null
-          ? null
-          : error.errorCode == MobileScannerErrorCode.permissionDenied
-              ? "Autorise l'accès à la caméra dans les paramètres du téléphone, puis réessaie."
-              : "Impossible de démarrer la caméra. Ferme les autres applications qui l'utilisent, puis réessaie.";
+      _torchEnabled = torchEnabled;
+      _cameraError = cameraError;
     });
   }
 
-  Future<void> _startCamera() async {
-    if (!mounted ||
-        _processing ||
-        _controller.value.isRunning ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      return;
-    }
+  String _cameraErrorMessage(MobileScannerException error) {
+    return switch (error.errorCode) {
+      MobileScannerErrorCode.permissionDenied =>
+        "Autorise l'accès à la caméra dans les paramètres du téléphone, puis réessaie.",
+      MobileScannerErrorCode.unsupported =>
+        "La caméra de ce téléphone n'est pas compatible avec le scanner.",
+      _ =>
+        "Impossible de démarrer la caméra. Ferme les autres applications qui l'utilisent, puis réessaie.",
+    };
+  }
+
+  Future<void> _enqueueCameraOperation(
+    Future<void> Function() operation,
+  ) {
+    final next = _cameraQueue.then((_) => operation());
+    _cameraQueue = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return next;
+  }
+
+  Future<void> _startCamera() {
+    return _enqueueCameraOperation(() async {
+      if (!mounted ||
+          _disposing ||
+          _processing ||
+          _controller.value.isRunning ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      try {
+        await _controller.start();
+        if (mounted && _cameraError != null) {
+          setState(() => _cameraError = null);
+        }
+      } on MobileScannerException catch (error) {
+        if (mounted) {
+          setState(() => _cameraError = _cameraErrorMessage(error));
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _cameraError =
+              'Caméra indisponible. Réessaie dans quelques instants.');
+        }
+      }
+    });
+  }
+
+  Future<void> _stopCamera() {
+    return _enqueueCameraOperation(() async {
+      try {
+        await _controller.stop();
+      } catch (_) {
+        // The camera may already be released during a lifecycle transition.
+      }
+    });
+  }
+
+  Future<void> _retryCamera() async {
+    if (_retrying || _processing || _disposing) return;
+    setState(() => _retrying = true);
     try {
-      await _controller.start();
+      await _enqueueCameraOperation(() async {
+        try {
+          await _controller.stop();
+        } catch (_) {
+          // A failed initialization can leave the native camera half-stopped.
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (!mounted ||
+            _disposing ||
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.resumed) {
+          return;
+        }
+        await _controller.start();
+        if (mounted) setState(() => _cameraError = null);
+      });
+    } on MobileScannerException catch (error) {
+      if (mounted) setState(() => _cameraError = _cameraErrorMessage(error));
     } catch (_) {
       if (mounted) {
         setState(() => _cameraError =
             'Caméra indisponible. Réessaie dans quelques instants.');
       }
-    }
-  }
-
-  Future<void> _stopCamera() async {
-    try {
-      await _controller.stop();
-    } catch (_) {
-      // The camera may already be released during a lifecycle transition.
+    } finally {
+      if (mounted) setState(() => _retrying = false);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_controller.value.hasCameraPermission) return;
     if (state == AppLifecycleState.resumed) {
       unawaited(_startCamera());
-    } else if (state == AppLifecycleState.inactive) {
+    } else {
       unawaited(_stopCamera());
     }
   }
 
   @override
   void dispose() {
+    _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_cameraChanged);
-    _controller.dispose();
+    _cameraQueue = _cameraQueue.then((_) async {
+      try {
+        await _controller.stop();
+      } finally {
+        await _controller.dispose();
+      }
+    });
+    unawaited(_cameraQueue);
     super.dispose();
   }
 
@@ -166,7 +247,8 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (context, error, child) => const SizedBox.expand(),
+            tapToFocus: true,
+            errorBuilder: (context, error) => const SizedBox.expand(),
           ),
           Container(color: Colors.black.withValues(alpha: 0.38)),
           Positioned(
@@ -190,7 +272,8 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                       : Icons.flashlight_off_outlined,
                   onPressed: () async {
                     if (!_controller.value.isRunning ||
-                        _controller.value.torchState == TorchState.unavailable) {
+                        _controller.value.torchState ==
+                            TorchState.unavailable) {
                       return;
                     }
                     try {
@@ -236,7 +319,11 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
             right: 24,
             bottom: padding.bottom + 44,
             child: ElevatedButton(
-              onPressed: _processing ? null : _startCamera,
+              onPressed: _processing || _retrying
+                  ? null
+                  : _cameraError != null
+                      ? _retryCamera
+                      : _startCamera,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
                 backgroundColor: AppColors.primary,
@@ -258,9 +345,11 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
               ),
               child: Text(_processing
                   ? 'Scan en cours'
-                  : _cameraError != null
-                      ? 'Réessayer'
-                      : 'Scanne un code'),
+                  : _retrying
+                      ? 'Redémarrage...'
+                      : _cameraError != null
+                          ? 'Réessayer'
+                          : 'Scanne un code'),
             ),
           ),
         ],

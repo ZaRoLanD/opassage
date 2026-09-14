@@ -7,6 +7,7 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/phone_number_utils.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
+import 'package:opassage/features/auth/presentation/widgets/social_auth_button.dart';
 
 class RegistrationContactPage extends ConsumerStatefulWidget {
   const RegistrationContactPage({super.key});
@@ -100,6 +101,24 @@ class _RegistrationContactPageState
         setState(
             () => _error = error.toString().replaceFirst('Exception: ', ''));
       }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _continueWithFacebook() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authNotifierProvider.notifier).loginWithFacebook();
+      final message = ref.read(authNotifierProvider).maybeWhen(
+            failure: (value) => value,
+            orElse: () => null,
+          );
+      if (mounted && message != null) setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -310,20 +329,37 @@ class _RegistrationContactPageState
                       ),
                       SizedBox(height: compact ? 10 : 14),
                       Center(
-                        child: IconButton.filled(
-                          onPressed: _loading ? null : _continueWithGoogle,
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            fixedSize: Size.square(compact ? 54 : 62),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          icon: Image.asset(
-                            'assets/images/google-logo.png',
-                            width: compact ? 28 : 32,
-                          ),
-                        ),
+                        child: _loading
+                            ? SizedBox.square(
+                                dimension: compact ? 54 : 62,
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SocialAuthButton(
+                                    semanticLabel: 'Continuer avec Google',
+                                    assetPath: 'assets/images/google-logo.png',
+                                    size: compact ? 54 : 62,
+                                    iconSize: compact ? 28 : 32,
+                                    onPressed: _continueWithGoogle,
+                                  ),
+                                  const SizedBox(width: 16),
+                                  SocialAuthButton(
+                                    semanticLabel: 'Continuer avec Facebook',
+                                    assetPath:
+                                        'assets/images/facebook-logo.jpg',
+                                    size: compact ? 54 : 62,
+                                    iconSize: compact ? 28 : 32,
+                                    onPressed: _continueWithFacebook,
+                                  ),
+                                ],
+                              ),
                       ),
                     ],
                   ),

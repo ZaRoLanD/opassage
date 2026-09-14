@@ -157,6 +157,7 @@ class HostEstablishment {
   final String? neighborhood;
   final String? address;
   final int? totalRooms;
+  final int? totalResidences;
   final String validationStatus;
   final String? validationComment;
   final String? validatedByName;
@@ -178,6 +179,7 @@ class HostEstablishment {
     this.neighborhood,
     this.address,
     this.totalRooms,
+    this.totalResidences,
     required this.validationStatus,
     this.validationComment,
     this.validatedByName,
@@ -211,6 +213,7 @@ class HostEstablishment {
       neighborhood: json['neighborhood'] as String?,
       address: json['address'] as String?,
       totalRooms: (json['totalRooms'] as num?)?.toInt(),
+      totalResidences: (json['totalResidences'] as num?)?.toInt(),
       validationStatus: json['validationStatus'] as String? ?? 'PENDING',
       validationComment: json['validationComment'] as String?,
       validatedByName: json['validatedByName'] as String?,
@@ -392,6 +395,7 @@ class HostRoom {
   final String? city;
   final String? neighborhood;
   final int capacity;
+  final int? numberOfPieces;
   final bool isAvailable;
   final bool isSponsored;
   final String? description;
@@ -409,6 +413,7 @@ class HostRoom {
     this.city,
     this.neighborhood,
     required this.capacity,
+    this.numberOfPieces,
     required this.isAvailable,
     this.isSponsored = false,
     this.description,
@@ -434,6 +439,7 @@ class HostRoom {
       city: json['city'] as String?,
       neighborhood: json['neighborhood'] as String?,
       capacity: (json['capacity'] as num?)?.toInt() ?? 1,
+      numberOfPieces: (json['numberOfPieces'] as num?)?.toInt(),
       isAvailable: json['isAvailable'] as bool? ?? true,
       isSponsored: json['isSponsored'] as bool? ?? false,
       description: json['description'] as String?,
@@ -459,8 +465,7 @@ class HostRoom {
     );
   }
 
-  /// Tarif mis en avant. Une chambre est normalement créée avec un seul type
-  /// de tarification ; l'ordre sert de repli pour les anciennes données.
+  /// Tarif mis en avant selon l'ordre historique de l'interface hôte.
   HostRoomPricing? get mainPricing {
     for (final type in ['REPOS', 'HALF_DAY', 'SHORT_STAY', 'LONG_STAY']) {
       final matching = pricings.where((p) => p.pricingType == type).toList()
@@ -471,16 +476,14 @@ class HostRoom {
   }
 
   List<HostRoomPricing> get displayPricings {
-    final primary = mainPricing;
-    if (primary == null) return const [];
-
-    final matching = pricings
-        .where((pricing) => pricing.pricingType == primary.pricingType)
-        .toList()
-      ..sort(HostRoomPricing.compareDisplayOrder);
-
-    if (primary.pricingType == 'HALF_DAY') return matching;
-    return [matching.first];
+    final displayed = <HostRoomPricing>[];
+    for (final type in ['REPOS', 'HALF_DAY', 'SHORT_STAY', 'LONG_STAY']) {
+      final matching = pricings.where((p) => p.pricingType == type).toList()
+        ..sort(HostRoomPricing.compareDisplayOrder);
+      if (matching.isEmpty) continue;
+      displayed.addAll(type == 'HALF_DAY' ? matching : [matching.first]);
+    }
+    return displayed;
   }
 
   /// Les seuls équipements mis en avant dans le card de la liste hôte.
