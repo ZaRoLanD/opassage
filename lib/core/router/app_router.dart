@@ -33,6 +33,7 @@ import 'package:opassage/features/account_settings/presentation/pages/contact_us
 import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/booking/presentation/pages/deposit_payment_page.dart';
 import 'package:opassage/features/booking/presentation/pages/final_payment_page.dart';
+import 'package:opassage/features/profile/presentation/pages/premium_page.dart';
 import 'package:opassage/features/booking/domain/models/arrival_confirmation.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
@@ -103,6 +104,7 @@ abstract class AppRoutes {
   static const orders = '/orders';
   static const orderDetail = '/orders/:reservationId';
   static const profile = '/profile';
+  static const premium = '/premium';
   static const favorites = '/favorites';
   static const rateStay = '/reviews/rate-stay';
   static const promoCodes = '/promo-codes';
@@ -131,11 +133,24 @@ abstract class AppRoutes {
   static const hoteEstablishmentDetail = '/hote/espaces/detail';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
   static const hoteAddRoom = '/hote/espaces/chambre/nouvelle';
-  static const hoteReservationsTab = '/hote?tab=1';
+  static const hoteReservationsTab = '/hote/reservations';
   static String hoteReservationsFilteredPath(String filter) =>
-      '/hote?tab=1&filter=$filter';
+      '/hote/reservations?filter=${Uri.encodeQueryComponent(filter)}';
+  static String hoteReservationsNotificationPath(String? filter) => Uri(
+        path: hoteReservationsTab,
+        queryParameters: {
+          if (filter != null) 'filter': filter,
+          'notificationTap': DateTime.now().microsecondsSinceEpoch.toString(),
+        },
+      ).toString();
   static const hoteReservationDetail = '/hote/reservations/detail';
-  static const hoteWalletTab = '/hote?tab=3';
+  static const hoteWalletTab = '/hote/wallet';
+  static String hoteWalletNotificationPath() => Uri(
+        path: hoteWalletTab,
+        queryParameters: {
+          'notificationTap': DateTime.now().microsecondsSinceEpoch.toString(),
+        },
+      ).toString();
   static const hoteProfileTab = '/hote?tab=4';
   static const hoteWithdrawalRequest = '/hote/wallet/retrait';
   static const hoteSponsorship = '/hote/sponsoring';
@@ -272,6 +287,7 @@ bool _isOpasseurRoute(String path) {
       path == AppRoutes.history ||
       path.startsWith('/history/') ||
       path == AppRoutes.favorites ||
+      path == AppRoutes.premium ||
       path == AppRoutes.promoCodes;
 }
 
@@ -391,6 +407,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : const HomePage(),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.premium,
+        pageBuilder: (context, state) => slideTransition(
+          context: context,
+          state: state,
+          child: const PremiumPage(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.finalPayment,
@@ -622,6 +646,29 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: HoteShellPage(initialIndex: tab, initialFilter: filter),
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.hoteReservationsTab,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: HoteShellPage(
+            initialIndex: 1,
+            initialFilter: state.uri.queryParameters['filter'],
+            navigationToken: state.uri.queryParameters['notificationTap'],
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.hoteWalletTab,
+        pageBuilder: (context, state) => slideUpTransition(
+          context: context,
+          state: state,
+          child: HoteShellPage(
+            initialIndex: 3,
+            navigationToken: state.uri.queryParameters['notificationTap'],
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.hoteMenu,

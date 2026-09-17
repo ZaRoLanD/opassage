@@ -58,13 +58,12 @@ class HomeRemoteDatasource {
 
     return RoomSearchPageDto(
       content: rooms,
-      totalElements:
-          (payload['totalElements'] as num?)?.toInt() ?? rooms.length,
-      totalPages: (payload['totalPages'] as num?)?.toInt() ?? 0,
-      first: payload['first'] as bool? ?? true,
-      last: payload['last'] as bool? ?? true,
-      number: (payload['number'] as num?)?.toInt() ?? 0,
-      size: (payload['size'] as num?)?.toInt() ?? rooms.length,
+      totalElements: _intValue(payload['totalElements']) ?? rooms.length,
+      totalPages: _intValue(payload['totalPages']) ?? 0,
+      first: _boolValue(payload['first']) ?? true,
+      last: _boolValue(payload['last']) ?? true,
+      number: _intValue(payload['number']) ?? 0,
+      size: _intValue(payload['size']) ?? rooms.length,
     );
   }
 
@@ -110,4 +109,18 @@ class HomeRemoteDatasource {
         .whereType<Map<String, dynamic>>()
         .toList(growable: false);
   }
+}
+
+int? _intValue(Object? value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString().trim() ?? '');
+}
+
+bool? _boolValue(Object? value) {
+  if (value is bool) return value;
+  return switch (value?.toString().trim().toLowerCase()) {
+    'true' || '1' => true,
+    'false' || '0' => false,
+    _ => null,
+  };
 }

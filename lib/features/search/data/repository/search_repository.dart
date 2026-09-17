@@ -1,6 +1,7 @@
 import 'package:opassage/core/cache/timed_memory_cache.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/home/data/datasource/home_remote_datasource.dart';
+import 'package:opassage/features/home/data/dto/room_search_item_dto.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/data/datasource/search_remote_datasource.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
@@ -25,8 +26,8 @@ class SearchRepository {
     final normalizedQuery = query.trim().toLowerCase();
     return _locationsCache.getOrLoad(normalizedQuery, () async {
       final dtos = await _datasource.searchLocations(normalizedQuery);
-      return List.unmodifiable(
-        dtos.map((dto) => Location(
+      return List<Location>.unmodifiable(
+        dtos.map<Location>((dto) => Location(
               city: dto.city,
               neighborhood: dto.neighborhood,
               displayName: dto.displayName,
@@ -61,7 +62,9 @@ class SearchRepository {
         page: page,
         size: size,
       );
-      return List.unmodifiable(pageDto.content.map(_toRoom));
+      return List<HomeRoom>.unmodifiable(
+        pageDto.content.map<HomeRoom>(_toRoom),
+      );
     });
   }
 
@@ -84,7 +87,7 @@ class SearchRepository {
         .toList();
   }
 
-  HomeRoom _toRoom(dto) => HomeRoom(
+  HomeRoom _toRoom(RoomSearchItemDto dto) => HomeRoom(
         roomId: dto.roomId,
         roomName: dto.roomName,
         establishmentId: dto.establishmentId,

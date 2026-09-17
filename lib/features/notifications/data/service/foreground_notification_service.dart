@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/services.dart';
+import 'package:opassage/features/notifications/domain/models/notification_tap.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ForegroundNotificationService {
@@ -104,10 +105,21 @@ class ForegroundNotificationService {
 
   static final _plugin = FlutterLocalNotificationsPlugin();
   static StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  static StreamSubscription<RemoteMessage>? _openedAppSubscription;
+  static final _tapController = StreamController<NotificationTap>.broadcast();
+  static NotificationTap? _pendingTap;
   static bool _pluginInitialized = false;
   static const _handledEventIdsKey = 'handled_fcm_event_ids';
   static const _maxHandledEventIds = 100;
   static const _missedSummaryNotificationId = 1879048191;
+
+  static Stream<NotificationTap> get notificationTaps => _tapController.stream;
+
+  static NotificationTap? takePendingTap() {
+    final tap = _pendingTap;
+    _pendingTap = null;
+    return tap;
+  }
 
   static Future<void> initialize() async {
     if (kIsWeb) return;
@@ -130,6 +142,24 @@ class ForegroundNotificationService {
         debugPrint('FCM foreground listener failed: $error');
       },
     );
+
+    await _openedAppSubscription?.cancel();
+    _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
+      _publishRemoteMessageTap,
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('FCM notification tap listener failed: $error');
+      },
+    );
+
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) {
+      _publishRemoteMessageTap(initialMessage);
+    }
+
+    final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp ?? false) {
+      _publishPayloadTap(launchDetails?.notificationResponse?.payload);
+    }
   }
 
   /// Initialise uniquement ce qui est nécessaire dans l'isolate Android
@@ -158,6 +188,9 @@ class ForegroundNotificationService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveNotificationResponse: (response) {
+        _publishPayloadTap(response.payload);
+      },
     );
 
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -212,6 +245,7 @@ class ForegroundNotificationService {
     }
 
     final type = message.data['type'];
+    final tap = NotificationTap.fromRemoteData(message.data);
     final channel = _channelFor(type);
     final isPriority = _isHostPriority(type);
     final notificationId = _notificationId(message);
@@ -222,7 +256,7 @@ class ForegroundNotificationService {
         body: body,
         channel: channel,
         isPriority: isPriority,
-        payload: message.data['referenceId'],
+        payload: tap.toPayload(),
       );
     } on PlatformException catch (error) {
       if (error.code != 'invalid_sound') rethrow;
@@ -236,7 +270,7 @@ class ForegroundNotificationService {
         body: body,
         channel: _defaultChannel,
         isPriority: isPriority,
-        payload: message.data['referenceId'],
+        payload: tap.toPayload(),
       );
     }
     await _rememberHandled(eventId);
@@ -299,7 +333,7 @@ class ForegroundNotificationService {
           enableVibration: true,
         ),
       ),
-      payload: 'notifications',
+      payload: NotificationTap.notificationsPayload,
     );
   }
 
@@ -311,6 +345,20 @@ class ForegroundNotificationService {
   static bool _isExpired(String? expiresAtEpochMs) {
     final value = int.tryParse(expiresAtEpochMs ?? '');
     return value != null && DateTime.now().millisecondsSinceEpoch >= value;
+  }
+
+  static void _publishRemoteMessageTap(RemoteMessage message) {
+    _publishTap(NotificationTap.fromRemoteData(message.data));
+  }
+
+  static void _publishPayloadTap(String? payload) {
+    final tap = NotificationTap.fromPayload(payload);
+    if (tap != null) _publishTap(tap);
+  }
+
+  static void _publishTap(NotificationTap tap) {
+    _pendingTap = tap;
+    _tapController.add(tap);
   }
 
   static Future<bool> _wasAlreadyHandled(String? eventId) async {

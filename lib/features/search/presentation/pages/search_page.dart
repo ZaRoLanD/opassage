@@ -747,7 +747,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 }
 
-class _NearbyPreviewMap extends StatelessWidget {
+class _NearbyPreviewMap extends StatefulWidget {
   final LatLng center;
   final LatLng? userPosition;
   final List<MapEstablishment> establishments;
@@ -765,12 +765,67 @@ class _NearbyPreviewMap extends StatelessWidget {
   });
 
   @override
+  State<_NearbyPreviewMap> createState() => _NearbyPreviewMapState();
+}
+
+class _NearbyPreviewMapState extends State<_NearbyPreviewMap> {
+  final _mapController = MapController();
+  bool _isMapReady = false;
+
+  @override
+  void didUpdateWidget(covariant _NearbyPreviewMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.center != widget.center ||
+        !identical(oldWidget.establishments, widget.establishments)) {
+      _scheduleCameraUpdate();
+    }
+  }
+
+  void _onMapReady() {
+    _isMapReady = true;
+    _scheduleCameraUpdate();
+  }
+
+  void _scheduleCameraUpdate() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isMapReady) return;
+      final coordinates = widget.establishments
+          .where((establishment) => establishment.hasCoordinates)
+          .map(
+            (establishment) =>
+                LatLng(establishment.latitude!, establishment.longitude!),
+          )
+          .toSet()
+          .toList(growable: false);
+
+      if (coordinates.isEmpty) {
+        _mapController.move(widget.center, 13);
+      } else if (coordinates.length == 1) {
+        _mapController.move(coordinates.single, 15);
+      } else {
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: coordinates,
+            padding: const EdgeInsets.fromLTRB(44, 54, 44, 44),
+            maxZoom: 15,
+            minZoom: 3,
+          ),
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
         FlutterMap(
-          key: ValueKey('${center.latitude}-${center.longitude}'),
-          options: MapOptions(initialCenter: center, initialZoom: 13),
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: widget.center,
+            initialZoom: 13,
+            onMapReady: _onMapReady,
+          ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -778,8 +833,9 @@ class _NearbyPreviewMap extends StatelessWidget {
             ),
             MarkerLayer(
               markers: [
-                if (userPosition != null) _userMarker(userPosition!),
-                ...establishments
+                if (widget.userPosition != null)
+                  _userMarker(widget.userPosition!),
+                ...widget.establishments
                     .where((establishment) => establishment.hasCoordinates)
                     .take(6)
                     .map(_establishmentMarker),
@@ -787,7 +843,7 @@ class _NearbyPreviewMap extends StatelessWidget {
             ),
           ],
         ),
-        if (isLoading)
+        if (widget.isLoading)
           const Positioned.fill(
             child: ColoredBox(
               color: Color(0x33000000),
@@ -796,7 +852,7 @@ class _NearbyPreviewMap extends StatelessWidget {
               ),
             ),
           ),
-        if (!isLoading && showEmptyState)
+        if (!widget.isLoading && widget.showEmptyState)
           const Positioned(
             left: 16,
             right: 16,
@@ -818,7 +874,7 @@ class _NearbyPreviewMap extends StatelessWidget {
         label: 'Voir les chambres de ${establishment.name}',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => onEstablishmentTap(establishment),
+          onTap: () => widget.onEstablishmentTap(establishment),
           child: Container(
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(

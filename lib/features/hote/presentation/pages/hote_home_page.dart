@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,17 +38,49 @@ class HoteHomePage extends ConsumerStatefulWidget {
   ConsumerState<HoteHomePage> createState() => _HoteHomePageState();
 }
 
-class _HoteHomePageState extends ConsumerState<HoteHomePage> {
+class _HoteHomePageState extends ConsumerState<HoteHomePage>
+    with WidgetsBindingObserver {
   bool _balanceVisible = false;
+  StreamSubscription<RemoteMessage>? _notificationSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _notificationSubscription = FirebaseMessaging.onMessage.listen((_) {
+      _refreshUnreadNotificationCount();
+    });
     // Même protection que la home opasseur : proposer l'activation
     // du déverrouillage biométrique à la première visite.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) BiometricSetupDialog.showIfNeeded(context, ref);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_notificationSubscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(unreadNotificationCountProvider);
+    }
+  }
+
+  void _refreshUnreadNotificationCount() {
+    if (!mounted) return;
+    ref.invalidate(unreadNotificationCountProvider);
+
+    // Le push peut arriver quelques millisecondes avant que le compteur soit
+    // visible sur le nœud API interrogé. Une seconde lecture courte évite de
+    // conserver temporairement l'ancienne valeur dans ce cas.
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), () {
+      if (mounted) ref.invalidate(unreadNotificationCountProvider);
+    }));
   }
 
   Future<void> _refresh() async {

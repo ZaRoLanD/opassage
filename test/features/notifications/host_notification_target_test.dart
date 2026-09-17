@@ -49,6 +49,16 @@ void main() {
 
     expect(target.destination, HostNotificationDestination.none);
   });
+
+  test('le routage normalise les valeurs reçues du push', () {
+    final target = hostNotificationTargetFromValues(
+      type: ' reservation_modified ',
+      referenceType: ' reservation ',
+    );
+
+    expect(target.destination, HostNotificationDestination.reservations);
+    expect(target.reservationFilter, isNull);
+  });
 }
 
 AppNotification _notification(String type, {String? referenceType}) {

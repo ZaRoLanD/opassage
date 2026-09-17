@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,19 +25,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final Set<String> _hiddenNotificationIds = {};
   bool _markingAllAsRead = false;
 
-  Future<void> _openNotification(
+  void _openNotification(
     BuildContext context,
     WidgetRef ref,
     AppNotification notification,
-  ) async {
+  ) {
     if (!notification.isRead) {
-      await ref
-          .read(notificationRepositoryProvider)
-          .markAsRead(notification.id);
-      ref.invalidate(myNotificationsProvider);
-      ref.invalidate(unreadNotificationCountProvider);
+      unawaited(_markNotificationAsRead(ref, notification.id));
     }
-    if (!context.mounted) return;
 
     final user = ref.read(sessionManagerProvider).currentUser;
     final isHost = user?.roles.contains(UserRole.hote) ?? false;
@@ -45,15 +42,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       switch (target.destination) {
         case HostNotificationDestination.reservations:
           final filter = target.reservationFilter;
-          context.go(
-            filter == null
-                ? AppRoutes.hoteReservationsTab
-                : AppRoutes.hoteReservationsFilteredPath(filter),
-          );
+          context.go(AppRoutes.hoteReservationsNotificationPath(filter));
         case HostNotificationDestination.wallet:
-          context.go(AppRoutes.hoteWalletTab);
+          context.go(AppRoutes.hoteWalletNotificationPath());
         case HostNotificationDestination.none:
-          break;
+          context.go(AppRoutes.notifications);
       }
       return;
     }
@@ -61,6 +54,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     if (notification.referenceType == 'RESERVATION' &&
         notification.referenceId != null) {
       context.push(AppRoutes.orderDetailPath(notification.referenceId!));
+    }
+  }
+
+  Future<void> _markNotificationAsRead(WidgetRef ref, String id) async {
+    try {
+      await ref.read(notificationRepositoryProvider).markAsRead(id);
+      ref.invalidate(myNotificationsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
+    } catch (_) {
+      // La lecture sera resynchronisée au prochain rafraîchissement. Une
+      // erreur réseau ne doit jamais empêcher l'ouverture de la destination.
     }
   }
 

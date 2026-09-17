@@ -239,10 +239,12 @@ class SearchNotifier extends StateNotifier<SearchState> {
     );
 
     try {
-      final results = await Future.wait([coordsFuture, roomsFuture]);
+      // Les deux opérations démarrent en parallèle, mais sont attendues avec
+      // leur type propre. Future.wait sur des types hétérogènes produit une
+      // List<dynamic> en release et rendait le cast des chambres invalide.
+      final coords = await coordsFuture;
+      final rooms = await roomsFuture;
       if (requestId != _roomsRequestId) return;
-      final coords = results[0] as LatLng?;
-      final rooms = results[1] as List<HomeRoom>;
       final establishments = _applyFilters(rooms, clearRadius: true);
 
       state = state.copyWith(

@@ -77,7 +77,9 @@ class HomeRepository {
         final promotions = await _datasource.getActivePromotions(
           audience: audience,
         );
-        return List.unmodifiable(promotions.map(_promotionFromJson));
+        return List<HomePromotion>.unmodifiable(
+          promotions.map<HomePromotion>(_promotionFromJson),
+        );
       },
     );
   }
@@ -86,7 +88,9 @@ class HomeRepository {
       {String? type, int limit = 10}) async {
     final mappedRooms = await _promotedRoomsCache.getOrLoad(limit, () async {
       final rooms = await _datasource.getHomePromotedRooms(limit: limit);
-      return List.unmodifiable(rooms.map(_promotionRoomFromJson));
+      return List<HomeRoom>.unmodifiable(
+        rooms.map<HomeRoom>(_promotionRoomFromJson),
+      );
     });
 
     if (type == null) {

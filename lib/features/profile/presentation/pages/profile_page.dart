@@ -150,6 +150,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         label: 'Codes promo & Privilèges',
                         onTap: () => context.push(AppRoutes.promoCodes),
                       ),
+                      _MenuEntry(
+                        icon: Icons.workspace_premium_outlined,
+                        label: 'O’Passeur Premium',
+                        onTap: () => context.push(AppRoutes.premium),
+                      ),
                     ],
                   ),
                 ),

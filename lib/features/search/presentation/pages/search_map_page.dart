@@ -34,6 +34,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
   final _locationService = LocationService();
 
   bool _isInitialized = false;
+  bool _isMapReady = false;
   bool _isLocating = false;
 
   LatLng _center = LocationService.coteDivoireCenter;
@@ -63,8 +64,6 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
         _zoom = zoom;
         _isInitialized = true;
       });
-      _mapController.move(_center, _zoom);
-      _fitMapToEstablishments(searchState.establishments);
       return;
     }
 
@@ -81,11 +80,24 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       _zoom = position.zoom;
       _isInitialized = true;
     });
-    _mapController.move(_center, _zoom);
-
     if (gps != null) {
       ref.read(searchNotifierProvider.notifier).searchNearMe(gps);
     }
+  }
+
+  void _onMapReady() {
+    _isMapReady = true;
+    final searchState = ref.read(searchNotifierProvider);
+    if (searchState.establishments.any((item) => item.hasCoordinates)) {
+      _fitMapToEstablishments(searchState.establishments);
+      return;
+    }
+    _mapController.move(searchState.mapCenter ?? _center, _zoom);
+  }
+
+  void _moveMap(LatLng center, double zoom) {
+    if (!_isMapReady) return;
+    _mapController.move(center, zoom);
   }
 
   void _fitMapToEstablishments(
@@ -105,7 +117,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
     if (coordinates.isEmpty) return;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_isInitialized) return;
+      if (!mounted || !_isInitialized || !_isMapReady) return;
 
       if (coordinates.length == 1) {
         _mapController.move(coordinates.single, 15.0);
@@ -192,7 +204,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       if (!mounted) return;
       setState(() => _isLocating = false);
       final gps = LatLng(pos.latitude, pos.longitude);
-      _mapController.move(gps, 13.0);
+      _moveMap(gps, 13.0);
       await _locationService.saveLastLocation(gps, 13.0);
       ref.read(searchNotifierProvider.notifier).searchNearMe(gps);
     } catch (_) {
@@ -288,7 +300,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
       searchNotifierProvider.select((s) => s.mapCenter),
       (_, center) {
         if (center != null) {
-          _mapController.move(center, 13.0);
+          _moveMap(center, 13.0);
           _locationService.saveLastLocation(center, 13.0);
         }
       },
@@ -324,6 +336,7 @@ class _SearchMapPageState extends ConsumerState<SearchMapPage> {
                 options: MapOptions(
                   initialCenter: _center,
                   initialZoom: _zoom,
+                  onMapReady: _onMapReady,
                   onTap: (_, __) => ref
                       .read(searchNotifierProvider.notifier)
                       .clearEstablishment(),

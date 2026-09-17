@@ -25,6 +25,7 @@ const _reservationTypes = {
   'ACCESS_VALIDATED',
   'REFUND_REQUESTED',
   'REFUND_PROCESSED',
+  'RESERVATION_MODIFIED',
 };
 
 const _walletTypes = {
@@ -33,32 +34,43 @@ const _walletTypes = {
 };
 
 bool isHostReservationNotificationType(String? type) =>
-    type != null && _reservationTypes.contains(type);
+    type != null && _reservationTypes.contains(type.trim().toUpperCase());
 
 HostNotificationTarget hostNotificationTarget(AppNotification notification) {
-  final referenceType = notification.referenceType?.trim().toUpperCase();
-  if (referenceType == 'RESERVATION') {
+  return hostNotificationTargetFromValues(
+    type: notification.type,
+    referenceType: notification.referenceType,
+  );
+}
+
+HostNotificationTarget hostNotificationTargetFromValues({
+  String? type,
+  String? referenceType,
+}) {
+  final normalizedType = type?.trim().toUpperCase();
+  final normalizedReferenceType = referenceType?.trim().toUpperCase();
+  if (normalizedReferenceType == 'RESERVATION') {
     return HostNotificationTarget(
       HostNotificationDestination.reservations,
-      reservationFilter: _reservationFilter(notification.type),
+      reservationFilter: _reservationFilter(normalizedType),
     );
   }
-  if (referenceType == 'WITHDRAWAL') {
+  if (normalizedReferenceType == 'WITHDRAWAL') {
     return const HostNotificationTarget(HostNotificationDestination.wallet);
   }
-  if (_reservationTypes.contains(notification.type)) {
+  if (_reservationTypes.contains(normalizedType)) {
     return HostNotificationTarget(
       HostNotificationDestination.reservations,
-      reservationFilter: _reservationFilter(notification.type),
+      reservationFilter: _reservationFilter(normalizedType),
     );
   }
-  if (_walletTypes.contains(notification.type)) {
+  if (_walletTypes.contains(normalizedType)) {
     return const HostNotificationTarget(HostNotificationDestination.wallet);
   }
   return const HostNotificationTarget(HostNotificationDestination.none);
 }
 
-String? _reservationFilter(String type) => switch (type) {
+String? _reservationFilter(String? type) => switch (type) {
       'NEW_RESERVATION' || 'PENDING_RESERVATION_REMINDER' => 'PENDING',
       'DEPOSIT_RECEIVED' ||
       'RESERVATION_CONFIRMED' ||

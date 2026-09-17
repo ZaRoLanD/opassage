@@ -55,7 +55,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   int _longStayNightCount = 1;
   final Set<String> _pricingTypes = {'REPOS'};
   String? _selectedEstablishmentId;
-  final bool _isExpress = false;
+  bool _isExpress = false;
   bool _saving = false;
 
   @override
@@ -217,6 +217,22 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
                     _PricingTypeSelect(
                       values: _pricingTypes,
                       onChanged: _setPricingTypeSelected,
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: AppColors.primary,
+                      title: const Text(
+                        'Commande express',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: const Text(
+                        'Un opasseur Premium peut réserver et payer sans validation préalable',
+                      ),
+                      value: _isExpress,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _isExpress = value),
                     ),
                     const SizedBox(height: 24),
                     _SectionTitle(title: 'Tarification'),

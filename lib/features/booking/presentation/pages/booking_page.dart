@@ -255,6 +255,11 @@ class _BookingPageState extends ConsumerState<BookingPage> {
         bookingState.reservation != null) {
       return _SuccessPage(
         reservation: bookingState.reservation!,
+        onPay: () {
+          final reservation = bookingState.reservation!;
+          ref.read(bookingNotifierProvider.notifier).reset();
+          context.push(AppRoutes.depositPayment, extra: reservation);
+        },
         onOrders: () {
           ref.read(bookingNotifierProvider.notifier).reset();
           context.go(AppRoutes.orders);
@@ -586,6 +591,11 @@ class _RoomHeader extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Paiement direct avec Premium',
+                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                 ],
               ],
@@ -1145,11 +1155,13 @@ class _ConfirmButton extends StatelessWidget {
 
 class _SuccessPage extends StatelessWidget {
   final Reservation reservation;
+  final VoidCallback onPay;
   final VoidCallback onOrders;
   final VoidCallback onHome;
 
   const _SuccessPage({
     required this.reservation,
+    required this.onPay,
     required this.onOrders,
     required this.onHome,
   });
@@ -1188,8 +1200,10 @@ class _SuccessPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 34),
-              const Text(
-                'Réservation validée',
+              Text(
+                reservation.status == 'APPROVED'
+                    ? 'Chambre Express disponible'
+                    : 'Réservation validée',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.primary,
@@ -1198,8 +1212,10 @@ class _SuccessPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
-                'Ta réservation a bien été prise en compte,\nMerci de surveiller “Mes Nouvelles Commandes”',
+              Text(
+                reservation.status == 'APPROVED'
+                    ? 'Ta chambre Express est retenue pour quelques minutes. Paie maintenant pour confirmer ta réservation.'
+                    : 'Ta réservation a bien été prise en compte,\nMerci de surveiller “Mes Nouvelles Commandes”',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.textPrimary,
@@ -1212,7 +1228,7 @@ class _SuccessPage extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: onOrders,
+                  onPressed: reservation.status == 'APPROVED' ? onPay : onOrders,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.accent,
@@ -1222,8 +1238,10 @@ class _SuccessPage extends StatelessWidget {
                     ),
                     elevation: 0,
                   ),
-                  child: const Text(
-                    'Voir Mes Nouvelles Commandes',
+                  child: Text(
+                    reservation.status == 'APPROVED'
+                        ? 'Payer et confirmer'
+                        : 'Voir Mes Nouvelles Commandes',
                     style: TextStyle(
                       fontSize: 19,
                       fontWeight: FontWeight.w900,

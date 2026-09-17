@@ -88,4 +88,40 @@ void main() {
         ['REPOS', 'SHORT_STAY']);
     expect(dto.numberOfPieces, 4);
   });
+
+  test('tolère les données historiques partielles sans perdre le marqueur', () {
+    final dto = RoomSearchItemDto.fromJson({
+      'roomId': 'room-legacy',
+      'roomName': null,
+      'establishmentId': 'establishment-1',
+      'establishmentName': 'Résidence test',
+      'establishmentType': 'RESIDENCE_MEUBLEE',
+      'city': 'Cocody',
+      'neighborhood': null,
+      'latitude': '5.3524425',
+      'longitude': '-3.9220839',
+      'capacity': '2',
+      'isExpress': 'false',
+      'pricings': [
+        {
+          'pricingType': 'LONG_STAY',
+          'durationValue': '2',
+          'weekdayPrice': '2000',
+          'weekendPrice': null,
+        },
+        {
+          'pricingType': null,
+          'weekdayPrice': null,
+          'weekendPrice': null,
+        },
+      ],
+    });
+
+    expect(dto.roomName, 'Chambre');
+    expect(dto.neighborhood, '');
+    expect(dto.establishmentLatitude, 5.3524425);
+    expect(dto.establishmentLongitude, -3.9220839);
+    expect(dto.pricings, hasLength(1));
+    expect(dto.pricings.single.weekendPrice, 2000);
+  });
 }

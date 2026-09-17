@@ -18,11 +18,13 @@ import 'package:opassage/features/hote/presentation/widgets/hote_bottom_nav_bar.
 class HoteShellPage extends ConsumerStatefulWidget {
   final int initialIndex;
   final String? initialFilter;
+  final String? navigationToken;
 
   const HoteShellPage({
     super.key,
     this.initialIndex = 0,
     this.initialFilter,
+    this.navigationToken,
   });
 
   @override
@@ -39,13 +41,17 @@ class _HoteShellPageState extends ConsumerState<HoteShellPage> {
   @override
   void didUpdateWidget(covariant HoteShellPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialIndex != widget.initialIndex) {
+    final notificationNavigation =
+        oldWidget.navigationToken != widget.navigationToken;
+    if (oldWidget.initialIndex != widget.initialIndex ||
+        notificationNavigation) {
       _index = widget.initialIndex;
       if (_index == 1) {
         ref.invalidate(hoteReservationsPagerProvider);
       }
     }
-    if (widget.initialFilter != oldWidget.initialFilter) {
+    if (widget.initialFilter != oldWidget.initialFilter ||
+        notificationNavigation) {
       _reservationsFilter = widget.initialFilter;
       _reservationsRequest++;
       if (_index == 1) {

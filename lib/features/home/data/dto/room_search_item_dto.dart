@@ -37,7 +37,97 @@ class RoomSearchItemDto with _$RoomSearchItemDto {
   }) = _RoomSearchItemDto;
 
   factory RoomSearchItemDto.fromJson(Map<String, dynamic> json) =>
-      _$RoomSearchItemDtoFromJson(json);
+      _$RoomSearchItemDtoFromJson(_normalizeRoomSearchJson(json));
+}
+
+Map<String, dynamic> _normalizeRoomSearchJson(Map<String, dynamic> json) {
+  final roomId = _textValue(json['roomId']);
+  final establishmentId = _textValue(json['establishmentId']);
+  if (roomId == null || establishmentId == null) {
+    throw const FormatException(
+        'Identifiant de chambre ou établissement absent');
+  }
+
+  final rawPricings = json['pricings'];
+  final pricings = rawPricings is List
+      ? rawPricings
+          .whereType<Map>()
+          .map((item) => _normalizePricing(Map<String, dynamic>.from(item)))
+          .whereType<Map<String, dynamic>>()
+          .toList(growable: false)
+      : const <Map<String, dynamic>>[];
+
+  return <String, dynamic>{
+    ...json,
+    'roomId': roomId,
+    'roomName': _textValue(json['roomName']) ?? 'Chambre',
+    'establishmentId': establishmentId,
+    'establishmentName':
+        _textValue(json['establishmentName']) ?? 'Établissement',
+    'establishmentType': _textValue(json['establishmentType']) ?? 'HOTEL',
+    'establishmentTotalRooms': _intValue(json['establishmentTotalRooms']),
+    'numberOfPieces': _intValue(json['numberOfPieces']),
+    'city': _textValue(json['city']) ?? '',
+    'neighborhood': _textValue(json['neighborhood']) ?? '',
+    'coverPhotoUrl': _textValue(json['coverPhotoUrl']),
+    'establishmentCoverPhotoUrl':
+        _textValue(json['establishmentCoverPhotoUrl']),
+    'pricingType': _textValue(json['pricingType']),
+    'durationValue': _intValue(json['durationValue']),
+    'startTime': _textValue(json['startTime']),
+    'endTime': _textValue(json['endTime']),
+    'weekdayPrice': _doubleValue(json['weekdayPrice']),
+    'weekendPrice': _doubleValue(json['weekendPrice']),
+    'pricings': pricings,
+    'isExpress': _boolValue(json['isExpress']) ?? false,
+    'capacity': _intValue(json['capacity']) ?? 1,
+    'latitude': _doubleValue(json['latitude']),
+    'longitude': _doubleValue(json['longitude']),
+  };
+}
+
+Map<String, dynamic>? _normalizePricing(Map<String, dynamic> json) {
+  final pricingType = _textValue(json['pricingType']);
+  final weekdayPrice = _doubleValue(json['weekdayPrice']);
+  final weekendPrice = _doubleValue(json['weekendPrice']);
+  if (pricingType == null || (weekdayPrice == null && weekendPrice == null)) {
+    return null;
+  }
+
+  return <String, dynamic>{
+    ...json,
+    'pricingType': pricingType,
+    'durationValue': _intValue(json['durationValue']) ?? 1,
+    'startTime': _textValue(json['startTime']),
+    'endTime': _textValue(json['endTime']),
+    'weekdayPrice': weekdayPrice ?? weekendPrice,
+    'weekendPrice': weekendPrice ?? weekdayPrice,
+  };
+}
+
+String? _textValue(Object? value) {
+  if (value == null) return null;
+  final text = value.toString().trim();
+  return text.isEmpty ? null : text;
+}
+
+double? _doubleValue(Object? value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString().trim() ?? '');
+}
+
+int? _intValue(Object? value) {
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString().trim() ?? '');
+}
+
+bool? _boolValue(Object? value) {
+  if (value is bool) return value;
+  return switch (value?.toString().trim().toLowerCase()) {
+    'true' || '1' => true,
+    'false' || '0' => false,
+    _ => null,
+  };
 }
 
 class RoomSearchPricingDto {
