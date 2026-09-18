@@ -145,8 +145,15 @@ class HoteRepository {
   Future<List<HostReservation>> getReservations({
     int page = 0,
     int size = 20,
+    String? status,
+    String? search,
   }) async =>
-      (await _datasource.getReservations(page: page, size: size))
+      (await _datasource.getReservations(
+        page: page,
+        size: size,
+        status: status,
+        search: search,
+      ))
           .map(HostReservation.fromJson)
           .toList(growable: false);
 

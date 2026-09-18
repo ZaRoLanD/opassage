@@ -45,6 +45,8 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
     with WidgetsBindingObserver {
   late String _filter = _normalizeFilter(widget.initialFilter);
   String _search = '';
+  Timer? _searchDebounce;
+  final _searchController = TextEditingController();
   final Set<String> _busy = {};
   final _scrollController = ScrollController();
   StreamSubscription<RemoteMessage>? _notificationSubscription;
@@ -63,6 +65,8 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_notificationSubscription?.cancel());
     _scrollController
@@ -90,7 +94,8 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
     ref.invalidate(hoteReservationsProvider);
     ref.invalidate(hoteStatsProvider);
     ref.invalidate(hoteDashboardProvider);
-    final _ = await ref.refresh(hoteReservationsPagerProvider.future);
+    ref.invalidate(hoteReservationsPagerProvider);
+    final _ = await ref.read(hoteReservationsPagerProvider(_query).future);
   }
 
   @override
@@ -98,7 +103,12 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
     super.didUpdateWidget(oldWidget);
     if (widget.initialFilter != null &&
         widget.initialFilter != oldWidget.initialFilter) {
-      setState(() => _filter = _normalizeFilter(widget.initialFilter));
+      _searchDebounce?.cancel();
+      _searchController.clear();
+      setState(() {
+        _search = '';
+        _filter = _normalizeFilter(widget.initialFilter);
+      });
     }
   }
 
@@ -106,27 +116,24 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     if (position.extentAfter < 360) {
-      ref.read(hoteReservationsPagerProvider.notifier).loadMore();
+      ref.read(hoteReservationsPagerProvider(_query).notifier).loadMore();
     }
   }
 
-  List<HostReservation> _apply(List<HostReservation> all) {
-    var items = switch (_filter) {
-      'PENDING' => all.where((r) => r.status == 'PENDING'),
-      'CONFIRMED' => all.where((r) => r.status == 'CONFIRMED'),
-      'CHECKED_IN' => all.where((r) => r.status == 'CHECKED_IN'),
-      'FULFILLED' => all.where((r) => r.status == 'COMPLETED'),
-      _ => all.whereType<HostReservation>(),
-    };
-    final q = _search.trim().toLowerCase();
-    if (q.isNotEmpty) {
-      items = items.where((r) =>
-          r.roomName.toLowerCase().contains(q) ||
-          r.establishmentName.toLowerCase().contains(q) ||
-          r.opasseurName.toLowerCase().contains(q) ||
-          r.reservationNumber.toLowerCase().contains(q));
-    }
-    return items.toList(growable: false);
+  HostReservationQuery get _query => (
+        status: switch (_filter) {
+          'ALL' => null,
+          'FULFILLED' => 'COMPLETED',
+          _ => _filter,
+        },
+        search: _search.trim(),
+      );
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() => _search = value.trim());
+    });
   }
 
   Future<void> _approve(HostReservation r) async {
@@ -199,16 +206,15 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
 
   @override
   Widget build(BuildContext context) {
-    final reservations = ref.watch(hoteReservationsPagerProvider);
-    final page = reservations.valueOrNull;
-    final all = page?.items ?? const <HostReservation>[];
+    final reservations = ref.watch(hoteReservationsPagerProvider(_query));
+    final stats = ref.watch(hoteStatsProvider).valueOrNull;
 
-    int countOf(String filter) => switch (filter) {
-          'PENDING' => all.where((r) => r.status == 'PENDING').length,
-          'CONFIRMED' => all.where((r) => r.status == 'CONFIRMED').length,
-          'CHECKED_IN' => all.where((r) => r.status == 'CHECKED_IN').length,
-          'FULFILLED' => all.where((r) => r.status == 'COMPLETED').length,
-          _ => all.length,
+    int? countOf(String filter) => switch (filter) {
+          'PENDING' => stats?.of('PENDING'),
+          'CONFIRMED' => stats?.of('CONFIRMED'),
+          'CHECKED_IN' => stats?.of('CHECKED_IN'),
+          'FULFILLED' => stats?.of('COMPLETED'),
+          _ => stats?.total,
         };
 
     return Column(
@@ -222,9 +228,10 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
           child: TextField(
-            onChanged: (v) => setState(() => _search = v),
+            controller: _searchController,
+            onChanged: _onSearchChanged,
             decoration: InputDecoration(
-              hintText: 'Recherche',
+              hintText: 'Numéro, client, chambre, établissement',
               prefixIcon: const Icon(Icons.search, color: AppColors.grey),
               filled: true,
               fillColor: AppColors.white,
@@ -283,10 +290,11 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
             ),
             error: (e, _) => _ErrorRetry(
               message: hoteFriendlyError(e),
-              onRetry: () => ref.invalidate(hoteReservationsPagerProvider),
+              onRetry: () =>
+                  ref.invalidate(hoteReservationsPagerProvider(_query)),
             ),
             data: (page) {
-              final items = _apply(page.items);
+              final items = page.items;
               return RefreshIndicator(
                 color: AppColors.primary,
                 onRefresh: _refreshReservations,
@@ -297,7 +305,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
                         children: [
                           SizedBox(
                             height: MediaQuery.sizeOf(context).height * 0.5,
-                            child: _Empty(filter: _filter),
+                            child: _Empty(filter: _filter, search: _search),
                           ),
                         ],
                       )
@@ -318,7 +326,8 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
                               loading: page.isLoadingMore,
                               error: page.loadMoreError,
                               onRetry: () => ref
-                                  .read(hoteReservationsPagerProvider.notifier)
+                                  .read(hoteReservationsPagerProvider(_query)
+                                      .notifier)
                                   .loadMore(),
                             );
                           }
@@ -341,7 +350,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
 
 class _Tab extends StatelessWidget {
   final String label;
-  final int count;
+  final int? count;
   final bool selected;
   final VoidCallback onTap;
 
@@ -377,23 +386,25 @@ class _Tab extends StatelessWidget {
                           : AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$count',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                  if (count != null) ...[
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 4),
@@ -732,19 +743,22 @@ class _PhotoFallback extends StatelessWidget {
 
 class _Empty extends StatelessWidget {
   final String filter;
+  final String search;
 
-  const _Empty({required this.filter});
+  const _Empty({required this.filter, required this.search});
 
   @override
   Widget build(BuildContext context) {
-    final message = switch (filter) {
-      'PENDING' =>
-        'Aucune demande reçue.\nLes nouvelles réservations apparaîtront ici.',
-      'CONFIRMED' => 'Aucun séjour confirmé à venir.',
-      'CHECKED_IN' => 'Aucun client actuellement sur place.',
-      'FULFILLED' => 'Aucune réservation fournie pour le moment.',
-      _ => 'Aucune réservation pour le moment.',
-    };
+    final message = search.isNotEmpty
+        ? 'Aucune réservation ne correspond à cette recherche.'
+        : switch (filter) {
+            'PENDING' =>
+              'Aucune demande reçue.\nLes nouvelles réservations apparaîtront ici.',
+            'CONFIRMED' => 'Aucun séjour confirmé à venir.',
+            'CHECKED_IN' => 'Aucun client actuellement sur place.',
+            'FULFILLED' => 'Aucune réservation fournie pour le moment.',
+            _ => 'Aucune réservation pour le moment.',
+          };
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

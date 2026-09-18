@@ -266,6 +266,8 @@ class HoteRemoteDatasource {
   Future<List<Map<String, dynamic>>> getReservations({
     int page = 0,
     int size = 20,
+    String? status,
+    String? search,
   }) async {
     final response = await _dio.get(
       '/reservations/host',
@@ -273,6 +275,8 @@ class HoteRemoteDatasource {
         'page': page,
         'size': size,
         'sort': 'createdAt,desc',
+        if (status != null) 'status': status,
+        if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
       },
     );
     return _content(_unwrap(response, 'Réservations indisponibles'));

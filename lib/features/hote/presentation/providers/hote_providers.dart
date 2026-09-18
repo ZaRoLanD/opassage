@@ -268,16 +268,23 @@ class HostReservationsPageState {
   }
 }
 
-class HoteReservationsPager
-    extends AutoDisposeAsyncNotifier<HostReservationsPageState> {
+typedef HostReservationQuery = ({String? status, String search});
+
+class HoteReservationsPager extends AutoDisposeFamilyAsyncNotifier<
+    HostReservationsPageState, HostReservationQuery> {
   static const _pageSize = 20;
+  late HostReservationQuery _query;
 
   @override
-  Future<HostReservationsPageState> build() async {
+  Future<HostReservationsPageState> build(HostReservationQuery query) async {
+    _query = query;
     ref.cacheFor(const Duration(seconds: 30));
-    final items = await ref
-        .watch(hoteRepositoryProvider)
-        .getReservations(page: 0, size: _pageSize);
+    final items = await ref.watch(hoteRepositoryProvider).getReservations(
+          page: 0,
+          size: _pageSize,
+          status: query.status,
+          search: query.search,
+        );
     return HostReservationsPageState(
       items: items,
       nextPage: 1,
@@ -288,6 +295,7 @@ class HoteReservationsPager
   Future<void> loadMore() async {
     final current = state.valueOrNull;
     if (current == null || current.isLoadingMore || !current.hasMore) return;
+    final query = _query;
 
     state = AsyncData(current.copyWith(
       isLoadingMore: true,
@@ -295,9 +303,12 @@ class HoteReservationsPager
     ));
 
     try {
-      final items = await ref
-          .read(hoteRepositoryProvider)
-          .getReservations(page: current.nextPage, size: _pageSize);
+      final items = await ref.read(hoteRepositoryProvider).getReservations(
+            page: current.nextPage,
+            size: _pageSize,
+            status: query.status,
+            search: query.search,
+          );
       state = AsyncData(current.copyWith(
         items: [...current.items, ...items],
         nextPage: current.nextPage + 1,
@@ -314,8 +325,8 @@ class HoteReservationsPager
   }
 }
 
-final hoteReservationsPagerProvider = AutoDisposeAsyncNotifierProvider<
-    HoteReservationsPager, HostReservationsPageState>(
+final hoteReservationsPagerProvider = AutoDisposeAsyncNotifierProviderFamily<
+    HoteReservationsPager, HostReservationsPageState, HostReservationQuery>(
   HoteReservationsPager.new,
 );
 

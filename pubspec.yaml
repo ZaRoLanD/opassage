@@ -1,7 +1,7 @@
 name: opassage
 description: O'Passage — Application mobile de réservation.
 publish_to: 'none'
-version: 1.0.0+5019
+version: 1.0.0+5020
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
