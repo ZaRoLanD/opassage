@@ -385,7 +385,9 @@ class ForegroundNotificationService {
   static AndroidNotificationChannel _channelFor(String? type) {
     return switch (type) {
       'NEW_RESERVATION' || 'PENDING_RESERVATION_REMINDER' => _newOrderChannel,
-      'DEPOSIT_RECEIVED' => _confirmedReservationChannel,
+      'DEPOSIT_RECEIVED' ||
+      'PROMO_PAYMENT_RECEIVED' =>
+        _confirmedReservationChannel,
       'PAYMENT_REMINDER' ||
       'ARRIVAL_CONFIRMATION_REQUIRED' ||
       'CHECKOUT_REMINDER' =>
@@ -398,6 +400,7 @@ class ForegroundNotificationService {
       type == 'NEW_RESERVATION' ||
       type == 'PENDING_RESERVATION_REMINDER' ||
       type == 'DEPOSIT_RECEIVED' ||
+      type == 'PROMO_PAYMENT_RECEIVED' ||
       type == 'PAYMENT_REMINDER' ||
       type == 'ARRIVAL_CONFIRMATION_REQUIRED' ||
       type == 'CHECKOUT_REMINDER';

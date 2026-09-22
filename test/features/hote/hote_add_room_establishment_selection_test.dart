@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/pages/hote_add_room_page.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
@@ -49,7 +50,7 @@ void main() {
       expect(find.text('Catégories de commande'), findsOneWidget);
       expect(find.text('Mode de commande'), findsNothing);
       expect(
-        find.text('Nombre de pièces dans cet hébergement'),
+        find.text('Nombre de pièces (facultatif)'),
         findsNothing,
       );
 
@@ -68,7 +69,7 @@ void main() {
 
       expect(find.text('Résidence des Palmiers'), findsWidgets);
       expect(
-        find.text('Nombre de pièces dans cet hébergement'),
+        find.text('Nombre de pièces (facultatif)'),
         findsOneWidget,
       );
 
@@ -85,6 +86,73 @@ void main() {
 
       expect(find.text('Tarifs Repos/Dayuse'), findsOneWidget);
       expect(find.text('Tarifs Court séjour'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'le bouton et le geste retour reviennent sans casser la page précédente',
+    (tester) async {
+      const establishment = HostEstablishment(
+        id: 'establishment-1',
+        name: 'Hôtel des Lagunes',
+        establishmentType: 'HOTEL',
+        validationStatus: 'VALIDATED',
+        isActive: true,
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => context.push('/ajouter'),
+                  child: const Text('Ouvrir le formulaire'),
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/ajouter',
+            builder: (context, state) => const HoteAddRoomPage(
+              establishment: establishment,
+              returnAfterCreation: true,
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            hoteEstablishmentsProvider.overrideWith(
+              (ref) async => const [establishment],
+            ),
+            roomFeaturesProvider.overrideWith(
+              (ref) async => const <RoomFeatureOption>[],
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ouvrir le formulaire'));
+      await tester.pumpAndSettle();
+      expect(find.text("Finalisation de l'enregistrement"), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      expect(find.text('Ouvrir le formulaire'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Ouvrir le formulaire'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Ouvrir le formulaire'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

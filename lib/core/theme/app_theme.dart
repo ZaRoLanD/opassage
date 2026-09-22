@@ -1,5 +1,31 @@
 import 'package:flutter/material.dart';
 
+const appTextScaleFactor = 0.90;
+
+/// Réduit légèrement la typographie de l'application sans ignorer le réglage
+/// d'accessibilité choisi par l'utilisateur dans son téléphone.
+@immutable
+final class AppTextScaler extends TextScaler {
+  final TextScaler systemScaler;
+
+  const AppTextScaler(this.systemScaler);
+
+  @override
+  double scale(double fontSize) =>
+      systemScaler.scale(fontSize) * appTextScaleFactor;
+
+  @override
+  double get textScaleFactor => scale(1);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppTextScaler && other.systemScaler == systemScaler;
+
+  @override
+  int get hashCode => systemScaler.hashCode;
+}
+
 abstract class AppColors {
   static const primary = Color(0xFF4A0080);
   static const primaryLight = Color(0xFF6A00B8);

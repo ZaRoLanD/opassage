@@ -14,8 +14,13 @@ import 'package:opassage/features/hote/presentation/utils/hote_error_message.dar
 
 class HoteAddRoomPage extends ConsumerStatefulWidget {
   final HostEstablishment? establishment;
+  final bool returnAfterCreation;
 
-  const HoteAddRoomPage({super.key, required this.establishment});
+  const HoteAddRoomPage({
+    super.key,
+    required this.establishment,
+    this.returnAfterCreation = false,
+  });
 
   @override
   ConsumerState<HoteAddRoomPage> createState() => _HoteAddRoomPageState();
@@ -33,7 +38,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   final _capacity = TextEditingController(text: '2');
-  final _numberOfPieces = TextEditingController(text: '1');
+  final _numberOfPieces = TextEditingController();
   final _quantity = TextEditingController(text: '1');
   final Map<String, List<TextEditingController>> _weekdayPrices = {
     for (final type in _pricingTypeOrder)
@@ -43,13 +48,15 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     for (final type in _pricingTypeOrder)
       type: List.generate(4, (_) => TextEditingController()),
   };
+  final Map<String, List<int>> _cancellationMinutes = {
+    for (final type in _pricingTypeOrder) type: List.filled(4, 15),
+  };
 
   final List<XFile> _photos = [];
   final Map<String, bool> _booleanFeatureValues = {};
   final Map<String, Set<String>> _selectedOptionIds = {};
   final Map<String, TextEditingController> _customFeatureValues = {};
   int _accessBeforeMinutes = 5;
-  int _cancellationBeforeMinutes = 15;
   int _step = 0;
   int _reposHourCount = 4;
   int _longStayNightCount = 1;
@@ -103,273 +110,273 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
         ? "Finalisation de l'enregistrement"
         : featureCategories[currentStep - 1].name;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: Column(
-        children: [
-          _Header(
-            title: title,
-            subtitle: establishment?.name ?? 'Sélectionne un établissement',
-            stepLabel: 'Etape ${currentStep + 1}/$totalSteps',
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (currentStep == 0) ...[
-                    _SectionTitle(
-                      title: "Ajouter des photos de l'espace",
-                      subtitle: 'Au moins 5 photos sur tous les angles',
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _PhotoAction(
-                            icon: Icons.photo_camera_outlined,
-                            label: 'Prendre de nouvelles photos',
-                            onTap: _takePhoto,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _PhotoAction(
-                            icon: Icons.file_upload_outlined,
-                            label: 'Ajouter des photos',
-                            onTap: _pickPhotos,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _PhotoStrip(photos: _photos, onRemove: _removePhoto),
-                    const SizedBox(height: 22),
-                    _SectionTitle(
-                      title: 'Établissement',
-                      subtitle: 'Choisis où cette chambre sera enregistrée',
-                    ),
-                    const SizedBox(height: 12),
-                    _EstablishmentSelect(
-                      establishments: establishments,
-                      options: establishmentOptions,
-                      selectedId: _selectedEstablishmentId,
-                      onChanged: (id) => setState(
-                        () => _selectedEstablishmentId = id,
-                      ),
-                      onRetry: () => ref.invalidate(hoteEstablishmentsProvider),
-                      onAddEstablishment: () =>
-                          context.push(AppRoutes.hoteAddEstablishment),
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionTitle(title: 'Informations de la chambre'),
-                    const SizedBox(height: 12),
-                    _TextInput(
-                      controller: _name,
-                      hint: 'Ex: Chambre premium 1',
-                      label: 'Nom de la chambre',
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _TextInput(
-                            controller: _capacity,
-                            hint: '2',
-                            label: 'Capacite',
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _StepperInput(
-                            controller: _quantity,
-                            label: "Nombre d'hebergements",
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (establishment?.establishmentType ==
-                        'RESIDENCE_MEUBLEE') ...[
-                      const SizedBox(height: 12),
-                      _StepperInput(
-                        controller: _numberOfPieces,
-                        label: 'Nombre de pièces dans cet hébergement',
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    _SectionTitle(title: 'Ajouter une description'),
-                    const SizedBox(height: 12),
-                    _TextInput(
-                      controller: _description,
-                      hint: 'un petit texte accrocheur',
-                      minLines: 5,
-                      maxLines: 7,
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionTitle(
-                      title: 'Catégories de commande',
-                      subtitle:
-                          'Sélectionne tous les usages proposés par cette chambre',
-                    ),
-                    const SizedBox(height: 12),
-                    _PricingTypeSelect(
-                      values: _pricingTypes,
-                      onChanged: _setPricingTypeSelected,
-                    ),
-                    const SizedBox(height: 12),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AppColors.primary,
-                      title: const Text(
-                        'Commande express',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: const Text(
-                        'Un opasseur Premium peut réserver et payer sans validation préalable',
-                      ),
-                      value: _isExpress,
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() => _isExpress = value),
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionTitle(title: 'Tarification'),
-                    const SizedBox(height: 16),
-                    for (final pricingType
-                        in _pricingTypeOrder.where(_pricingTypes.contains)) ...[
-                      _PricingGrid(
-                        pricingType: pricingType,
-                        reposHourCount: _reposHourCount,
-                        longStayNightCount: _longStayNightCount,
-                        weekdayPrices: _weekdayPrices[pricingType]!,
-                        weekendPrices: _weekendPrices[pricingType]!,
-                        onAddReposHour: _addReposHour,
-                        onAddLongStayNight: _addLongStayNight,
+    return PopScope(
+      canPop: !_saving,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: Column(
+          children: [
+            _Header(
+              title: title,
+              subtitle: establishment?.name ?? 'Sélectionne un établissement',
+              stepLabel: 'Etape ${currentStep + 1}/$totalSteps',
+              onBack: _saving ? null : () => context.goBack(AppRoutes.hoteHome),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (currentStep == 0) ...[
+                      _SectionTitle(
+                        title: "Ajouter des photos de l'espace",
+                        subtitle: 'Au moins 5 photos sur tous les angles',
                       ),
                       const SizedBox(height: 16),
-                    ],
-                    const SizedBox(height: 20),
-                    _SectionTitle(title: "Politique d'acces"),
-                    const SizedBox(height: 12),
-                    _MinutesSelect(
-                      value: _accessBeforeMinutes,
-                      values: const [0, 5, 10, 15, 30, 60],
-                      labelBuilder: (value) => value == 0
-                          ? 'Au debut de la periode'
-                          : '$value minutes avant le debut de la periode',
-                      onChanged: (value) => setState(
-                        () => _accessBeforeMinutes = value,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PhotoAction(
+                              icon: Icons.photo_camera_outlined,
+                              label: 'Prendre de nouvelles photos',
+                              onTap: _takePhoto,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _PhotoAction(
+                              icon: Icons.file_upload_outlined,
+                              label: 'Ajouter des photos',
+                              onTap: _pickPhotos,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionTitle(title: "Politique d'annulation"),
-                    const SizedBox(height: 12),
-                    _MinutesSelect(
-                      value: _cancellationBeforeMinutes,
-                      values: const [0, 15, 30, 60, 120, 240],
-                      labelBuilder: (value) => value == 0
-                          ? "Annulation jusqu'a l'heure d'arrivee"
-                          : "Possible jusqu'a $value min avant le debut du sejour",
-                      onChanged: (value) => setState(
-                        () => _cancellationBeforeMinutes = value,
+                      const SizedBox(height: 10),
+                      _PhotoStrip(photos: _photos, onRemove: _removePhoto),
+                      const SizedBox(height: 22),
+                      _SectionTitle(
+                        title: 'Établissement',
+                        subtitle: 'Choisis où cette chambre sera enregistrée',
                       ),
-                    ),
-                  ] else ...[
-                    roomFeatures.when(
-                      loading: () => const Padding(
-                        padding: EdgeInsets.only(top: 80),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary,
+                      const SizedBox(height: 12),
+                      _EstablishmentSelect(
+                        establishments: establishments,
+                        options: establishmentOptions,
+                        selectedId: _selectedEstablishmentId,
+                        onChanged: (id) => setState(
+                          () => _selectedEstablishmentId = id,
+                        ),
+                        onRetry: () =>
+                            ref.invalidate(hoteEstablishmentsProvider),
+                        onAddEstablishment: () =>
+                            context.push(AppRoutes.hoteAddEstablishment),
+                      ),
+                      const SizedBox(height: 24),
+                      _SectionTitle(title: 'Informations de la chambre'),
+                      const SizedBox(height: 12),
+                      _TextInput(
+                        controller: _name,
+                        hint: 'Ex: Chambre premium 1',
+                        label: 'Nom de la chambre',
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _TextInput(
+                              controller: _capacity,
+                              hint: '2',
+                              label: 'Capacite',
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _StepperInput(
+                              controller: _quantity,
+                              label: "Nombre d'hebergements",
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (establishment?.establishmentType ==
+                          'RESIDENCE_MEUBLEE') ...[
+                        const SizedBox(height: 12),
+                        _TextInput(
+                          controller: _numberOfPieces,
+                          label: 'Nombre de pièces (facultatif)',
+                          hint: 'Ex. 3',
+                          keyboardType: TextInputType.number,
+                        ),
+                      ],
+                      const SizedBox(height: 22),
+                      _SectionTitle(title: 'Ajouter une description'),
+                      const SizedBox(height: 12),
+                      _TextInput(
+                        controller: _description,
+                        hint: 'un petit texte accrocheur',
+                        minLines: 5,
+                        maxLines: 7,
+                      ),
+                      const SizedBox(height: 24),
+                      _SectionTitle(
+                        title: 'Catégories de commande',
+                        subtitle:
+                            'Sélectionne tous les usages proposés par cette chambre',
+                      ),
+                      const SizedBox(height: 12),
+                      _PricingTypeSelect(
+                        values: _pricingTypes,
+                        onChanged: _setPricingTypeSelected,
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: AppColors.primary,
+                        title: const Text(
+                          'Commande express',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Un opasseur Premium peut réserver et payer sans validation préalable',
+                        ),
+                        value: _isExpress,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _isExpress = value),
+                      ),
+                      const SizedBox(height: 24),
+                      _SectionTitle(title: 'Tarification'),
+                      const SizedBox(height: 16),
+                      for (final pricingType in _pricingTypeOrder
+                          .where(_pricingTypes.contains)) ...[
+                        _PricingGrid(
+                          pricingType: pricingType,
+                          reposHourCount: _reposHourCount,
+                          longStayNightCount: _longStayNightCount,
+                          weekdayPrices: _weekdayPrices[pricingType]!,
+                          weekendPrices: _weekendPrices[pricingType]!,
+                          cancellationMinutes:
+                              _cancellationMinutes[pricingType]!,
+                          onCancellationChanged: (index, value) => setState(
+                            () => _cancellationMinutes[pricingType]![index] =
+                                value,
+                          ),
+                          onAddReposHour: _addReposHour,
+                          onAddLongStayNight: _addLongStayNight,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      const SizedBox(height: 20),
+                      _SectionTitle(title: "Politique d'acces"),
+                      const SizedBox(height: 12),
+                      _MinutesSelect(
+                        value: _accessBeforeMinutes,
+                        values: const [0, 5, 10, 15, 30, 60],
+                        labelBuilder: (value) => value == 0
+                            ? 'Au debut de la periode'
+                            : '$value minutes avant le debut de la periode',
+                        onChanged: (value) => setState(
+                          () => _accessBeforeMinutes = value,
+                        ),
+                      ),
+                    ] else ...[
+                      roomFeatures.when(
+                        loading: () => const Padding(
+                          padding: EdgeInsets.only(top: 80),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary,
+                            ),
                           ),
                         ),
-                      ),
-                      error: (error, _) => _FeatureError(
-                        message: hoteFriendlyError(
-                          error,
-                          fallback: 'Equipements indisponibles',
+                        error: (error, _) => _FeatureError(
+                          message: hoteFriendlyError(
+                            error,
+                            fallback: 'Equipements indisponibles',
+                          ),
+                          onRetry: () => ref.invalidate(roomFeaturesProvider),
                         ),
-                        onRetry: () => ref.invalidate(roomFeaturesProvider),
+                        data: (_) => _FeatureCategoryStep(
+                          category: featureCategories[currentStep - 1],
+                          booleanValues: _booleanFeatureValues,
+                          selectedOptionIds: _selectedOptionIds,
+                          customValues: _customFeatureValues,
+                          onChanged: () => setState(() {}),
+                        ),
                       ),
-                      data: (_) => _FeatureCategoryStep(
-                        category: featureCategories[currentStep - 1],
-                        booleanValues: _booleanFeatureValues,
-                        selectedOptionIds: _selectedOptionIds,
-                        customValues: _customFeatureValues,
-                        onChanged: () => setState(() {}),
-                      ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
-          child: Row(
-            children: [
-              if (currentStep > 0) ...[
-                SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: OutlinedButton(
-                    onPressed:
-                        _saving ? null : () => setState(() => _step -= 1),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+            child: Row(
+              children: [
+                if (currentStep > 0) ...[
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: OutlinedButton(
+                      onPressed:
+                          _saving ? null : () => setState(() => _step -= 1),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Icon(Icons.chevron_left),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _saving
+                        ? null
+                        : () => _handlePrimaryAction(
+                              isLastStep: isLastStep,
+                              featureCategoriesLoaded: roomFeatures.hasValue,
+                            ),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.accent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                    child: const Icon(Icons.chevron_left),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: AppColors.accent,
+                            ),
+                          )
+                        : Text(
+                            isLastStep
+                                ? "Terminer l'enregistrement"
+                                : 'Continuer',
+                          ),
                   ),
                 ),
-                const SizedBox(width: 12),
               ],
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _saving
-                      ? null
-                      : () => _handlePrimaryAction(
-                            isLastStep: isLastStep,
-                            featureCategoriesLoaded: roomFeatures.hasValue,
-                          ),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: AppColors.accent,
-                          ),
-                        )
-                      : Text(
-                          isLastStep
-                              ? "Terminer l'enregistrement"
-                              : 'Continuer',
-                        ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -436,6 +443,10 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       weekdayPrices.add(TextEditingController());
       weekendPrices.add(TextEditingController());
     }
+    final cancellationMinutes = _cancellationMinutes[pricingType]!;
+    while (cancellationMinutes.length < count) {
+      cancellationMinutes.add(15);
+    }
   }
 
   void _handlePrimaryAction({
@@ -488,10 +499,12 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       ToastService.error(context, 'Le nombre doit etre au moins 1.');
       return false;
     }
-    if (isResidence && (numberOfPieces == null || numberOfPieces < 1)) {
+    if (isResidence &&
+        _numberOfPieces.text.trim().isNotEmpty &&
+        (numberOfPieces == null || numberOfPieces < 1)) {
       ToastService.error(
         context,
-        'Le nombre de pièces doit être au moins 1.',
+        'Le nombre de pièces renseigné doit être au moins 1.',
       );
       return false;
     }
@@ -536,10 +549,12 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
       ToastService.error(context, 'Le nombre doit etre au moins 1.');
       return;
     }
-    if (isResidence && (numberOfPieces == null || numberOfPieces < 1)) {
+    if (isResidence &&
+        _numberOfPieces.text.trim().isNotEmpty &&
+        (numberOfPieces == null || numberOfPieces < 1)) {
       ToastService.error(
         context,
-        'Le nombre de pièces doit être au moins 1.',
+        'Le nombre de pièces renseigné doit être au moins 1.',
       );
       return;
     }
@@ -556,11 +571,13 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           'name': name,
           'description': _emptyToNull(_description.text),
           'capacity': capacity,
-          if (isResidence) 'numberOfPieces': numberOfPieces,
+          if (isResidence && numberOfPieces != null)
+            'numberOfPieces': numberOfPieces,
           'quantity': quantity,
           'isExpress': _isExpress,
           'accessBeforeMinutes': _accessBeforeMinutes,
-          'cancellationBeforeMinutes': _cancellationBeforeMinutes,
+          'cancellationBeforeMinutes':
+              pricings.first['cancellationBeforeMinutes'] ?? 15,
           'pricings': pricings,
         },
       );
@@ -602,7 +619,15 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           '${incompleteSteps.join(' et ')}.',
         );
       }
-      context.go(AppRoutes.hoteRooms);
+      setState(() => _saving = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.returnAfterCreation) {
+          context.pop(true);
+        } else {
+          context.go(AppRoutes.hoteRooms);
+        }
+      });
     } catch (error) {
       if (!mounted) return;
       ToastService.error(
@@ -610,7 +635,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
         hoteFriendlyError(error, fallback: 'Creation de la chambre impossible'),
       );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && _saving) setState(() => _saving = false);
     }
   }
 
@@ -654,6 +679,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
     final pricings = <Map<String, dynamic>>[];
     final weekdayPrices = _weekdayPrices[pricingType]!;
     final weekendPrices = _weekendPrices[pricingType]!;
+    final cancellationMinutes = _cancellationMinutes[pricingType]!;
 
     if (pricingType == 'HALF_DAY') {
       const slots = [
@@ -676,6 +702,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           'endTime': slots[index]['endTime'],
           'weekdayPrice': weekday,
           'weekendPrice': weekend,
+          'cancellationBeforeMinutes': cancellationMinutes[index],
         });
       }
       return pricings;
@@ -693,6 +720,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
           'durationValue': 1,
           'weekdayPrice': weekday,
           'weekendPrice': weekend,
+          'cancellationBeforeMinutes': cancellationMinutes.first,
         }
       ];
     }
@@ -713,6 +741,7 @@ class _HoteAddRoomPageState extends ConsumerState<HoteAddRoomPage> {
         'durationValue': pricingType == 'LONG_STAY' ? index + 2 : index + 1,
         'weekdayPrice': weekday,
         'weekendPrice': weekend,
+        'cancellationBeforeMinutes': cancellationMinutes[index],
       });
     }
     return pricings;
@@ -785,11 +814,13 @@ class _Header extends StatelessWidget {
   final String title;
   final String subtitle;
   final String stepLabel;
+  final VoidCallback? onBack;
 
   const _Header({
     required this.title,
     required this.subtitle,
     required this.stepLabel,
+    required this.onBack,
   });
 
   @override
@@ -807,7 +838,7 @@ class _Header extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           IconButton(
-            onPressed: () => context.goBack(AppRoutes.hoteHome),
+            onPressed: onBack,
             icon: const Icon(Icons.chevron_left),
             color: AppColors.accent,
             style: IconButton.styleFrom(
@@ -1250,11 +1281,26 @@ class _PricingTypeSelect extends StatelessWidget {
 }
 
 class _PricingGrid extends StatelessWidget {
+  static const _cancellationValues = [
+    0,
+    15,
+    30,
+    60,
+    120,
+    240,
+    720,
+    1440,
+    2880,
+    10080,
+  ];
+
   final String pricingType;
   final int reposHourCount;
   final int longStayNightCount;
   final List<TextEditingController> weekdayPrices;
   final List<TextEditingController> weekendPrices;
+  final List<int> cancellationMinutes;
+  final void Function(int index, int value) onCancellationChanged;
   final VoidCallback onAddReposHour;
   final VoidCallback onAddLongStayNight;
 
@@ -1264,6 +1310,8 @@ class _PricingGrid extends StatelessWidget {
     required this.longStayNightCount,
     required this.weekdayPrices,
     required this.weekendPrices,
+    required this.cancellationMinutes,
+    required this.onCancellationChanged,
     required this.onAddReposHour,
     required this.onAddLongStayNight,
   });
@@ -1318,6 +1366,38 @@ class _PricingGrid extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        const Text(
+          "Délai limite d'annulation par tarif",
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (var index = 0; index < labels.length; index++) ...[
+          Row(
+            children: [
+              SizedBox(
+                width: 72,
+                child: Text(
+                  labels[index],
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Expanded(
+                child: _MinutesSelect(
+                  value: cancellationMinutes[index],
+                  values: _cancellationValues,
+                  labelBuilder: _cancellationDelayLabel,
+                  onChanged: (value) => onCancellationChanged(index, value),
+                ),
+              ),
+            ],
+          ),
+          if (index != labels.length - 1) const SizedBox(height: 8),
+        ],
         if (pricingType == 'REPOS') ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -1355,6 +1435,19 @@ class _PricingGrid extends StatelessWidget {
       ],
     );
   }
+}
+
+String _cancellationDelayLabel(int minutes) {
+  if (minutes <= 0) return "Jusqu'à l'heure d'arrivée";
+  if (minutes % 1440 == 0) {
+    final days = minutes ~/ 1440;
+    return '$days jour${days > 1 ? 's' : ''} avant';
+  }
+  if (minutes % 60 == 0) {
+    final hours = minutes ~/ 60;
+    return '$hours heure${hours > 1 ? 's' : ''} avant';
+  }
+  return '$minutes minutes avant';
 }
 
 class _PricingColumn extends StatelessWidget {

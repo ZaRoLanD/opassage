@@ -185,9 +185,17 @@ class _OPassageAppState extends ConsumerState<OPassageApp> {
       title: "O'Passage",
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
-      builder: (context, child) => ArrivalConfirmationGate(
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            textScaler: AppTextScaler(mediaQuery.textScaler),
+          ),
+          child: ArrivalConfirmationGate(
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
       theme: buildAppTheme(),
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [

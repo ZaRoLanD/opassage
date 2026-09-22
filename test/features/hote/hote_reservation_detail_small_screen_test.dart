@@ -8,10 +8,14 @@ void main() {
   testWidgets('les détails restent sans débordement sur un petit écran', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 700);
+    tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(
+      tester.platformDispatcher.clearTextScaleFactorTestValue,
+    );
 
     const reservation = HostReservation(
       id: 'reservation-1',
@@ -44,5 +48,10 @@ void main() {
     expect(find.byType(SingleChildScrollView), findsOneWidget);
     expect(find.text('Disponible'), findsOneWidget);
     expect(find.text('Indisponible'), findsOneWidget);
+
+    final availableCenter = tester.getCenter(find.text('Disponible'));
+    final unavailableCenter = tester.getCenter(find.text('Indisponible'));
+    expect(availableCenter.dx, closeTo(unavailableCenter.dx, 0.1));
+    expect(unavailableCenter.dy, greaterThan(availableCenter.dy));
   });
 }

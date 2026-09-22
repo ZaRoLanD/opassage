@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class PremiumPage extends ConsumerStatefulWidget {
@@ -21,6 +22,7 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
   List<Map<String, dynamic>> _subscriptions = [];
   bool _loading = true;
   bool _paying = false;
+  bool _showAllHistory = false;
   String? _error;
   Timer? _poller;
 
@@ -55,14 +57,15 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
   Future<void> _load() async {
     try {
       final dio = ref.read(dioProvider);
-      final responses = await Future.wait([
+      final userId = ref.read(sessionManagerProvider).currentUser?.id ?? '';
+      final responses = await Future.wait<Object>([
         dio.get('/premium/plans'),
-        dio.get('/premium/my'),
+        ref.refresh(premiumSubscriptionsProvider(userId).future),
       ]);
       if (!mounted) return;
       setState(() {
-        _plans = _items(responses[0].data);
-        _subscriptions = _items(responses[1].data);
+        _plans = _items((responses[0] as Response<dynamic>).data);
+        _subscriptions = responses[1] as List<Map<String, dynamic>>;
         _loading = false;
         _error = null;
       });
@@ -86,6 +89,72 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
       if (message is String && message.isNotEmpty) return message;
     }
     return 'Impossible de charger Premium. Réessaie dans un instant.';
+  }
+
+  List<Map<String, dynamic>> _pastSubscriptions() {
+    final now = DateTime.now();
+    final history = _subscriptions.where((subscription) {
+      if (subscription['status'] != 'ACTIVE' ||
+          subscription['currentlyActive'] == true) {
+        return false;
+      }
+      final endsAt =
+          DateTime.tryParse(subscription['endsAt']?.toString() ?? '');
+      return endsAt != null && !endsAt.isAfter(now);
+    }).toList();
+    history.sort((first, second) {
+      final firstEnd = DateTime.parse(first['endsAt'].toString());
+      final secondEnd = DateTime.parse(second['endsAt'].toString());
+      return secondEnd.compareTo(firstEnd);
+    });
+    return history;
+  }
+
+  Widget _historyCard(
+    Map<String, dynamic> subscription,
+    NumberFormat money,
+    bool compact,
+  ) {
+    final startsAt =
+        DateTime.tryParse(subscription['startsAt']?.toString() ?? '');
+    final endsAt = DateTime.tryParse(subscription['endsAt']?.toString() ?? '');
+    final amount = num.tryParse(subscription['pricePaid']?.toString() ?? '');
+    final duration = subscription['durationDays'];
+    final provider = subscription['provider']?.toString();
+    final date = DateFormat('dd/MM/yyyy');
+    final details = <String>[
+      if (amount != null) '${money.format(amount)} FCFA payés',
+      if (duration != null) '$duration jours',
+      if (provider == 'WAVE') 'Wave',
+      if (provider == 'DJAMO') 'Djamo',
+    ];
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 12 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              subscription['planName']?.toString() ?? 'Formule Premium',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text('Terminé',
+                style: TextStyle(color: AppColors.textSecondary)),
+            const SizedBox(height: 8),
+            if (startsAt != null && endsAt != null)
+              Text('Du ${date.format(startsAt)} au ${date.format(endsAt)}')
+            else if (endsAt != null)
+              Text('Terminé le ${date.format(endsAt)}'),
+            if (details.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(details.join(' · ')),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _purchase(String planId, String provider) async {
@@ -118,6 +187,7 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 360;
     final active = _subscriptions.where((s) => s['currentlyActive'] == true);
+    final history = _pastSubscriptions();
     final until = active.isEmpty
         ? null
         : DateTime.tryParse(active.first['endsAt']?.toString() ?? '');
@@ -240,6 +310,29 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
                       padding: EdgeInsets.only(top: 16),
                       child: Text(
                           'Paiement en attente de confirmation. Le statut s’actualise automatiquement.'),
+                    ),
+                  const SizedBox(height: 24),
+                  const Text('Historique des abonnements',
+                      style:
+                          TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                  if (history.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text('Aucun ancien abonnement pour le moment.'),
+                    ),
+                  for (final subscription
+                      in history.take(_showAllHistory ? history.length : 3))
+                    _historyCard(subscription, money, compact),
+                  if (history.length > 3)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () =>
+                            setState(() => _showAllHistory = !_showAllHistory),
+                        child: Text(_showAllHistory
+                            ? 'Voir moins'
+                            : 'Voir tout l’historique (${history.length})'),
+                      ),
                     ),
                 ],
               ),

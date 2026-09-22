@@ -13,6 +13,7 @@ import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dar
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 
 const _cardBackground = Color(0xFFFBF3DC);
+const _compactLayoutBreakpoint = 380.0;
 
 class HoteReservationDetailPage extends ConsumerStatefulWidget {
   final HostReservation? reservation;
@@ -133,7 +134,7 @@ class _HoteReservationDetailPageState
                             onPressed: () => _reject(r),
                             child: const Text('Indisponible'),
                           );
-                          if (constraints.maxWidth < 330) {
+                          if (constraints.maxWidth < _compactLayoutBreakpoint) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -198,31 +199,42 @@ class _Body extends StatelessWidget {
     final r = reservation;
     final photo = ImageUrl.resolve(r.roomCoverPhotoUrl);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: AspectRatio(
-              aspectRatio: 16 / 10,
-              child: AppNetworkImage(
-                imageUrl: photo,
-                fallback: const _PhotoFallback(),
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < _compactLayoutBreakpoint;
+        final horizontalPadding = compact ? 12.0 : 16.0;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            compact ? 12 : 20,
+            horizontalPadding,
+            24,
           ),
-          const SizedBox(height: 18),
-          _InfoCard(reservation: r),
-          const SizedBox(height: 16),
-          _OrderCard(reservation: r),
-          if (r.isPending) ...[
-            const SizedBox(height: 16),
-            const _PendingBanner(),
-          ],
-        ],
-      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(compact ? 14 : 18),
+                child: AspectRatio(
+                  aspectRatio: compact ? 16 / 9 : 16 / 10,
+                  child: AppNetworkImage(
+                    imageUrl: photo,
+                    fallback: const _PhotoFallback(),
+                  ),
+                ),
+              ),
+              SizedBox(height: compact ? 12 : 18),
+              _InfoCard(reservation: r),
+              const SizedBox(height: 16),
+              _OrderCard(reservation: r),
+              if (r.isPending) ...[
+                const SizedBox(height: 16),
+                const _PendingBanner(),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -295,7 +307,7 @@ class _InfoCard extends StatelessWidget {
           const SizedBox(height: 18),
           LayoutBuilder(
             builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth < 330
+              final fieldWidth = constraints.maxWidth < _compactLayoutBreakpoint
                   ? constraints.maxWidth
                   : (constraints.maxWidth - 16) / 2;
               return Wrap(
@@ -398,7 +410,7 @@ class _AdaptivePair extends StatelessWidget {
     if (trailing == null) return leading;
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 330) {
+        if (constraints.maxWidth < _compactLayoutBreakpoint) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -1,10 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+
+final _qrDateFormat = DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR');
+final _qrMoneyFormat = NumberFormat('#,##0', 'fr_FR');
 
 /// Scanner du QR code presente par le client a son arrivee :
 /// valide le check-in cote backend et affiche le resultat.
@@ -17,6 +22,8 @@ class QrScannerPage extends ConsumerStatefulWidget {
 
 class _QrScannerPageState extends ConsumerState<QrScannerPage>
     with WidgetsBindingObserver {
+  static const _scanStabilizationDelay = Duration(milliseconds: 900);
+
   final MobileScannerController _controller = MobileScannerController(
     autoStart: false,
     formats: const [BarcodeFormat.qrCode],
@@ -179,6 +186,15 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
     final token = raw.contains('/') ? raw.split('/').last : raw;
 
     try {
+      await Future<void>.delayed(_scanStabilizationDelay);
+      if (!mounted) return;
+
+      final preview = await ref.read(hoteRepositoryProvider).previewQr(token);
+      if (!mounted) return;
+
+      final confirmed = await _showCheckInConfirmation(preview);
+      if (!mounted || !confirmed) return;
+
       final reservationNumber =
           await ref.read(hoteRepositoryProvider).scanQr(token);
       ref.invalidate(hoteReservationsProvider);
@@ -199,11 +215,154 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
         title: 'QR refuse',
         message: hoteFriendlyError(e, fallback: 'QR code invalide ou expire'),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _processing = false);
+        await _startCamera();
+      }
     }
+  }
 
-    if (!mounted) return;
-    setState(() => _processing = false);
-    await _startCamera();
+  Future<bool> _showCheckInConfirmation(QrCheckInPreview preview) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.fact_check_outlined,
+          color: AppColors.primary,
+          size: 44,
+        ),
+        title: const Text(
+          'Vérifier avant le check-in',
+          textAlign: TextAlign.center,
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  preview.reservationNumber,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: CircleAvatar(
+                    radius: 38,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    foregroundImage:
+                        preview.opasseurPhotoUrl?.isNotEmpty == true
+                            ? NetworkImage(preview.opasseurPhotoUrl!)
+                            : null,
+                    child: const Icon(
+                      Icons.person_outline,
+                      color: AppColors.primary,
+                      size: 38,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _CheckInDetailRow(
+                  label: 'Client',
+                  value: preview.opasseurName,
+                ),
+                if (preview.opasseurPhone?.isNotEmpty == true)
+                  _CheckInDetailRow(
+                    label: 'Téléphone',
+                    value: preview.opasseurPhone!,
+                  ),
+                _CheckInDetailRow(
+                  label: 'Établissement',
+                  value: preview.establishmentName,
+                ),
+                _CheckInDetailRow(label: 'Espace', value: preview.roomName),
+                _CheckInDetailRow(
+                  label: 'Voyageurs',
+                  value: preview.guestCount.toString(),
+                ),
+                _CheckInDetailRow(
+                  label: 'Arrivée',
+                  value: _qrDateFormat.format(preview.checkInAt.toLocal()),
+                ),
+                _CheckInDetailRow(
+                  label: 'Départ',
+                  value: _qrDateFormat.format(preview.checkOutAt.toLocal()),
+                ),
+                _CheckInDetailRow(
+                  label: 'Total',
+                  value: '${_qrMoneyFormat.format(preview.totalAmount)} FCFA',
+                ),
+                _CheckInDetailRow(
+                  label: 'Déjà payé',
+                  value: '${_qrMoneyFormat.format(preview.paidAmount)} FCFA',
+                ),
+                _CheckInDetailRow(
+                  label: 'Solde restant',
+                  value:
+                      '${_qrMoneyFormat.format(preview.remainingAmount)} FCFA',
+                  valueColor: preview.remainingAmount > 0
+                      ? Colors.deepOrange
+                      : const Color(0xFF1B9E77),
+                ),
+                if (preview.specialRequests?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Demande du client : ${preview.specialRequests}',
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEBEE),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE90B2F)),
+                  ),
+                  child: const Text(
+                    'IMPORTANT : scanner puis valider ce QR code revient à '
+                    'encaisser et rendre disponible le reste de l’argent lié '
+                    'à cette réservation. Vous confirmez avoir vérifié '
+                    'visuellement le client et les détails affichés. Après '
+                    'validation, O’Passage n’est pas responsable des '
+                    'arrangements, incidents ou litiges intervenant entre '
+                    'l’établissement et le client.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFFB00020),
+                      fontWeight: FontWeight.w900,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Valider le check-in'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   Future<void> _showResult({
@@ -303,7 +462,7 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
               child: Text(
                 _cameraError ??
                     (_processing
-                        ? 'Verification du code QR...'
+                        ? 'Code détecté, préparation de la vérification...'
                         : "Scanne le code QR pour encaisser et recevoir l'OPasseur"),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -350,6 +509,47 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                       : _cameraError != null
                           ? 'Réessayer'
                           : 'Scanne un code'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckInDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _CheckInDetailRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 108,
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: valueColor,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],

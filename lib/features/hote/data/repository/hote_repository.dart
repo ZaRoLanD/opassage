@@ -163,5 +163,8 @@ class HoteRepository {
   Future<void> reject(String reservationId, {String? comment}) =>
       _datasource.reject(reservationId, comment: comment);
 
+  Future<QrCheckInPreview> previewQr(String token) async =>
+      QrCheckInPreview.fromJson(await _datasource.previewQr(token));
+
   Future<String> scanQr(String token) => _datasource.scanQr(token);
 }

@@ -3,6 +3,66 @@
 
 library;
 
+class QrCheckInPreview {
+  final String reservationId;
+  final String reservationNumber;
+  final String opasseurName;
+  final String? opasseurPhone;
+  final String? opasseurPhotoUrl;
+  final String establishmentName;
+  final String roomName;
+  final int guestCount;
+  final DateTime checkInAt;
+  final DateTime checkOutAt;
+  final double totalAmount;
+  final double depositAmount;
+  final double paidAmount;
+  final double remainingAmount;
+  final String? specialRequests;
+
+  const QrCheckInPreview({
+    required this.reservationId,
+    required this.reservationNumber,
+    required this.opasseurName,
+    this.opasseurPhone,
+    this.opasseurPhotoUrl,
+    required this.establishmentName,
+    required this.roomName,
+    required this.guestCount,
+    required this.checkInAt,
+    required this.checkOutAt,
+    required this.totalAmount,
+    required this.depositAmount,
+    required this.paidAmount,
+    required this.remainingAmount,
+    this.specialRequests,
+  });
+
+  factory QrCheckInPreview.fromJson(Map<String, dynamic> json) {
+    DateTime date(String key) =>
+        DateTime.tryParse(json[key]?.toString() ?? '') ?? DateTime.now();
+    double amount(String key) => (json[key] as num?)?.toDouble() ?? 0;
+
+    return QrCheckInPreview(
+      reservationId: json['reservationId']?.toString() ?? '',
+      reservationNumber: json['reservationNumber']?.toString() ?? '',
+      opasseurName: json['opasseurName']?.toString() ?? '',
+      opasseurPhone: json['opasseurPhone']?.toString(),
+      opasseurPhotoUrl: json['opasseurPhotoUrl']?.toString(),
+      establishmentName: json['establishmentName']?.toString() ?? '',
+      roomName: json['roomName']?.toString() ?? '',
+      guestCount: (json['guestCount'] as num?)?.toInt() ?? 1,
+      checkInAt: date('checkInAt'),
+      checkOutAt: date('checkOutAt'),
+      totalAmount: amount('totalAmount'),
+      depositAmount: amount('depositAmount'),
+      paidAmount: amount('paidAmount'),
+      remainingAmount: amount('remainingAmount'),
+      specialRequests: json['specialRequests']?.toString(),
+    );
+  }
+}
+
 class WalletBalance {
   final double totalBalance;
   final double availableBalance;

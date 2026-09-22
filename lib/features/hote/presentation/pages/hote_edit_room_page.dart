@@ -72,7 +72,6 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   late final TextEditingController _quantity;
   late final List<_PricingControllers> _pricings;
   late int _accessBeforeMinutes;
-  late int _cancellationBeforeMinutes;
   late bool _isExpress;
   late bool _isAvailable;
   late final List<RoomPhoto> _photos;
@@ -82,7 +81,18 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
   bool _saving = false;
 
   static const _accessValues = [0, 5, 10, 15, 30, 60];
-  static const _cancellationValues = [0, 15, 30, 60, 120, 240];
+  static const _cancellationValues = [
+    0,
+    15,
+    30,
+    60,
+    120,
+    240,
+    720,
+    1440,
+    2880,
+    10080,
+  ];
 
   @override
   void initState() {
@@ -92,7 +102,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     _description = TextEditingController(text: room.description ?? '');
     _capacity = TextEditingController(text: room.capacity.toString());
     _numberOfPieces = TextEditingController(
-      text: room.numberOfPieces?.toString() ?? '1',
+      text: room.numberOfPieces?.toString() ?? '',
     );
     _quantity = TextEditingController(text: room.quantity.toString());
     _pricings = room.sortedPricings
@@ -105,13 +115,15 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
             weekendPrice: TextEditingController(
               text: _priceText(pricing.weekendPrice),
             ),
+            cancellationBeforeMinutes: _supportedValue(
+              pricing.cancellationBeforeMinutes,
+              _cancellationValues,
+            ),
           ),
         )
         .toList(growable: false);
     _accessBeforeMinutes =
         _supportedValue(room.accessBeforeMinutes, _accessValues);
-    _cancellationBeforeMinutes =
-        _supportedValue(room.cancellationBeforeMinutes, _cancellationValues);
     _isExpress = room.isExpress;
     _isAvailable = room.isAvailable;
     _photos = room.sortedPhotos.toList(growable: true);
@@ -176,7 +188,8 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                 const SizedBox(height: 14),
                 _NumberField(
                   controller: _numberOfPieces,
-                  label: 'Nombre de pièces dans cet hébergement',
+                  label: 'Nombre de pièces (facultatif)',
+                  optional: true,
                 ),
               ],
             ],
@@ -219,7 +232,13 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                 )
               else
                 for (var index = 0; index < _pricings.length; index++) ...[
-                  _PricingEditor(pricing: _pricings[index]),
+                  _PricingEditor(
+                    pricing: _pricings[index],
+                    cancellationValues: _cancellationValues,
+                    onCancellationChanged: (value) => setState(
+                      () => _pricings[index].cancellationBeforeMinutes = value,
+                    ),
+                  ),
                   if (index != _pricings.length - 1) const Divider(height: 28),
                 ],
             ],
@@ -274,15 +293,6 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                 zeroLabel: 'Au debut de la periode',
                 onChanged: (value) =>
                     setState(() => _accessBeforeMinutes = value),
-              ),
-              const SizedBox(height: 14),
-              _MinutesDropdown(
-                label: "Delai limite d'annulation",
-                value: _cancellationBeforeMinutes,
-                values: _cancellationValues,
-                zeroLabel: "Jusqu'a l'heure d'arrivee",
-                onChanged: (value) =>
-                    setState(() => _cancellationBeforeMinutes = value),
               ),
             ],
           ),
@@ -390,7 +400,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
     if (!_formKey.currentState!.validate()) return;
 
     final capacity = int.parse(_capacity.text);
-    final numberOfPieces = int.parse(_numberOfPieces.text);
+    final numberOfPieces = int.tryParse(_numberOfPieces.text.trim());
     final quantity = int.parse(_quantity.text);
     setState(() => _saving = true);
 
@@ -399,12 +409,15 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
         'name': _name.text.trim(),
         'description': _emptyToNull(_description.text),
         'capacity': capacity,
-        if (widget.room.establishmentType == 'RESIDENCE_MEUBLEE')
+        if (widget.room.establishmentType == 'RESIDENCE_MEUBLEE' &&
+            numberOfPieces != null)
           'numberOfPieces': numberOfPieces,
         'quantity': quantity,
         'isExpress': _isExpress,
         'accessBeforeMinutes': _accessBeforeMinutes,
-        'cancellationBeforeMinutes': _cancellationBeforeMinutes,
+        'cancellationBeforeMinutes': _pricings.isEmpty
+            ? widget.room.cancellationBeforeMinutes
+            : _pricings.first.cancellationBeforeMinutes,
       };
       if (_pricings.isNotEmpty) {
         payload['pricings'] = _pricings
@@ -416,6 +429,7 @@ class _RoomEditFormState extends ConsumerState<_RoomEditForm> {
                 'endTime': entry.pricing.endTime,
                 'weekdayPrice': int.parse(entry.weekdayPrice.text),
                 'weekendPrice': int.parse(entry.weekendPrice.text),
+                'cancellationBeforeMinutes': entry.cancellationBeforeMinutes,
               },
             )
             .toList(growable: false);
@@ -651,11 +665,13 @@ class _PricingControllers {
   final RoomPricing pricing;
   final TextEditingController weekdayPrice;
   final TextEditingController weekendPrice;
+  int cancellationBeforeMinutes;
 
-  const _PricingControllers({
+  _PricingControllers({
     required this.pricing,
     required this.weekdayPrice,
     required this.weekendPrice,
+    required this.cancellationBeforeMinutes,
   });
 
   void dispose() {
@@ -666,8 +682,14 @@ class _PricingControllers {
 
 class _PricingEditor extends StatelessWidget {
   final _PricingControllers pricing;
+  final List<int> cancellationValues;
+  final ValueChanged<int> onCancellationChanged;
 
-  const _PricingEditor({required this.pricing});
+  const _PricingEditor({
+    required this.pricing,
+    required this.cancellationValues,
+    required this.onCancellationChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -700,6 +722,14 @@ class _PricingEditor extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        _MinutesDropdown(
+          label: "Délai limite d'annulation pour ce tarif",
+          value: pricing.cancellationBeforeMinutes,
+          values: cancellationValues,
+          zeroLabel: "Jusqu'à l'heure d'arrivée",
+          onChanged: onCancellationChanged,
         ),
       ],
     );
@@ -791,8 +821,13 @@ class _Field extends StatelessWidget {
 class _NumberField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
+  final bool optional;
 
-  const _NumberField({required this.controller, required this.label});
+  const _NumberField({
+    required this.controller,
+    required this.label,
+    this.optional = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -802,6 +837,7 @@ class _NumberField extends StatelessWidget {
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       validator: (value) {
+        if (optional && (value == null || value.trim().isEmpty)) return null;
         final number = int.tryParse(value ?? '');
         return number == null || number < 1 ? 'Minimum autorise : 1' : null;
       },
@@ -841,15 +877,31 @@ class _MinutesDropdown extends StatelessWidget {
           .map(
             (minutes) => DropdownMenuItem(
               value: minutes,
-              child: Text(minutes == 0 ? zeroLabel : '$minutes minutes avant'),
+              child: Text(
+                minutes == 0 ? zeroLabel : _minutesBeforeLabel(minutes),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           )
           .toList(growable: false),
       onChanged: (next) {
         if (next != null) onChanged(next);
       },
+      isExpanded: true,
     );
   }
+}
+
+String _minutesBeforeLabel(int minutes) {
+  if (minutes % 1440 == 0) {
+    final days = minutes ~/ 1440;
+    return '$days jour${days > 1 ? 's' : ''} avant';
+  }
+  if (minutes % 60 == 0) {
+    final hours = minutes ~/ 60;
+    return '$hours heure${hours > 1 ? 's' : ''} avant';
+  }
+  return '$minutes minutes avant';
 }
 
 class _LoadError extends StatelessWidget {

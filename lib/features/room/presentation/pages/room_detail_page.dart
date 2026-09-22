@@ -19,11 +19,13 @@ import 'package:url_launcher/url_launcher.dart';
 class RoomDetailPage extends ConsumerStatefulWidget {
   final String roomId;
   final bool hostView;
+  final List<String> pricingTypes;
 
   const RoomDetailPage({
     super.key,
     required this.roomId,
     this.hostView = false,
+    this.pricingTypes = const [],
   });
 
   @override
@@ -92,6 +94,7 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
           onPhotoChanged: (i) => setState(() => _currentPhoto = i),
           onReserve: () => context.push(AppRoutes.booking, extra: room),
           hostView: widget.hostView,
+          pricingTypes: widget.pricingTypes,
           // Un hôte consulte ses propres chambres : le bouton
           // Réserver (parcours opasseur) n'a pas de sens pour lui.
           showReserve: !widget.hostView &&
@@ -117,6 +120,7 @@ class _RoomContent extends StatelessWidget {
   final VoidCallback onReserve;
   final bool showReserve;
   final bool hostView;
+  final List<String> pricingTypes;
 
   const _RoomContent({
     required this.room,
@@ -128,10 +132,12 @@ class _RoomContent extends StatelessWidget {
     required this.onReserve,
     this.showReserve = true,
     this.hostView = false,
+    this.pricingTypes = const [],
   });
 
   @override
   Widget build(BuildContext context) {
+    final visiblePricings = room.pricingsForTypes(pricingTypes);
     return Stack(
       children: [
         CustomScrollView(
@@ -163,9 +169,9 @@ class _RoomContent extends StatelessWidget {
               ),
             ),
             SliverToBoxAdapter(child: _LocationSection(room: room)),
-            if (room.pricings.isNotEmpty)
+            if (visiblePricings.isNotEmpty)
               SliverToBoxAdapter(
-                child: _PricingSection(pricings: room.sortedPricings),
+                child: _PricingSection(pricings: visiblePricings),
               ),
             SliverToBoxAdapter(child: SizedBox(height: showReserve ? 104 : 24)),
           ],
@@ -659,8 +665,8 @@ class _PolicySection extends StatelessWidget {
           Expanded(
             child: _MetricTile(
               title: 'Politique d’accès',
-              subtitle:
-                  'Accès: ${room.accessLabel}\nAnnulation: ${room.cancellationLabel}',
+              subtitle: 'Accès: ${room.accessLabel}\n'
+                  'Annulation: selon le tarif choisi',
               icon: Icons.policy_outlined,
             ),
           ),
@@ -1787,7 +1793,7 @@ class _PricingSection extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(0, 11, 8, 11),
                       child: Text(
-                        p.durationLabel,
+                        '${p.durationLabel}\nAnnulation: ${p.cancellationLabel}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textPrimary,

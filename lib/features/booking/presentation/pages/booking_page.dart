@@ -595,7 +595,8 @@ class _RoomHeader extends StatelessWidget {
                   const SizedBox(height: 3),
                   const Text(
                     'Paiement direct avec Premium',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style:
+                        TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                 ],
               ],
@@ -722,6 +723,17 @@ class _PricingChip extends StatelessWidget {
               label: 'Weekend',
               value: pricing.weekendPriceLine,
               isSelected: isSelected,
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Annulation : ${pricing.cancellationLabel}',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: isSelected
+                    ? AppColors.white.withValues(alpha: 0.82)
+                    : AppColors.textSecondary,
+              ),
             ),
           ],
         ),
@@ -981,6 +993,10 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 12),
             _SummaryRow(label: 'Chambre', value: room.name),
             _SummaryRow(label: 'Tarif', value: pricing.typeLabel),
+            _SummaryRow(
+              label: 'Annulation',
+              value: pricing.cancellationLabel,
+            ),
             _SummaryRow(label: 'Arrivée', value: '$dateStr à $timeStr'),
             _SummaryRow(
                 label: 'Voyageurs',
@@ -1228,7 +1244,8 @@ class _SuccessPage extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: reservation.status == 'APPROVED' ? onPay : onOrders,
+                  onPressed:
+                      reservation.status == 'APPROVED' ? onPay : onOrders,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: AppColors.accent,

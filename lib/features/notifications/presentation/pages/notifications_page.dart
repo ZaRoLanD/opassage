@@ -428,6 +428,7 @@ IconData _iconFor(String type) {
       return Icons.task_alt_outlined;
     case 'PAYMENT_REMINDER':
     case 'DEPOSIT_RECEIVED':
+    case 'PROMO_PAYMENT_RECEIVED':
       return Icons.payments_outlined;
     case 'CLIENT_ON_THE_WAY':
       return Icons.directions_car_outlined;
@@ -501,6 +502,7 @@ IconData _hostNotificationIcon(String type) {
     case 'RESERVATION_EXPIRED':
       return Icons.cancel_outlined;
     case 'DEPOSIT_RECEIVED':
+    case 'PROMO_PAYMENT_RECEIVED':
       return Icons.account_balance_wallet_outlined;
     case 'WITHDRAWAL_COMPLETED':
     case 'WITHDRAWAL_REJECTED':

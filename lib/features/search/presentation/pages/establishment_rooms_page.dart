@@ -6,6 +6,7 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
 
 // ── Provider ──────────────────────────────────────
 
@@ -26,6 +27,9 @@ class EstablishmentRoomsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncRooms = ref.watch(_establishmentRoomsProvider(establishment));
+    final pricingFilter = ref.watch(
+      searchNotifierProvider.select((state) => state.pricingFilter),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -161,6 +165,7 @@ class EstablishmentRoomsPage extends ConsumerWidget {
                         room: rooms[index],
                         onTap: () => context.push(
                           AppRoutes.roomDetailPath(rooms[index].roomId),
+                          extra: pricingFilter,
                         ),
                       ),
                     ),

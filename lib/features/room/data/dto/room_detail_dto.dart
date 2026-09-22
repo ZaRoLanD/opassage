@@ -56,6 +56,7 @@ class RoomPricingDto with _$RoomPricingDto {
     String? endTime,
     @Default(0) double weekdayPrice,
     @Default(0) double weekendPrice,
+    @Default(15) int cancellationBeforeMinutes,
   }) = _RoomPricingDto;
 
   factory RoomPricingDto.fromJson(Map<String, dynamic> json) =>

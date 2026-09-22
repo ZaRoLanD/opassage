@@ -12,6 +12,15 @@ void main() {
     expect(target.reservationFilter, 'CONFIRMED');
   });
 
+  test('un paiement promo ouvre les réservations confirmées', () {
+    final target = hostNotificationTarget(
+      _notification('PROMO_PAYMENT_RECEIVED', referenceType: 'RESERVATION'),
+    );
+
+    expect(target.destination, HostNotificationDestination.reservations);
+    expect(target.reservationFilter, 'CONFIRMED');
+  });
+
   test('les mouvements de retrait ouvrent le portefeuille', () {
     final target = hostNotificationTarget(
       _notification('WITHDRAWAL_COMPLETED', referenceType: 'WITHDRAWAL'),

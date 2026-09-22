@@ -44,7 +44,7 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
-      if (_remainingSeconds == 0) _finish();
+      if (_remainingSeconds == 0 && !_paymentStarted) _finish();
     });
   }
 
@@ -143,17 +143,19 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
                     const Icon(Icons.timer_outlined,
                         color: Colors.white, size: 32),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Finalise le paiement avant la fin du délai',
-                        style: TextStyle(
+                        _paymentStarted
+                            ? 'Paiement en cours de vérification'
+                            : 'Finalise le paiement avant la fin du délai',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                     Text(
-                      '$minutes:$seconds',
+                      _paymentStarted ? 'En cours' : '$minutes:$seconds',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,

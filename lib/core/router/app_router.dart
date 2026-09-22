@@ -39,6 +39,7 @@ import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/pages/room_detail_page.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
+import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/pages/search_page.dart';
 import 'package:opassage/features/search/presentation/pages/search_map_page.dart';
 import 'package:opassage/features/search/presentation/pages/establishment_rooms_page.dart';
@@ -133,6 +134,8 @@ abstract class AppRoutes {
   static const hoteEstablishmentDetail = '/hote/espaces/detail';
   static const hoteAddEstablishment = '/hote/espaces/nouveau';
   static const hoteAddRoom = '/hote/espaces/chambre/nouvelle';
+  static const hoteAddRequiredRoom =
+      '/hote/espaces/chambre/nouvelle?premierHebergementObligatoire=true';
   static const hoteReservationsTab = '/hote/reservations';
   static String hoteReservationsFilteredPath(String filter) =>
       '/hote/reservations?filter=${Uri.encodeQueryComponent(filter)}';
@@ -374,13 +377,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.roomDetail,
-        pageBuilder: (context, state) => slideUpTransition(
-          context: context,
-          state: state,
-          child: RoomDetailPage(
-            roomId: state.pathParameters['roomId']!,
-          ),
-        ),
+        pageBuilder: (context, state) {
+          final pricingFilter = state.extra is PricingFilter
+              ? state.extra as PricingFilter
+              : null;
+          return slideUpTransition(
+            context: context,
+            state: state,
+            child: RoomDetailPage(
+              roomId: state.pathParameters['roomId']!,
+              pricingTypes: pricingFilter?.types ?? const [],
+            ),
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.booking,
@@ -764,6 +773,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           state: state,
           child: HoteAddRoomPage(
             establishment: state.extra as HostEstablishment?,
+            returnAfterCreation:
+                state.uri.queryParameters['premierHebergementObligatoire'] ==
+                    'true',
           ),
         ),
       ),

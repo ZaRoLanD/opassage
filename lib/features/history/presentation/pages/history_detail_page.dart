@@ -24,6 +24,7 @@ class HistoryDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(reservationHistoryProvider(reservationId));
+    final compact = MediaQuery.sizeOf(context).width <= 360;
 
     return DetailBackHandler(
       fallbackRoute: AppRoutes.history,
@@ -73,7 +74,12 @@ class HistoryDetailPage extends ConsumerWidget {
                       }
 
                       return SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(30, 0, 30, 150),
+                        padding: EdgeInsets.fromLTRB(
+                          compact ? 16 : 30,
+                          0,
+                          compact ? 16 : 30,
+                          150,
+                        ),
                         sliver: SliverList.separated(
                           itemCount: entries.length,
                           separatorBuilder: (_, __) =>
@@ -136,13 +142,14 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 26),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 26),
       child: Row(
         children: [
           SizedBox(
-            width: 56,
-            height: 56,
+            width: compact ? 48 : 56,
+            height: compact ? 48 : 56,
             child: OutlinedButton(
               onPressed: () => context.goBack(AppRoutes.history),
               style: OutlinedButton.styleFrom(
@@ -159,13 +166,13 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 28),
-          const Expanded(
+          SizedBox(width: compact ? 16 : 28),
+          Expanded(
             child: Text(
               'Timeline',
               style: TextStyle(
                 color: AppColors.primary,
-                fontSize: 34,
+                fontSize: compact ? 28 : 32,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -190,13 +197,14 @@ class _TimelineEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = _statusColor(entry.newStatus);
+    final compact = MediaQuery.sizeOf(context).width <= 360;
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 34,
+            width: compact ? 30 : 34,
             child: Column(
               children: [
                 Expanded(
@@ -206,14 +214,17 @@ class _TimelineEntryCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: compact ? 30 : 34,
+                  height: compact ? 30 : 34,
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(_statusIcon(entry.newStatus),
-                      color: AppColors.white, size: 20),
+                  child: Icon(
+                    _statusIcon(entry.newStatus),
+                    color: AppColors.white,
+                    size: compact ? 18 : 20,
+                  ),
                 ),
                 Expanded(
                   child: Container(
@@ -224,11 +235,11 @@ class _TimelineEntryCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: compact ? 10 : 14),
           Expanded(
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.all(compact ? 14 : 18),
               decoration: BoxDecoration(
                 color: AppColors.white,
                 borderRadius: BorderRadius.circular(16),
@@ -246,9 +257,9 @@ class _TimelineEntryCard extends StatelessWidget {
                 children: [
                   Text(
                     entry.transitionLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.primary,
-                      fontSize: 18,
+                      fontSize: compact ? 16 : 18,
                       fontWeight: FontWeight.w800,
                     ),
                   ),

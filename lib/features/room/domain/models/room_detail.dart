@@ -68,6 +68,17 @@ class RoomDetail {
     return copy;
   }
 
+  /// Conserve uniquement les types tarifaires du parcours de recherche.
+  /// Une ouverture directe de la chambre passe une liste vide et continue
+  /// donc d'afficher l'ensemble des tarifs disponibles.
+  List<RoomPricing> pricingsForTypes(Iterable<String> types) {
+    final allowedTypes = types.toSet();
+    if (allowedTypes.isEmpty) return sortedPricings;
+    return sortedPricings
+        .where((pricing) => allowedTypes.contains(pricing.pricingType))
+        .toList(growable: false);
+  }
+
   Map<String, List<RoomFeature>> get featuresByCategory {
     final map = <String, List<RoomFeature>>{};
     for (final f in features) {
@@ -132,6 +143,7 @@ class RoomPricing {
   final String? endTime;
   final double weekdayPrice;
   final double weekendPrice;
+  final int cancellationBeforeMinutes;
 
   const RoomPricing({
     required this.id,
@@ -141,6 +153,7 @@ class RoomPricing {
     this.endTime,
     this.weekdayPrice = 0,
     this.weekendPrice = 0,
+    this.cancellationBeforeMinutes = 15,
   });
 
   bool get isHalfDay => pricingType == 'HALF_DAY';
@@ -198,6 +211,20 @@ class RoomPricing {
 
   String get weekdayLabel => formatPrice(weekdayPrice);
   String get weekendLabel => formatPrice(weekendPrice);
+
+  String get cancellationLabel {
+    final minutes = cancellationBeforeMinutes;
+    if (minutes <= 0) return "Jusqu'à l'heure d'arrivée";
+    if (minutes % 1440 == 0) {
+      final days = minutes ~/ 1440;
+      return '$days jour${days > 1 ? 's' : ''} avant';
+    }
+    if (minutes % 60 == 0) {
+      final hours = minutes ~/ 60;
+      return '$hours heure${hours > 1 ? 's' : ''} avant';
+    }
+    return '$minutes min avant';
+  }
 
   static String _shortTime(String value) {
     final parts = value.split(':');

@@ -45,6 +45,7 @@ class RoomRepository {
                 endTime: p.endTime,
                 weekdayPrice: p.weekdayPrice,
                 weekendPrice: p.weekendPrice,
+                cancellationBeforeMinutes: p.cancellationBeforeMinutes,
               ))
           .toList(),
       features: dto.features

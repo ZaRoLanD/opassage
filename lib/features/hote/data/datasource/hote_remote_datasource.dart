@@ -297,6 +297,11 @@ class HoteRemoteDatasource {
 
   /// Scan du QR à l'arrivée du client — retourne le numéro de
   /// réservation confirmée (check-in).
+  Future<Map<String, dynamic>> previewQr(String token) async {
+    final response = await _dio.get('/qr/preview/$token');
+    return _unwrap(response, 'QR code invalide');
+  }
+
   Future<String> scanQr(String token) async {
     final response = await _dio.post('/qr/scan/$token');
     final apiResponse = ApiResponse<String>.fromJson(

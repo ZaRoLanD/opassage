@@ -51,6 +51,8 @@ class _HoteAddEstablishmentPageState
   final List<XFile> _photos = [];
   bool _submitting = false;
   String? _createdId;
+  HostEstablishment? _createdEstablishment;
+  bool _firstRoomCreated = false;
   bool _featuresSaved = false;
   bool _photosUploaded = false;
 
@@ -190,8 +192,31 @@ class _HoteAddEstablishmentPageState
       ref.invalidate(hoteRoomsProvider);
       ref.invalidate(hoteRoomsPagerProvider);
       if (!mounted) return;
+      final createdEstablishmentId = id;
       setState(() {
-        _createdId = id;
+        _createdId = createdEstablishmentId;
+        _createdEstablishment = HostEstablishment(
+          id: createdEstablishmentId,
+          name: _name.text.trim(),
+          description: _description.text.trim().isEmpty
+              ? null
+              : _description.text.trim(),
+          establishmentType: _type,
+          phoneNumber: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+          country: "Côte d'Ivoire",
+          city: _city.text.trim(),
+          neighborhood: _neighborhood.text.trim().isEmpty
+              ? null
+              : _neighborhood.text.trim(),
+          address: _address.text.trim().isEmpty
+              ? '${_neighborhood.text.trim()}, ${_city.text.trim()}'
+              : _address.text.trim(),
+          totalRooms: _type == 'HOTEL' ? _totalRooms : null,
+          totalResidences:
+              _type == 'RESIDENCE_MEUBLEE' ? _totalResidences : null,
+          validationStatus: 'PENDING',
+          isActive: true,
+        );
         _step = 2;
       });
     } catch (e) {
@@ -209,19 +234,38 @@ class _HoteAddEstablishmentPageState
     }
   }
 
+  Future<void> _openAddRoom() async {
+    final establishment = _createdEstablishment;
+    if (establishment == null) {
+      ToastService.error(
+        context,
+        "L'établissement créé est momentanément indisponible.",
+      );
+      return;
+    }
+
+    final roomCreated = await context.push<bool>(
+      AppRoutes.hoteAddRequiredRoom,
+      extra: establishment,
+    );
+    if (!mounted || roomCreated != true) return;
+
+    setState(() => _firstRoomCreated = true);
+  }
+
   void _resetForNewEstablishment() {
     setState(() {
       _step = 0;
       _type = 'HOTEL';
-      for (final c in [
+      for (final controller in [
         _name,
         _city,
         _neighborhood,
         _description,
         _address,
-        _phone
+        _phone,
       ]) {
-        c.clear();
+        controller.clear();
       }
       _totalRooms = 1;
       _totalResidences = 1;
@@ -235,6 +279,8 @@ class _HoteAddEstablishmentPageState
       _customFeatureValues.clear();
       _photos.clear();
       _createdId = null;
+      _createdEstablishment = null;
+      _firstRoomCreated = false;
       _featuresSaved = false;
       _photosUploaded = false;
     });
@@ -289,11 +335,14 @@ class _HoteAddEstablishmentPageState
   Widget build(BuildContext context) {
     // Écran de succès : plein écran, sans le header du wizard.
     if (_step == 2) {
-      return _SuccessView(
-        onFinish: () => context.go(AppRoutes.hoteHome),
-        onAddRoom: () => ToastService.info(
-            context, 'Ajout de chambres — bientôt disponible'),
-        onAddEstablishment: _resetForNewEstablishment,
+      return PopScope(
+        canPop: _firstRoomCreated,
+        child: _SuccessView(
+          firstRoomCreated: _firstRoomCreated,
+          onFinish: () => context.goBack(AppRoutes.hoteHome),
+          onAddRoom: _openAddRoom,
+          onAddEstablishment: _resetForNewEstablishment,
+        ),
       );
     }
     return Scaffold(
@@ -1032,11 +1081,13 @@ InputDecoration _featureInputDecoration(String hint) {
 /// trois actions — Terminer, ajouter un hébergement (chambre) à cet
 /// établissement, ou repartir sur un autre établissement.
 class _SuccessView extends StatelessWidget {
+  final bool firstRoomCreated;
   final VoidCallback onFinish;
   final VoidCallback onAddRoom;
   final VoidCallback onAddEstablishment;
 
   const _SuccessView({
+    required this.firstRoomCreated,
     required this.onFinish,
     required this.onAddRoom,
     required this.onAddEstablishment,
@@ -1087,43 +1138,55 @@ class _SuccessView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Ton hébergement est enregistré avec succès',
+                    Text(
+                      firstRoomCreated
+                          ? 'Ton hébergement est enregistré avec succès'
+                          : 'Ton établissement est enregistré avec succès',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Il est en attente de validation par notre équipe — '
-                      'tu seras notifié dès qu\'il sera approuvé.',
+                    Text(
+                      firstRoomCreated
+                          ? 'Il est en attente de validation par notre équipe — '
+                              'tu seras notifié dès qu\'il sera approuvé.'
+                          : 'Ajoute maintenant au moins un hébergement pour '
+                              'terminer la création de ton établissement.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.accent,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: onFinish,
-                        child: const Text('Terminer',
+                    if (firstRoomCreated) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.accent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: onFinish,
+                          child: const Text(
+                            'Terminer',
                             style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w800)),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
+                    ],
                     SizedBox(
                       width: double.infinity,
                       height: 54,
@@ -1131,35 +1194,50 @@ class _SuccessView extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           side: const BorderSide(
-                              color: AppColors.primary, width: 1.2),
+                            color: AppColors.primary,
+                            width: 1.2,
+                          ),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: onAddRoom,
                         icon: const Icon(Icons.add_circle, size: 22),
-                        label: const Text('Ajouter un autre hébergement',
-                            style: TextStyle(
-                                fontSize: 15.5, fontWeight: FontWeight.w800)),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14)),
+                        label: Text(
+                          firstRoomCreated
+                              ? 'Ajouter un autre hébergement'
+                              : 'Ajouter le premier hébergement',
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        onPressed: onAddEstablishment,
-                        icon: const Icon(Icons.add_circle, size: 22),
-                        label: const Text('Ajouter un autre établissement',
-                            style: TextStyle(
-                                fontSize: 15.5, fontWeight: FontWeight.w800)),
                       ),
                     ),
+                    if (firstRoomCreated) ...[
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: AppColors.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: onAddEstablishment,
+                          icon: const Icon(Icons.add_circle, size: 22),
+                          label: const Text(
+                            'Ajouter un autre établissement',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

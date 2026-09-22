@@ -112,6 +112,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 360;
+    final horizontalPadding = compact ? 16.0 : 30.0;
     return MenuBackHandler(
       child: Scaffold(
         backgroundColor: _pageBackground,
@@ -173,7 +175,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         }
 
                         return SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 30),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontalPadding,
+                          ),
                           sliver: SliverList.separated(
                             itemCount: reservations.length,
                             separatorBuilder: (_, __) =>
@@ -329,13 +333,14 @@ class _HistoryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 26),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 26),
       child: Row(
         children: [
           SizedBox(
-            width: 56,
-            height: 56,
+            width: compact ? 48 : 56,
+            height: compact ? 48 : 56,
             child: OutlinedButton(
               onPressed: () {
                 if (context.canPop()) {
@@ -358,13 +363,17 @@ class _HistoryHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 40),
-          const Text(
-            'Historique',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
+          SizedBox(width: compact ? 16 : 40),
+          Expanded(
+            child: Text(
+              'Historique',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: compact ? 28 : 32,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -388,8 +397,10 @@ class _HistorySearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 360;
+    final controlHeight = compact ? 60.0 : 68.0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 30),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 30),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -397,7 +408,7 @@ class _HistorySearchBar extends StatelessWidget {
             children: [
               Expanded(
                 child: Container(
-                  height: 74,
+                  height: controlHeight,
                   decoration: BoxDecoration(
                     color: const Color(0xFFF2F1F6),
                     borderRadius: BorderRadius.circular(10),
@@ -405,19 +416,19 @@ class _HistorySearchBar extends StatelessWidget {
                   ),
                   child: TextField(
                     onChanged: onChanged,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
-                      prefixIcon: Icon(
+                      prefixIcon: const Icon(
                         Icons.search,
-                        size: 38,
+                        size: 30,
                         color: AppColors.primary,
                       ),
                       prefixIconConstraints:
-                          BoxConstraints(minWidth: 76, minHeight: 74),
+                          BoxConstraints(minWidth: compact ? 54 : 66),
                       hintText: 'Rechercher',
-                      hintStyle: TextStyle(
+                      hintStyle: const TextStyle(
                         color: Color(0xFFA7A3AB),
-                        fontSize: 19,
+                        fontSize: 17,
                         fontWeight: FontWeight.w400,
                       ),
                     ),
@@ -431,8 +442,8 @@ class _HistorySearchBar extends StatelessWidget {
                   onTap: onFilterTap,
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    width: 74,
-                    height: 74,
+                    width: controlHeight,
+                    height: controlHeight,
                     decoration: BoxDecoration(
                       color: selectedRange == null
                           ? const Color(0xFFF2F1F6)
@@ -442,7 +453,7 @@ class _HistorySearchBar extends StatelessWidget {
                     ),
                     child: Icon(
                       Icons.filter_alt_outlined,
-                      size: 38,
+                      size: compact ? 30 : 34,
                       color: selectedRange == null
                           ? const Color(0xFF8E8A92)
                           : AppColors.accent,
@@ -486,6 +497,7 @@ class _ReservationHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = _ReservationCardStyle.fromStatus(reservation.status);
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -502,7 +514,12 @@ class _ReservationHistoryCard extends StatelessWidget {
             ),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(20, 28, 18, 18),
+        padding: EdgeInsets.fromLTRB(
+          compact ? 16 : 20,
+          compact ? 20 : 28,
+          compact ? 16 : 18,
+          compact ? 14 : 18,
+        ),
         child: _ReservationCardContent(
           reservation: reservation,
           style: style,
@@ -527,124 +544,164 @@ class _ReservationCardContent extends StatelessWidget {
     const labelColor = AppColors.white;
     const valueColor = AppColors.white;
     final dividerColor = AppColors.white.withValues(alpha: 0.72);
+    final compact = MediaQuery.sizeOf(context).width <= 360;
+
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          reservation.roomName,
+          style: TextStyle(
+            color: titleColor,
+            fontSize: compact ? 20 : 23,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          reservation.establishmentName ?? 'Établissement',
+          style: TextStyle(
+            color: titleColor,
+            fontSize: compact ? 17 : 19,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
+    final infoBlocks = <Widget>[
+      _InfoBlock(
+        icon: Icons.category_outlined,
+        label: 'TYPE DE RÉSERVATION',
+        value: _categoryLabel(reservation),
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.payments_outlined,
+        label: 'TARIF',
+        value: reservation.totalLabel,
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.schedule_outlined,
+        label: 'DURÉE',
+        value: reservationDurationLabel(reservation),
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.event_note_outlined,
+        label: "DATE D'ÉMISSION",
+        value: _dateLabel(reservation.createdAt),
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.event_available_outlined,
+        label: 'ARRIVÉE',
+        value: reservationDateTimeLabel(reservation.checkInAt),
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.event_busy_outlined,
+        label: 'DÉPART',
+        value: reservationDateTimeLabel(reservation.checkOutAt),
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+      _InfoBlock(
+        icon: Icons.confirmation_number_outlined,
+        label: 'RÉFÉRENCE',
+        value: reservation.reservationNumber,
+        labelColor: labelColor,
+        valueColor: valueColor,
+        compact: compact,
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    reservation.roomName,
-                    style: TextStyle(
-                      color: titleColor,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    reservation.establishmentName ?? 'établissement',
-                    style: TextStyle(
-                      color: titleColor,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _StatusPill(
+        if (compact) ...[
+          heading,
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: _StatusPill(
               label: style.label,
               icon: style.icon,
               background: AppColors.accent,
               foreground: AppColors.primary,
+              expanded: true,
+              compact: true,
             ),
-          ],
-        ),
+          ),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 12),
+              _StatusPill(
+                label: style.label,
+                icon: style.icon,
+                background: AppColors.accent,
+                foreground: AppColors.primary,
+              ),
+            ],
+          ),
         const SizedBox(height: 22),
         Divider(color: dividerColor, height: 1.5, thickness: 1.5),
         const SizedBox(height: 24),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                children: [
-                  _InfoBlock(
-                    icon: Icons.category_outlined,
-                    label: 'TYPE DE RÉSERVATION',
-                    value: _categoryLabel(reservation),
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoBlock(
-                    icon: Icons.payments_outlined,
-                    label: 'TARIF',
-                    value: reservation.totalLabel,
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoBlock(
-                    icon: Icons.schedule_outlined,
-                    label: 'DURÉE',
-                    value: reservationDurationLabel(reservation),
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                ],
+        if (compact)
+          for (var index = 0; index < infoBlocks.length; index++) ...[
+            infoBlocks[index],
+            if (index < infoBlocks.length - 1) const SizedBox(height: 14),
+          ]
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    infoBlocks[0],
+                    const SizedBox(height: 18),
+                    infoBlocks[1],
+                    const SizedBox(height: 18),
+                    infoBlocks[2],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 22),
-            Expanded(
-              child: Column(
-                children: [
-                  _InfoBlock(
-                    icon: Icons.event_note_outlined,
-                    label: "DATE D'ÉMISSION",
-                    value: _dateLabel(reservation.createdAt),
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoBlock(
-                    icon: Icons.event_available_outlined,
-                    label: 'ARRIVÉE',
-                    value: reservationDateTimeLabel(reservation.checkInAt),
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoBlock(
-                    icon: Icons.event_busy_outlined,
-                    label: 'DÉPART',
-                    value: reservationDateTimeLabel(reservation.checkOutAt),
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoBlock(
-                    icon: Icons.confirmation_number_outlined,
-                    label: 'RÉFÉRENCE',
-                    value: reservation.reservationNumber,
-                    labelColor: labelColor,
-                    valueColor: valueColor,
-                  ),
-                ],
+              const SizedBox(width: 22),
+              Expanded(
+                child: Column(
+                  children: [
+                    infoBlocks[3],
+                    const SizedBox(height: 18),
+                    infoBlocks[4],
+                    const SizedBox(height: 18),
+                    infoBlocks[5],
+                    const SizedBox(height: 18),
+                    infoBlocks[6],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
-          child: _DetailsLink(color: titleColor),
+          child: _DetailsLink(color: titleColor, compact: compact),
         ),
       ],
     );
@@ -746,6 +803,7 @@ class _InfoBlock extends StatelessWidget {
   final String value;
   final Color labelColor;
   final Color valueColor;
+  final bool compact;
 
   const _InfoBlock({
     required this.icon,
@@ -753,6 +811,7 @@ class _InfoBlock extends StatelessWidget {
     required this.value,
     required this.labelColor,
     required this.valueColor,
+    this.compact = false,
   });
 
   @override
@@ -771,7 +830,7 @@ class _InfoBlock extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: labelColor,
-                    fontSize: 13,
+                    fontSize: compact ? 11.5 : 12.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -783,7 +842,7 @@ class _InfoBlock extends StatelessWidget {
             value,
             style: TextStyle(
               color: valueColor,
-              fontSize: 16,
+              fontSize: compact ? 14 : 15,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -798,19 +857,36 @@ class _StatusPill extends StatelessWidget {
   final IconData icon;
   final Color background;
   final Color foreground;
+  final bool expanded;
+  final bool compact;
 
   const _StatusPill({
     required this.label,
     required this.icon,
     required this.background,
     required this.foreground,
+    this.expanded = false,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final labelText = Text(
+      label,
+      maxLines: compact ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: foreground,
+        fontSize: compact ? 14 : 15,
+        fontWeight: FontWeight.w800,
+      ),
+    );
     return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 13),
+      constraints: BoxConstraints(minHeight: compact ? 36 : 40),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 13,
+        vertical: compact ? 7 : 0,
+      ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(22),
@@ -818,16 +894,9 @@ class _StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 21, color: foreground),
+          Icon(icon, size: compact ? 18 : 20, color: foreground),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          if (expanded) Expanded(child: labelText) else labelText,
         ],
       ),
     );
@@ -836,8 +905,9 @@ class _StatusPill extends StatelessWidget {
 
 class _DetailsLink extends StatelessWidget {
   final Color color;
+  final bool compact;
 
-  const _DetailsLink({required this.color});
+  const _DetailsLink({required this.color, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -848,12 +918,12 @@ class _DetailsLink extends StatelessWidget {
           'Détails',
           style: TextStyle(
             color: color,
-            fontSize: 20,
+            fontSize: compact ? 17 : 19,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(width: 16),
-        Icon(Icons.chevron_right, color: color, size: 34),
+        SizedBox(width: compact ? 8 : 14),
+        Icon(Icons.chevron_right, color: color, size: compact ? 28 : 32),
       ],
     );
   }
@@ -898,9 +968,10 @@ class _HistoryLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 30),
-      child: Column(
+    final compact = MediaQuery.sizeOf(context).width <= 360;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 30),
+      child: const Column(
         children: [
           ReservationCardSkeleton(),
           SizedBox(height: 14),
@@ -928,8 +999,14 @@ class _HistoryMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 360;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(30, 80, 30, 0),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 16 : 30,
+        compact ? 52 : 80,
+        compact ? 16 : 30,
+        0,
+      ),
       child: Column(
         children: [
           Icon(icon, color: AppColors.primary, size: 56),

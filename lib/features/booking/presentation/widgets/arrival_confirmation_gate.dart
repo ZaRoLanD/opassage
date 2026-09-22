@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
@@ -21,8 +20,7 @@ class ArrivalConfirmationGate extends ConsumerStatefulWidget {
 }
 
 class _ArrivalConfirmationGateState
-    extends ConsumerState<ArrivalConfirmationGate>
-    with WidgetsBindingObserver {
+    extends ConsumerState<ArrivalConfirmationGate> with WidgetsBindingObserver {
   Timer? _pollTimer;
   Timer? _ticker;
   ArrivalConfirmation? _confirmation;
@@ -73,6 +71,9 @@ class _ArrivalConfirmationGateState
           .getPendingArrivalConfirmation();
       if (!mounted) return;
       setState(() => _confirmation = confirmation);
+      if (confirmation?.status == 'AWAITING_PAYMENT') {
+        await _openPayment(confirmation!);
+      }
     } catch (_) {
       // La prochaine reprise ou interrogation réessaiera sans masquer l'app.
     } finally {
@@ -116,7 +117,10 @@ class _ArrivalConfirmationGateState
   Future<void> _openPayment(ArrivalConfirmation confirmation) async {
     if (_navigatingToPayment) return;
     setState(() => _navigatingToPayment = true);
-    await context.push(AppRoutes.finalPayment, extra: confirmation);
+    await ref.read(routerProvider).push(
+          AppRoutes.finalPayment,
+          extra: confirmation,
+        );
     if (!mounted) return;
     setState(() => _navigatingToPayment = false);
     await _check();
@@ -218,7 +222,7 @@ class _ArrivalDialog extends StatelessWidget {
             Text(
               awaitingPayment
                   ? 'Paie le solde restant sans commission avant la fin du délai.'
-                  : 'Ton QR code n’a pas encore été scanné. Sans réponse, la réservation sera annulée et l’acompte versé à l’hôte.',
+                  : 'Ton séjour commence. Confirme ta présence et règle le solde sans commission avant la fin du délai. Sans réponse, la réservation sera annulée et l’acompte versé à l’hôte.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 18),

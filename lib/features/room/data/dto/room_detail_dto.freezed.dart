@@ -869,6 +869,7 @@ mixin _$RoomPricingDto {
   String? get endTime => throw _privateConstructorUsedError;
   double get weekdayPrice => throw _privateConstructorUsedError;
   double get weekendPrice => throw _privateConstructorUsedError;
+  int get cancellationBeforeMinutes => throw _privateConstructorUsedError;
 
   /// Serializes this RoomPricingDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -893,7 +894,8 @@ abstract class $RoomPricingDtoCopyWith<$Res> {
       String? startTime,
       String? endTime,
       double weekdayPrice,
-      double weekendPrice});
+      double weekendPrice,
+      int cancellationBeforeMinutes});
 }
 
 /// @nodoc
@@ -918,6 +920,7 @@ class _$RoomPricingDtoCopyWithImpl<$Res, $Val extends RoomPricingDto>
     Object? endTime = freezed,
     Object? weekdayPrice = null,
     Object? weekendPrice = null,
+    Object? cancellationBeforeMinutes = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -948,6 +951,10 @@ class _$RoomPricingDtoCopyWithImpl<$Res, $Val extends RoomPricingDto>
           ? _value.weekendPrice
           : weekendPrice // ignore: cast_nullable_to_non_nullable
               as double,
+      cancellationBeforeMinutes: null == cancellationBeforeMinutes
+          ? _value.cancellationBeforeMinutes
+          : cancellationBeforeMinutes // ignore: cast_nullable_to_non_nullable
+              as int,
     ) as $Val);
   }
 }
@@ -967,7 +974,8 @@ abstract class _$$RoomPricingDtoImplCopyWith<$Res>
       String? startTime,
       String? endTime,
       double weekdayPrice,
-      double weekendPrice});
+      double weekendPrice,
+      int cancellationBeforeMinutes});
 }
 
 /// @nodoc
@@ -990,6 +998,7 @@ class __$$RoomPricingDtoImplCopyWithImpl<$Res>
     Object? endTime = freezed,
     Object? weekdayPrice = null,
     Object? weekendPrice = null,
+    Object? cancellationBeforeMinutes = null,
   }) {
     return _then(_$RoomPricingDtoImpl(
       id: null == id
@@ -1020,6 +1029,10 @@ class __$$RoomPricingDtoImplCopyWithImpl<$Res>
           ? _value.weekendPrice
           : weekendPrice // ignore: cast_nullable_to_non_nullable
               as double,
+      cancellationBeforeMinutes: null == cancellationBeforeMinutes
+          ? _value.cancellationBeforeMinutes
+          : cancellationBeforeMinutes // ignore: cast_nullable_to_non_nullable
+              as int,
     ));
   }
 }
@@ -1034,7 +1047,8 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
       this.startTime,
       this.endTime,
       this.weekdayPrice = 0,
-      this.weekendPrice = 0});
+      this.weekendPrice = 0,
+      this.cancellationBeforeMinutes = 15});
 
   factory _$RoomPricingDtoImpl.fromJson(Map<String, dynamic> json) =>
       _$$RoomPricingDtoImplFromJson(json);
@@ -1056,10 +1070,13 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
   @override
   @JsonKey()
   final double weekendPrice;
+  @override
+  @JsonKey()
+  final int cancellationBeforeMinutes;
 
   @override
   String toString() {
-    return 'RoomPricingDto(id: $id, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice)';
+    return 'RoomPricingDto(id: $id, pricingType: $pricingType, durationValue: $durationValue, startTime: $startTime, endTime: $endTime, weekdayPrice: $weekdayPrice, weekendPrice: $weekendPrice, cancellationBeforeMinutes: $cancellationBeforeMinutes)';
   }
 
   @override
@@ -1078,13 +1095,17 @@ class _$RoomPricingDtoImpl implements _RoomPricingDto {
             (identical(other.weekdayPrice, weekdayPrice) ||
                 other.weekdayPrice == weekdayPrice) &&
             (identical(other.weekendPrice, weekendPrice) ||
-                other.weekendPrice == weekendPrice));
+                other.weekendPrice == weekendPrice) &&
+            (identical(other.cancellationBeforeMinutes,
+                    cancellationBeforeMinutes) ||
+                other.cancellationBeforeMinutes == cancellationBeforeMinutes));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   int get hashCode => Object.hash(runtimeType, id, pricingType, durationValue,
-      startTime, endTime, weekdayPrice, weekendPrice);
+      startTime, endTime, weekdayPrice, weekendPrice,
+      cancellationBeforeMinutes);
 
   /// Create a copy of RoomPricingDto
   /// with the given fields replaced by the non-null parameter values.
@@ -1111,7 +1132,8 @@ abstract class _RoomPricingDto implements RoomPricingDto {
       final String? startTime,
       final String? endTime,
       final double weekdayPrice,
-      final double weekendPrice}) = _$RoomPricingDtoImpl;
+      final double weekendPrice,
+      final int cancellationBeforeMinutes}) = _$RoomPricingDtoImpl;
 
   factory _RoomPricingDto.fromJson(Map<String, dynamic> json) =
       _$RoomPricingDtoImpl.fromJson;
@@ -1130,6 +1152,8 @@ abstract class _RoomPricingDto implements RoomPricingDto {
   double get weekdayPrice;
   @override
   double get weekendPrice;
+  @override
+  int get cancellationBeforeMinutes;
 
   /// Create a copy of RoomPricingDto
   /// with the given fields replaced by the non-null parameter values.

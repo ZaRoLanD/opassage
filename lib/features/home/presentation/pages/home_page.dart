@@ -14,6 +14,7 @@ import 'package:opassage/features/home/presentation/widgets/popular_rooms_sectio
 import 'package:opassage/features/home/presentation/widgets/promo_section.dart';
 import 'package:opassage/features/home/presentation/widgets/search_section.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
@@ -24,17 +25,32 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomePage>
+    with WidgetsBindingObserver {
   int _currentTab = 0;
   bool _isUploadingProfilePhoto = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       BiometricSetupDialog.showIfNeeded(context, ref);
       _checkPendingReview();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(premiumSubscriptionsProvider);
+    }
   }
 
   Future<void> _checkPendingReview() async {
@@ -50,12 +66,14 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _onRefresh() async {
     final homeState = ref.read(homeNotifierProvider);
+    final userId = ref.read(sessionManagerProvider).currentUser?.id ?? '';
     ref.invalidate(unreadNotificationCountProvider);
     await Future.wait([
       ref
           .read(homeNotifierProvider.notifier)
           .loadRooms(type: homeState.selectedType),
       ref.refresh(unreadNotificationCountProvider.future),
+      ref.refresh(premiumSubscriptionsProvider(userId).future),
     ]);
   }
 
@@ -101,6 +119,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         body: Column(
           children: [
             HomeHeader(
+              userId: currentUser?.id ?? '',
               firstName: firstName,
               profilePhotoUrl: currentUser?.profilePhotoUrl,
               onUploadProfilePhoto: _uploadProfilePhoto,

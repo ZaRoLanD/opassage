@@ -22,6 +22,7 @@ const _reservationTypes = {
   'RESERVATION_CANCELLED',
   'RESERVATION_EXPIRED',
   'DEPOSIT_RECEIVED',
+  'PROMO_PAYMENT_RECEIVED',
   'ACCESS_VALIDATED',
   'REFUND_REQUESTED',
   'REFUND_PROCESSED',
@@ -73,6 +74,7 @@ HostNotificationTarget hostNotificationTargetFromValues({
 String? _reservationFilter(String? type) => switch (type) {
       'NEW_RESERVATION' || 'PENDING_RESERVATION_REMINDER' => 'PENDING',
       'DEPOSIT_RECEIVED' ||
+      'PROMO_PAYMENT_RECEIVED' ||
       'RESERVATION_CONFIRMED' ||
       'CLIENT_ON_THE_WAY' =>
         'CONFIRMED',
