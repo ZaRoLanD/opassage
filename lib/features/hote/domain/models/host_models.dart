@@ -325,6 +325,7 @@ class HostReservation {
   final double paidAmount;
   final double? depositAmount;
   final String? paymentStatus;
+  final bool hostReviewSubmitted;
   final DateTime? createdAt;
 
   const HostReservation({
@@ -349,6 +350,7 @@ class HostReservation {
     required this.paidAmount,
     this.depositAmount,
     this.paymentStatus,
+    this.hostReviewSubmitted = false,
     this.createdAt,
   });
 
@@ -378,6 +380,7 @@ class HostReservation {
         paidAmount: (json['paidAmount'] as num?)?.toDouble() ?? 0,
         depositAmount: (json['depositAmount'] as num?)?.toDouble(),
         paymentStatus: json['paymentStatus'] as String?,
+        hostReviewSubmitted: json['hostReviewSubmitted'] as bool? ?? false,
         createdAt: DateTime.tryParse(json['createdAt'] as String? ?? ''),
       );
 

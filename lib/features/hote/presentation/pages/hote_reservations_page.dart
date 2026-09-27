@@ -15,6 +15,7 @@ import 'package:opassage/features/hote/presentation/providers/hote_providers.dar
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
 import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
 import 'package:opassage/features/hote/presentation/widgets/hote_page_header.dart';
+import 'package:opassage/features/hote/presentation/widgets/host_guest_review_sheet.dart';
 import 'package:opassage/features/hote/presentation/widgets/reject_reason_sheet.dart';
 import 'package:opassage/features/notifications/presentation/utils/host_notification_target.dart';
 
@@ -156,6 +157,23 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
         r.id,
         () => ref.read(hoteRepositoryProvider).reject(r.id, comment: comment),
         'Réservation rejetée.');
+  }
+
+  Future<void> _reviewOpasseur(HostReservation r) async {
+    final draft = await showHostGuestReviewSheet(
+      context,
+      clientName: r.opasseurName,
+    );
+    if (draft == null || !mounted) return;
+    await _run(
+      r.id,
+      () => ref.read(hoteRepositoryProvider).reviewOpasseur(
+            reservationId: r.id,
+            rating: draft.rating,
+            comment: draft.comment,
+          ),
+      'Avis enregistré pour le suivi de cet O’Passeur.',
+    );
   }
 
   Future<bool?> _confirmDialog({
@@ -336,6 +354,7 @@ class _HoteReservationsPageState extends ConsumerState<HoteReservationsPage>
                             busy: _busy.contains(items[i].id),
                             onApprove: () => _approve(items[i]),
                             onReject: () => _reject(items[i]),
+                            onReview: () => _reviewOpasseur(items[i]),
                           );
                         },
                       ),
@@ -429,12 +448,14 @@ class _ReservationCard extends StatelessWidget {
   final bool busy;
   final VoidCallback onApprove;
   final VoidCallback onReject;
+  final VoidCallback onReview;
 
   const _ReservationCard({
     required this.reservation,
     required this.busy,
     required this.onApprove,
     required this.onReject,
+    required this.onReview,
   });
 
   @override
@@ -685,6 +706,26 @@ class _ReservationCard extends StatelessWidget {
                   ),
               ],
             ),
+            if (r.status == 'COMPLETED') ...[
+              const SizedBox(height: 12),
+              if (r.hostReviewSubmitted)
+                const Text(
+                  'Avis sur le client envoyé',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: busy ? null : onReview,
+                    icon: const Icon(Icons.rate_review_outlined, size: 18),
+                    label: const Text('Donner un avis sur le client'),
+                  ),
+                ),
+            ],
           ],
         ),
       ),

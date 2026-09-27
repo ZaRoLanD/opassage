@@ -295,6 +295,19 @@ class HoteRemoteDatasource {
     _unwrap(response, 'Échec du rejet');
   }
 
+  Future<void> reviewOpasseur({
+    required String reservationId,
+    required int rating,
+    required String comment,
+  }) async {
+    final response = await _dio.post('/host-reviews', data: {
+      'reservationId': reservationId,
+      'rating': rating,
+      'comment': comment,
+    });
+    _unwrap(response, "Échec de l'envoi de l'avis");
+  }
+
   /// Scan du QR à l'arrivée du client — retourne le numéro de
   /// réservation confirmée (check-in).
   Future<Map<String, dynamic>> previewQr(String token) async {
