@@ -10,7 +10,7 @@ import 'package:opassage/features/search/presentation/providers/search_notifier.
 
 // ── Provider ──────────────────────────────────────
 
-/// Charge toutes les chambres de l'établissement (tous pricingTypes).
+/// Conserve les chambres associées à l'établissement affiché sur la carte.
 final _establishmentRoomsProvider =
     FutureProvider.family<List<HomeRoom>, MapEstablishment>(
         (ref, establishment) async {
@@ -130,7 +130,8 @@ class EstablishmentRoomsPage extends ConsumerWidget {
                 ),
               ),
             ),
-            data: (rooms) {
+            data: (_) {
+              final rooms = establishment.roomsForFilter(pricingFilter);
               if (rooms.isEmpty) {
                 return SliverFillRemaining(
                   child: Center(

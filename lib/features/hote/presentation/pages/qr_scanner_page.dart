@@ -7,9 +7,28 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/hote/domain/models/host_models.dart';
 import 'package:opassage/features/hote/presentation/providers/hote_providers.dart';
 import 'package:opassage/features/hote/presentation/utils/hote_error_message.dart';
+import 'package:opassage/features/hote/presentation/utils/reservation_format.dart';
 
 final _qrDateFormat = DateFormat('dd/MM/yyyy à HH:mm', 'fr_FR');
 final _qrMoneyFormat = NumberFormat('#,##0', 'fr_FR');
+
+String _checkInDurationLabel(QrCheckInPreview preview) {
+  final start = preview.checkInAt;
+  final end = preview.checkOutAt;
+  if (preview.pricingType == 'SHORT_STAY' ||
+      preview.pricingType == 'LONG_STAY') {
+    final startDate = DateTime.utc(start.year, start.month, start.day);
+    final endDate = DateTime.utc(end.year, end.month, end.day);
+    final nights = endDate.difference(startDate).inDays;
+    return '$nights nuit${nights > 1 ? 's' : ''}';
+  }
+  final minutes = end.difference(start).inMinutes;
+  if (minutes <= 0) return '—';
+  final hours = minutes ~/ 60;
+  final rest = minutes % 60;
+  if (rest == 0) return '$hours h';
+  return hours == 0 ? '$rest min' : '$hours h $rest min';
+}
 
 /// Scanner du QR code presente par le client a son arrivee :
 /// valide le check-in cote backend et affiche le resultat.
@@ -271,8 +290,18 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                 ),
                 const SizedBox(height: 16),
                 _CheckInDetailRow(
-                  label: 'Client',
-                  value: preview.opasseurName,
+                  label: 'Pseudo',
+                  value: preview.opasseurPseudonym?.isNotEmpty == true
+                      ? preview.opasseurPseudonym!
+                      : preview.opasseurName,
+                ),
+                _CheckInDetailRow(
+                  label: 'Type de client',
+                  value: preview.premiumClient == null
+                      ? '—'
+                      : preview.premiumClient!
+                          ? 'Premium'
+                          : 'Classic',
                 ),
                 if (preview.opasseurPhone?.isNotEmpty == true)
                   _CheckInDetailRow(
@@ -285,27 +314,41 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                 ),
                 _CheckInDetailRow(label: 'Espace', value: preview.roomName),
                 _CheckInDetailRow(
-                  label: 'Voyageurs',
-                  value: preview.guestCount.toString(),
+                  label: 'Catégorie de commande',
+                  value: pricingLabels[preview.pricingType] ?? '—',
                 ),
                 _CheckInDetailRow(
-                  label: 'Arrivée',
-                  value: _qrDateFormat.format(preview.checkInAt.toLocal()),
+                  label: 'Type de réservation',
+                  value: switch (preview.reservationType) {
+                    'EXPRESS' => 'Express',
+                    'CLASSIC' => 'Classic',
+                    _ => '—',
+                  },
                 ),
                 _CheckInDetailRow(
-                  label: 'Départ',
-                  value: _qrDateFormat.format(preview.checkOutAt.toLocal()),
+                  label: 'Période',
+                  value:
+                      '${_qrDateFormat.format(preview.checkInAt.toLocal())}\n'
+                      '→ ${_qrDateFormat.format(preview.checkOutAt.toLocal())}',
+                ),
+                _CheckInDetailRow(
+                  label: 'Durée',
+                  value: _checkInDurationLabel(preview),
                 ),
                 _CheckInDetailRow(
                   label: 'Total',
                   value: '${_qrMoneyFormat.format(preview.totalAmount)} FCFA',
                 ),
                 _CheckInDetailRow(
+                  label: 'Voyageurs',
+                  value: preview.guestCount.toString(),
+                ),
+                _CheckInDetailRow(
                   label: 'Déjà payé',
                   value: '${_qrMoneyFormat.format(preview.paidAmount)} FCFA',
                 ),
                 _CheckInDetailRow(
-                  label: 'Solde restant',
+                  label: 'Reste à payer',
                   value:
                       '${_qrMoneyFormat.format(preview.remainingAmount)} FCFA',
                   valueColor: preview.remainingAmount > 0
@@ -328,13 +371,10 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                     border: Border.all(color: const Color(0xFFE90B2F)),
                   ),
                   child: const Text(
-                    'IMPORTANT : scanner puis valider ce QR code revient à '
-                    'encaisser et rendre disponible le reste de l’argent lié '
-                    'à cette réservation. Vous confirmez avoir vérifié '
-                    'visuellement le client et les détails affichés. Après '
-                    'validation, O’Passage n’est pas responsable des '
-                    'arrangements, incidents ou litiges intervenant entre '
-                    'l’établissement et le client.',
+                    '⛔⛔⛔\n'
+                    'Valider le check-in suppose que vous confirmez avoir '
+                    'visuellement vérifié le client, les détails de la '
+                    'commande affichés et encaissé le « reste à payer ».',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFFB00020),

@@ -1,4 +1,5 @@
 import 'package:opassage/features/home/domain/models/home_room.dart';
+import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 
 /// Établissement affiché sur la carte — regroupe ses chambres.
 class MapEstablishment {
@@ -30,6 +31,18 @@ class MapEstablishment {
 
   int get roomCount =>
       totalRooms ?? rooms.map((room) => room.roomId).toSet().length;
+
+  /// Conserve les chambres compatibles et leur tarif représentatif du filtre.
+  List<HomeRoom> roomsForFilter(PricingFilter? filter) {
+    if (filter == null) return rooms;
+    return rooms
+        .map((room) {
+          final pricing = room.pricingForTypes(filter.types);
+          return pricing == null ? null : room.withPricing(pricing);
+        })
+        .whereType<HomeRoom>()
+        .toList(growable: false);
+  }
 
   String get typeLabel => type == 'HOTEL' ? 'Hôtel' : 'Résidence meublée';
 

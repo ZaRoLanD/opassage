@@ -7,10 +7,14 @@ class QrCheckInPreview {
   final String reservationId;
   final String reservationNumber;
   final String opasseurName;
+  final String? opasseurPseudonym;
+  final bool? premiumClient;
   final String? opasseurPhone;
   final String? opasseurPhotoUrl;
   final String establishmentName;
   final String roomName;
+  final String? pricingType;
+  final String? reservationType;
   final int guestCount;
   final DateTime checkInAt;
   final DateTime checkOutAt;
@@ -24,10 +28,14 @@ class QrCheckInPreview {
     required this.reservationId,
     required this.reservationNumber,
     required this.opasseurName,
+    this.opasseurPseudonym,
+    this.premiumClient,
     this.opasseurPhone,
     this.opasseurPhotoUrl,
     required this.establishmentName,
     required this.roomName,
+    this.pricingType,
+    this.reservationType,
     required this.guestCount,
     required this.checkInAt,
     required this.checkOutAt,
@@ -47,10 +55,14 @@ class QrCheckInPreview {
       reservationId: json['reservationId']?.toString() ?? '',
       reservationNumber: json['reservationNumber']?.toString() ?? '',
       opasseurName: json['opasseurName']?.toString() ?? '',
+      opasseurPseudonym: json['opasseurPseudonym']?.toString(),
+      premiumClient: json['premiumClient'] as bool?,
       opasseurPhone: json['opasseurPhone']?.toString(),
       opasseurPhotoUrl: json['opasseurPhotoUrl']?.toString(),
       establishmentName: json['establishmentName']?.toString() ?? '',
       roomName: json['roomName']?.toString() ?? '',
+      pricingType: json['pricingType']?.toString(),
+      reservationType: json['reservationType']?.toString(),
       guestCount: (json['guestCount'] as num?)?.toInt() ?? 1,
       checkInAt: date('checkInAt'),
       checkOutAt: date('checkOutAt'),

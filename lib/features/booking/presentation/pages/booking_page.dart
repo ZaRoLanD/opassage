@@ -6,6 +6,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
+import 'package:opassage/features/booking/domain/models/booking_pricing.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 
@@ -60,15 +61,14 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     return '${buf.toString()} FCFA';
   }
 
-  bool _isWeekend(DateTime date) =>
-      date.weekday == DateTime.saturday || date.weekday == DateTime.sunday;
+  bool _isWeekend(DateTime date) => isWeekendBookingDate(date);
 
   double _priceForDate(RoomPricing pricing, DateTime date) =>
       _isWeekend(date) ? pricing.weekendPrice : pricing.weekdayPrice;
 
   String? _weekendPricingMessage() {
     if (_selectedPricing == null || !_isWeekend(_checkInAt)) return null;
-    return 'Tarif weekend applique automatiquement pour samedi/dimanche.';
+    return 'Tarif weekend appliqué automatiquement du vendredi au dimanche.';
   }
 
   // ── Date/time picker ─────────────────────────────

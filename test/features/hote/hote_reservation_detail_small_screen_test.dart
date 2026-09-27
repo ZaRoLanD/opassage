@@ -51,6 +51,49 @@ void main() {
 
     final availableCenter = tester.getCenter(find.text('Disponible'));
     final unavailableCenter = tester.getCenter(find.text('Indisponible'));
+    expect(availableCenter.dy, closeTo(unavailableCenter.dy, 0.1));
+    expect(unavailableCenter.dx, greaterThan(availableCenter.dx));
+
+    await tester.drag(
+        find.byType(SingleChildScrollView), const Offset(0, -900));
+    await tester.pump();
+    expect(find.text('Détails de la commande'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('les actions restent accessibles sur un écran très étroit', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(280, 480);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    const reservation = HostReservation(
+      id: 'reservation-2',
+      reservationNumber: 'RES-2',
+      roomName: 'Chambre',
+      establishmentName: 'Établissement',
+      opasseurName: 'Client',
+      status: 'PENDING',
+      totalAmount: 10000,
+      paidAmount: 0,
+    );
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: HoteReservationDetailPage(reservation: reservation),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final availableCenter = tester.getCenter(find.text('Disponible'));
+    final unavailableCenter = tester.getCenter(find.text('Indisponible'));
     expect(availableCenter.dx, closeTo(unavailableCenter.dx, 0.1));
     expect(unavailableCenter.dy, greaterThan(availableCenter.dy));
   });

@@ -141,15 +141,17 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Future<void> _openEstablishmentRooms(
     MapEstablishment establishment,
   ) async {
+    final pricingFilter = ref.read(searchNotifierProvider).pricingFilter;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _EstablishmentRoomsSheet(
         establishment: establishment,
+        pricingFilter: pricingFilter,
         onRoomTap: (roomId) {
           Navigator.of(sheetContext).pop();
-          context.push(AppRoutes.roomDetailPath(roomId));
+          context.push(AppRoutes.roomDetailPath(roomId), extra: pricingFilter);
         },
       ),
     );
@@ -515,7 +517,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     title,
                     style: const TextStyle(
                       color: AppColors.primary,
-                      fontSize: 30,
+                      fontSize: 24,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -970,16 +972,18 @@ class _NearbyPreviewMapState extends State<_NearbyPreviewMap> {
 
 class _EstablishmentRoomsSheet extends StatelessWidget {
   final MapEstablishment establishment;
+  final PricingFilter? pricingFilter;
   final ValueChanged<String> onRoomTap;
 
   const _EstablishmentRoomsSheet({
     required this.establishment,
+    required this.pricingFilter,
     required this.onRoomTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final rooms = establishment.rooms;
+    final rooms = establishment.roomsForFilter(pricingFilter);
 
     return DraggableScrollableSheet(
       expand: false,

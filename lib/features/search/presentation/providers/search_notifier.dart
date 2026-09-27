@@ -509,6 +509,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
     final establishments = _applyFilters(
       state.allRooms,
       pricingFilter: newFilter,
+      clearPricingFilter: newFilter == null,
       minBudget: state.minBudget,
       maxBudget: state.maxBudget,
     );
@@ -647,6 +648,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
   List<MapEstablishment> _applyFilters(
     List<HomeRoom> rooms, {
     PricingFilter? pricingFilter,
+    bool clearPricingFilter = false,
     double? minBudget,
     double? maxBudget,
     LatLng? radiusCenter,
@@ -654,7 +656,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
     bool clearRadius = false,
     int? minimumRoomCount,
   }) {
-    pricingFilter ??= state.pricingFilter;
+    if (!clearPricingFilter) pricingFilter ??= state.pricingFilter;
     minBudget ??= state.minBudget;
     maxBudget ??= state.maxBudget;
     if (!clearRadius) {

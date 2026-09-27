@@ -93,7 +93,7 @@ class _HoteReservationDetailPageState
       body: SafeArea(
         child: Column(
           children: [
-            const HotePageHeader(title: 'Détails réservation'),
+            const HotePageHeader(title: 'Détails réservation', dense: true),
             if (r == null)
               const Expanded(child: _NotFound())
             else
@@ -107,11 +107,12 @@ class _HoteReservationDetailPageState
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: _busy
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(12),
+                    ? const SizedBox(
+                        height: 48,
+                        child: Center(
                           child: CircularProgressIndicator(
-                              color: AppColors.primary),
+                            color: AppColors.primary,
+                          ),
                         ),
                       )
                     : LayoutBuilder(
@@ -120,7 +121,10 @@ class _HoteReservationDetailPageState
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: AppColors.accent,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 12,
+                              ),
                             ),
                             onPressed: () => _approve(r),
                             child: const Text('Disponible'),
@@ -129,13 +133,17 @@ class _HoteReservationDetailPageState
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.accent,
                               foregroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 12,
+                              ),
                             ),
                             onPressed: () => _reject(r),
                             child: const Text('Indisponible'),
                           );
-                          if (constraints.maxWidth < _compactLayoutBreakpoint) {
+                          if (constraints.maxWidth < 270) {
                             return Column(
+                              mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 availableButton,
@@ -216,7 +224,7 @@ class _Body extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(compact ? 14 : 18),
                 child: AspectRatio(
-                  aspectRatio: compact ? 16 / 9 : 16 / 10,
+                  aspectRatio: compact ? 2.2 : 16 / 10,
                   child: AppNetworkImage(
                     imageUrl: photo,
                     fallback: const _PhotoFallback(),
@@ -247,6 +255,7 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = reservation;
+    final compact = MediaQuery.sizeOf(context).width < _compactLayoutBreakpoint;
     final location = [r.neighborhood, r.city]
         .whereType<String>()
         .where((v) => v.isNotEmpty)
@@ -254,7 +263,7 @@ class _InfoCard extends StatelessWidget {
     final typeLabel = establishmentTypeLabels[r.establishmentType];
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
         color: _cardBackground,
         borderRadius: BorderRadius.circular(16),
@@ -265,11 +274,11 @@ class _InfoCard extends StatelessWidget {
           _AdaptivePair(
             leading: Text(
               r.establishmentName,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              maxLines: compact ? null : 3,
+              overflow: compact ? null : TextOverflow.ellipsis,
+              style: TextStyle(
                 color: AppColors.primary,
-                fontSize: 20,
+                fontSize: compact ? 17 : 20,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -277,8 +286,8 @@ class _InfoCard extends StatelessWidget {
                 ? null
                 : Text(
                     location,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: compact ? null : 2,
+                    overflow: compact ? null : TextOverflow.ellipsis,
                     style: const TextStyle(color: AppColors.textSecondary),
                   ),
           ),
@@ -300,8 +309,8 @@ class _InfoCard extends StatelessWidget {
           ),
           Text(
             r.roomName,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
+            maxLines: compact ? null : 3,
+            overflow: compact ? null : TextOverflow.ellipsis,
             style: const TextStyle(color: AppColors.textPrimary),
           ),
           const SizedBox(height: 18),
@@ -449,6 +458,7 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = reservation;
+    final compact = MediaQuery.sizeOf(context).width < _compactLayoutBreakpoint;
     final statusTitle = r.status == 'PENDING'
         ? 'Réservation à confirmer'
         : statusLabels[r.status] ?? r.status;
@@ -457,7 +467,7 @@ class _OrderCard extends StatelessWidget {
     final depositValue = r.paidAmount > 0 ? r.paidAmount : r.depositAmount;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(compact ? 12 : 16),
       decoration: BoxDecoration(
         color: _cardBackground,
         borderRadius: BorderRadius.circular(16),
@@ -465,11 +475,11 @@ class _OrderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Détails de la commande',
             style: TextStyle(
               color: AppColors.primary,
-              fontSize: 18,
+              fontSize: compact ? 16 : 18,
               fontWeight: FontWeight.w800,
             ),
           ),
