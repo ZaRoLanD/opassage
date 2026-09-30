@@ -16,6 +16,11 @@ final pendingReviewProvider = FutureProvider.autoDispose<PendingReview?>((ref) {
   return ref.watch(reviewRepositoryProvider).getPending();
 });
 
+final reviewSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<ReviewSuggestion>, int>((ref, rating) {
+  return ref.watch(reviewRepositoryProvider).getSuggestions(rating);
+});
+
 final establishmentReviewsProvider = FutureProvider.autoDispose
     .family<List<Review>, String>((ref, establishmentId) {
   return ref

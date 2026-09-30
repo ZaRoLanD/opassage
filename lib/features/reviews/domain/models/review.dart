@@ -13,6 +13,26 @@ const reviewTagLabels = {
   'OTHER': 'Autres',
 };
 
+class ReviewSuggestion {
+  final String id;
+  final int rating;
+  final String text;
+
+  const ReviewSuggestion({
+    required this.id,
+    required this.rating,
+    required this.text,
+  });
+
+  factory ReviewSuggestion.fromJson(Map<String, dynamic> json) {
+    return ReviewSuggestion(
+      id: json['id']?.toString() ?? '',
+      rating: (json['rating'] as num?)?.toInt() ?? 0,
+      text: json['text']?.toString() ?? '',
+    );
+  }
+}
+
 class Review {
   final String id;
   final int rating;

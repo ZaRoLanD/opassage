@@ -23,6 +23,7 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
   final _commentController = TextEditingController();
   int _rating = 5;
   final Set<String> _selectedTags = {};
+  String? _selectedSuggestion;
   bool _hostBadges = true;
   bool _submitting = false;
 
@@ -72,6 +73,7 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
 
   @override
   Widget build(BuildContext context) {
+    final suggestions = ref.watch(reviewSuggestionsProvider(_rating));
     return Scaffold(
       backgroundColor: const Color(0xFFF5F3FB),
       body: SafeArea(
@@ -165,7 +167,7 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
                   ),
                   const SizedBox(height: 24),
                   const Text(
-                    "Qu'est-ce que tu as aimé ?",
+                    'Comment s’est passé ton séjour ?',
                     style: TextStyle(
                       color: AppColors.primary,
                       fontSize: 18,
@@ -178,7 +180,16 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
                     children: List.generate(5, (i) {
                       final starValue = i + 1;
                       return GestureDetector(
-                        onTap: () => setState(() => _rating = starValue),
+                        onTap: () => setState(() {
+                          if (_selectedSuggestion != null &&
+                              _commentController.text == _selectedSuggestion) {
+                            _commentController.clear();
+                          }
+                          _selectedSuggestion = null;
+                          _rating = starValue;
+                          _selectedTags.clear();
+                          if (starValue <= 3) _hostBadges = false;
+                        }),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Icon(
@@ -193,21 +204,57 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
                     }),
                   ),
                   const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: reviewTagLabels.entries
-                        .map((entry) => _TagChip(
-                              label: entry.value,
-                              selected: _selectedTags.contains(entry.key),
-                              onTap: () => setState(() {
-                                if (!_selectedTags.remove(entry.key)) {
-                                  _selectedTags.add(entry.key);
-                                }
-                              }),
-                            ))
-                        .toList(),
+                  const Text(
+                    'Choisis une proposition ou écris ton propre commentaire',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
+                  const SizedBox(height: 12),
+                  suggestions.when(
+                    data: (items) => items.isEmpty
+                        ? const Text('Aucune proposition pour cette note.')
+                        : Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: items
+                                .map((item) => _TagChip(
+                                      label: item.text,
+                                      selected: _selectedSuggestion == item.text,
+                                      onTap: () => setState(() {
+                                        _selectedSuggestion = item.text;
+                                        _commentController.text = item.text;
+                                      }),
+                                    ))
+                                .toList(),
+                          ),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (_, __) => const Text(
+                      'Propositions indisponibles. Tu peux écrire ton avis librement.',
+                    ),
+                  ),
+                  if (_rating >= 4) ...[
+                    const SizedBox(height: 18),
+                    const Text('Points appréciés (facultatif)'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: reviewTagLabels.entries
+                          .map((entry) => _TagChip(
+                                label: entry.value,
+                                selected: _selectedTags.contains(entry.key),
+                                onTap: () => setState(() {
+                                  if (!_selectedTags.remove(entry.key)) {
+                                    _selectedTags.add(entry.key);
+                                  }
+                                }),
+                              ))
+                          .toList(),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   Row(
                     children: const [
@@ -229,6 +276,12 @@ class _RateStayPageState extends ConsumerState<RateStayPage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _commentController,
+                    onChanged: (value) {
+                      if (_selectedSuggestion != null &&
+                          value != _selectedSuggestion) {
+                        setState(() => _selectedSuggestion = null);
+                      }
+                    },
                     maxLines: 5,
                     decoration: InputDecoration(
                       filled: true,

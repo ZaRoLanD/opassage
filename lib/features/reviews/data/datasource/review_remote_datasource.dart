@@ -6,6 +6,20 @@ class ReviewRemoteDatasource {
 
   ReviewRemoteDatasource(this._dio);
 
+  Future<List<Map<String, dynamic>>> getSuggestions(int rating) async {
+    final response = await _dio.get(
+      '/reviews/suggestions',
+      queryParameters: {'rating': rating},
+    );
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) {
+      throw Exception(body['message'] as String? ?? 'Propositions indisponibles');
+    }
+    final data = body['data'];
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> createReview(
       Map<String, dynamic> payload) async {
     final response = await _dio.post('/reviews', data: payload);
