@@ -13,6 +13,7 @@ import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart
 import 'package:opassage/features/auth/presentation/providers/auth_state.dart';
 import 'package:opassage/features/auth/presentation/widgets/auth_hero_carousel.dart';
 import 'package:opassage/features/auth/presentation/widgets/social_auth_button.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   final RegistrationDraft? verifiedContact;
@@ -119,6 +120,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           if (!context.mounted) return;
           ToastService.success(context, 'Connexion réussie');
           await BiometricSetupDialog.showIfNeeded(context, ref);
+          if (!context.mounted) return;
+          await preloadOpasseurPremium(ref, user);
           if (!context.mounted) return;
           context.go(homeRouteFor(user));
         },
@@ -341,29 +344,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     ),
                   ),
                 )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SocialAuthButton(
-                      semanticLabel: 'Continuer avec Google',
-                      assetPath: 'assets/images/google-logo.png',
-                      onPressed: _loadingContact
-                          ? null
-                          : () => ref
-                              .read(authNotifierProvider.notifier)
-                              .loginWithGoogle(),
-                    ),
-                    const SizedBox(width: 16),
-                    SocialAuthButton(
-                      semanticLabel: 'Continuer avec Facebook',
-                      assetPath: 'assets/images/facebook-logo.jpg',
-                      onPressed: _loadingContact
-                          ? null
-                          : () => ref
-                              .read(authNotifierProvider.notifier)
-                              .loginWithFacebook(),
-                    ),
-                  ],
+              : SocialAuthButton(
+                  semanticLabel: 'Continuer avec Google',
+                  assetPath: 'assets/images/google-logo.png',
+                  onPressed: _loadingContact
+                      ? null
+                      : () => ref
+                          .read(authNotifierProvider.notifier)
+                          .loginWithGoogle(),
                 ),
         ),
         authState.maybeWhen(

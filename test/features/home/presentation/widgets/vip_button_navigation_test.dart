@@ -31,7 +31,7 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
 
-    await tester.tap(find.text("j'accède à un\ntraitement de VIP"));
+    await tester.tap(find.text("j'accède à un traitement de VIP"));
     await tester.pumpAndSettle();
 
     expect(find.text('Page Premium'), findsOneWidget);

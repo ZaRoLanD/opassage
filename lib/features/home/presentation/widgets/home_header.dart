@@ -24,12 +24,16 @@ class HomeHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
-    final subscriptions =
-        ref.watch(premiumSubscriptionsProvider(userId)).valueOrNull;
+    final subscriptionState = ref.watch(premiumSubscriptionsProvider(userId));
+    final subscriptions = subscriptionState.valueOrNull;
+    final isUnknown = subscriptions == null;
     final isPremium = subscriptions != null && hasActivePremium(subscriptions);
-    final foreground = isPremium ? AppColors.primary : AppColors.accent;
-    final tierLabel = subscriptions == null
-        ? "O'Passeur"
+    final foreground =
+        isPremium || isUnknown ? AppColors.primary : AppColors.accent;
+    final tierLabel = isUnknown
+        ? subscriptionState.hasError
+            ? 'Statut indisponible'
+            : 'Vérification du statut...'
         : isPremium
             ? "O'Passeur Premium"
             : "O'Passeur Classic";
@@ -37,16 +41,20 @@ class HomeHeader extends ConsumerWidget {
     return Container(
       key: const Key('opasseur-home-header'),
       decoration: BoxDecoration(
-        color: isPremium ? AppColors.accent : AppColors.primary,
+        color: isUnknown
+            ? AppColors.white
+            : isPremium
+                ? AppColors.accent
+                : AppColors.primary,
         borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
+          bottomLeft: Radius.circular(22),
+          bottomRight: Radius.circular(22),
         ),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Column(
             children: [
               Row(
@@ -63,8 +71,8 @@ class HomeHeader extends ConsumerWidget {
                           bottom: 0,
                           right: 0,
                           child: Container(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             decoration: BoxDecoration(
                               color: foreground,
                               shape: BoxShape.circle,
@@ -73,15 +81,17 @@ class HomeHeader extends ConsumerWidget {
                               Icons.add,
                               color: isPremium
                                   ? AppColors.accent
-                                  : AppColors.primary,
-                              size: 12,
+                                  : isUnknown
+                                      ? AppColors.white
+                                      : AppColors.primary,
+                              size: 11,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,15 +102,15 @@ class HomeHeader extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: foreground,
-                            fontSize: 20,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         Row(
                           children: [
                             Icon(Icons.star_border,
-                                color: foreground, size: 14),
-                            const SizedBox(width: 4),
+                                color: foreground, size: 12),
+                            const SizedBox(width: 3),
                             Flexible(
                               child: Text(
                                 tierLabel,
@@ -108,7 +118,7 @@ class HomeHeader extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: foreground,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -123,57 +133,63 @@ class HomeHeader extends ConsumerWidget {
                       _HeaderIcon(
                         icon: Icons.headset_mic_outlined,
                         isPremium: isPremium,
+                        isUnknown: isUnknown,
                         onTap: () => context.push(AppRoutes.contactUs),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       _HeaderIcon(
                         icon: Icons.notifications_outlined,
                         isPremium: isPremium,
+                        isUnknown: isUnknown,
                         badgeCount: unreadCount,
                         onTap: () async {
                           await context.push(AppRoutes.notifications);
                           ref.invalidate(unreadNotificationCountProvider);
                         },
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       _HeaderIcon(
                         icon: Icons.menu,
                         isPremium: isPremium,
+                        isUnknown: isUnknown,
                         onTap: () => context.push(AppRoutes.profile),
                       ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Material(
-                  color: isPremium ? AppColors.primary : AppColors.accent,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
-                    onTap: () => context.push(AppRoutes.premium),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Text(
-                        isPremium
-                            ? 'Mon abonnement\nPremium'
-                            : "j'accède à un\ntraitement de VIP",
-                        style: TextStyle(
-                          color:
-                              isPremium ? AppColors.accent : AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          height: 1.3,
+              if (!isUnknown && !isPremium) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Material(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => context.push(AppRoutes.premium),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
                         ),
-                        textAlign: TextAlign.center,
+                        alignment: Alignment.center,
+                        child: const Text(
+                          "j'accède à un traitement de VIP",
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -193,11 +209,11 @@ class _ProfileAvatar extends StatelessWidget {
     final resolvedUrl = ImageUrl.resolve(profilePhotoUrl);
 
     return CircleAvatar(
-      radius: 28,
+      radius: 23,
       backgroundColor: foreground.withValues(alpha: 0.2),
       backgroundImage: resolvedUrl != null ? NetworkImage(resolvedUrl) : null,
       child: resolvedUrl == null
-          ? Icon(Icons.person, color: foreground, size: 32)
+          ? Icon(Icons.person, color: foreground, size: 27)
           : null,
     );
   }
@@ -206,11 +222,13 @@ class _ProfileAvatar extends StatelessWidget {
 class _HeaderIcon extends StatelessWidget {
   final IconData icon;
   final bool isPremium;
+  final bool isUnknown;
   final VoidCallback? onTap;
   final int badgeCount;
   const _HeaderIcon({
     required this.icon,
     required this.isPremium,
+    required this.isUnknown,
     this.onTap,
     this.badgeCount = 0,
   });
@@ -226,14 +244,17 @@ class _HeaderIcon extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: isPremium
-                  ? AppColors.primary.withValues(alpha: 0.1)
-                  : Colors.white.withValues(alpha: 0.15),
+              color: isUnknown
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : isPremium
+                      ? AppColors.primary.withValues(alpha: 0.1)
+                      : Colors.white.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
-              color: isPremium ? AppColors.primary : AppColors.white,
+              color:
+                  isPremium || isUnknown ? AppColors.primary : AppColors.white,
               size: 20,
             ),
           ),
@@ -245,14 +266,20 @@ class _HeaderIcon extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
                 decoration: BoxDecoration(
-                  color: isPremium ? AppColors.primary : AppColors.accent,
+                  color: isPremium || isUnknown
+                      ? AppColors.primary
+                      : AppColors.accent,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   badgeCount > 99 ? '99+' : '$badgeCount',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: isPremium ? AppColors.accent : AppColors.primary,
+                    color: isPremium
+                        ? AppColors.accent
+                        : isUnknown
+                            ? AppColors.white
+                            : AppColors.primary,
                     fontSize: 9.5,
                     height: 1,
                     fontWeight: FontWeight.w800,

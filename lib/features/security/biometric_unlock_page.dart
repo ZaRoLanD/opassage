@@ -7,6 +7,7 @@ import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 
 /// Verrou local présenté à chaque nouvelle ouverture d'une session existante.
 /// Le verrouillage du téléphone est proposé en priorité lorsqu'il a été activé
@@ -61,7 +62,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
         if (!mounted) return;
         setState(() => _biometricEnabled = true);
       }
-      _openHome();
+      await _openHome();
     } else {
       setState(() => _error =
           'Vérification du téléphone annulée ou indisponible. Utilise ton code.');
@@ -98,7 +99,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     });
     try {
       await ref.read(authRepositoryProvider).unlockApplication(code);
-      if (mounted) _openHome();
+      if (mounted) await _openHome();
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -151,7 +152,7 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     });
     try {
       await ref.read(authRepositoryProvider).unlockApplication(password);
-      if (mounted) _openHome();
+      if (mounted) await _openHome();
     } catch (error) {
       if (mounted) {
         setState(
@@ -162,8 +163,11 @@ class _BiometricUnlockPageState extends ConsumerState<BiometricUnlockPage> {
     }
   }
 
-  void _openHome() {
+  Future<void> _openHome() async {
     final user = ref.read(sessionManagerProvider).currentUser;
+    if (mounted) setState(() => _checkingCode = true);
+    await preloadOpasseurPremium(ref, user);
+    if (!mounted) return;
     context.go(homeRouteFor(user));
   }
 

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/security/biometric_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
 
 class AccountSettingsPage extends ConsumerStatefulWidget {
@@ -81,8 +82,11 @@ class _AccountSettingsPageState extends ConsumerState<AccountSettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SettingsHeader(
-                  onBack: () => context.goBack(AppRoutes.profile),
+                OpasseurHeaderSurface(
+                  bottomSpacing: 12,
+                  child: _SettingsHeader(
+                    onBack: () => context.goBack(AppRoutes.profile),
+                  ),
                 ),
                 const SizedBox(height: 28),
                 _SettingsTile(
@@ -163,7 +167,7 @@ class _SettingsHeader extends StatelessWidget {
           'Mon profil',
           style: TextStyle(
             color: AppColors.primary,
-            fontSize: 26,
+            fontSize: 22,
             fontWeight: FontWeight.w900,
           ),
         ),

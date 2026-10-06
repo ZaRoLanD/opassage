@@ -48,6 +48,8 @@ void main() {
     expect(find.text('Bienvenue,'), findsOneWidget);
     expect(find.text('S’inscrire'), findsOneWidget);
     expect(find.text('Suivant'), findsOneWidget);
+    expect(find.bySemanticsLabel('Continuer avec Google'), findsOneWidget);
+    expect(find.bySemanticsLabel('Continuer avec Facebook'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

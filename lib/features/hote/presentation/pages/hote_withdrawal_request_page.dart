@@ -123,8 +123,7 @@ class _HoteWithdrawalRequestPageState
                       onRetry: () =>
                           ref.invalidate(hoteWithdrawalProfileProvider),
                     ),
-                    data: (profile) =>
-                        _buildForm(methods, available, profile),
+                    data: (profile) => _buildForm(methods, available, profile),
                   ),
                 ),
               ]),
@@ -433,7 +432,7 @@ class _HoteWithdrawalRequestPageState
 
 const _sectionStyle = TextStyle(
   color: AppColors.primary,
-  fontSize: 28,
+  fontSize: 23,
   fontWeight: FontWeight.w900,
 );
 

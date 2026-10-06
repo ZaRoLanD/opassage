@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-const appTextScaleFactor = 0.90;
+const appTextScaleFactor = 0.85;
 
-/// Réduit légèrement la typographie de l'application sans ignorer le réglage
+/// Réduit la typographie de l'application sans ignorer le réglage
 /// d'accessibilité choisi par l'utilisateur dans son téléphone.
 @immutable
 final class AppTextScaler extends TextScaler {

@@ -11,6 +11,7 @@ import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
 import 'package:opassage/features/auth/presentation/providers/auth_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/shared/models/user_role.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -99,7 +100,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final currentUser = ref.watch(sessionManagerProvider).currentUser;
     final firstName = currentUser?.firstName ?? 'vous';
     final isHost = currentUser?.roles.contains(UserRole.hote) ?? false;
-    final roleLabel = isHost ? 'Hôte' : "O'Passeur";
+    final isPremium = !isHost && ref.watch(isOpasseurPremiumProvider);
+    final roleLabel = isHost
+        ? 'Hôte'
+        : isPremium
+            ? "O'Passeur Premium"
+            : "O'Passeur";
 
     return MenuBackHandler(
       child: Scaffold(
@@ -113,6 +119,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   child: _ProfileHeader(
                     firstName: firstName,
                     roleLabel: roleLabel,
+                    isPremium: isPremium,
                     profilePhotoUrl: currentUser?.profilePhotoUrl,
                     isUploading: _isUploadingProfilePhoto,
                     onUploadProfilePhoto: _uploadProfilePhoto,
@@ -220,6 +227,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 class _ProfileHeader extends StatelessWidget {
   final String firstName;
   final String roleLabel;
+  final bool isPremium;
   final String? profilePhotoUrl;
   final bool isUploading;
   final VoidCallback onUploadProfilePhoto;
@@ -227,6 +235,7 @@ class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.firstName,
     required this.roleLabel,
+    required this.isPremium,
     required this.profilePhotoUrl,
     required this.isUploading,
     required this.onUploadProfilePhoto,
@@ -235,11 +244,12 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedUrl = ImageUrl.resolve(profilePhotoUrl);
+    final foreground = isPremium ? AppColors.primary : AppColors.accent;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.only(
+      decoration: BoxDecoration(
+        color: isPremium ? AppColors.accent : AppColors.primary,
+        borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(28),
           bottomRight: Radius.circular(28),
         ),
@@ -256,13 +266,12 @@ class _ProfileHeader extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 34,
-                      backgroundColor: AppColors.accent.withValues(alpha: 0.2),
+                      backgroundColor: foreground.withValues(alpha: 0.2),
                       backgroundImage: resolvedUrl != null
                           ? NetworkImage(resolvedUrl)
                           : null,
                       child: resolvedUrl == null
-                          ? const Icon(Icons.person,
-                              color: AppColors.accent, size: 38)
+                          ? Icon(Icons.person, color: foreground, size: 38)
                           : null,
                     ),
                     Positioned(
@@ -271,20 +280,25 @@ class _ProfileHeader extends StatelessWidget {
                       child: Container(
                         width: 22,
                         height: 22,
-                        decoration: const BoxDecoration(
-                          color: AppColors.accent,
+                        decoration: BoxDecoration(
+                          color: foreground,
                           shape: BoxShape.circle,
                         ),
                         child: isUploading
-                            ? const Padding(
+                            ? Padding(
                                 padding: EdgeInsets.all(4),
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: AppColors.primary,
+                                  color: isPremium
+                                      ? AppColors.accent
+                                      : AppColors.primary,
                                 ),
                               )
-                            : const Icon(Icons.add,
-                                color: AppColors.primary, size: 14),
+                            : Icon(Icons.add,
+                                color: isPremium
+                                    ? AppColors.accent
+                                    : AppColors.primary,
+                                size: 14),
                       ),
                     ),
                   ],
@@ -297,22 +311,22 @@ class _ProfileHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Bonjour $firstName',
-                      style: const TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 24,
+                      softWrap: true,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.star_border,
-                            color: AppColors.accent, size: 16),
+                        Icon(Icons.star_border, color: foreground, size: 16),
                         const SizedBox(width: 4),
                         Text(
                           roleLabel,
-                          style: const TextStyle(
-                            color: AppColors.accent,
+                          style: TextStyle(
+                            color: foreground,
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                           ),

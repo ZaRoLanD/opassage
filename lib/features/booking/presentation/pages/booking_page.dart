@@ -8,6 +8,7 @@ import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/booking_pricing.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 
 class BookingPage extends ConsumerStatefulWidget {
@@ -248,6 +249,7 @@ class _BookingPageState extends ConsumerState<BookingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final bookingState = ref.watch(bookingNotifierProvider);
 
     // Afficher le succès
@@ -279,16 +281,16 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
         elevation: 0,
         leading: BackButton(
-          color: AppColors.white,
+          color: isPremium ? AppColors.primary : AppColors.white,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text(
+        title: Text(
           'Réservation',
           style: TextStyle(
-            color: AppColors.accent,
+            color: isPremium ? AppColors.primary : AppColors.accent,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),

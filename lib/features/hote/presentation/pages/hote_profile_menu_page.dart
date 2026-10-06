@@ -270,11 +270,9 @@ class _HoteMenuHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Bonjour $firstName',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.accent,
-                        fontSize: 24,
+                        fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
                     ),

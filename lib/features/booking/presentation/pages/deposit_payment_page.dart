@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
@@ -576,40 +578,43 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _goBack,
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      side:
-                          const BorderSide(color: AppColors.primary, width: 2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+            OpasseurHeaderSurface(
+              bottomSpacing: 8,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _goBack,
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        side: const BorderSide(
+                            color: AppColors.primary, width: 2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: AppColors.primary,
+                        size: 20,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: AppColors.primary,
-                      size: 20,
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Text(
+                      'Paiement Djamo',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                const Expanded(
-                  child: Text(
-                    'Paiement Djamo',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             if (initiation.declared) ...[
@@ -809,14 +814,15 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   // ── Étape 1 : choix du moyen de paiement ─────────
 
   Widget _buildMethodStep() {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     return Column(
       children: [
-        // Header violet arrondi
+        // Entete adapte a l'abonnement opasseur.
         Container(
           width: double.infinity,
-          decoration: const BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.only(
+          decoration: BoxDecoration(
+            color: isPremium ? AppColors.accent : AppColors.primary,
+            borderRadius: const BorderRadius.only(
               bottomLeft: Radius.circular(28),
               bottomRight: Radius.circular(28),
             ),
@@ -834,24 +840,27 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                       onPressed: _goBack,
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        side:
-                            const BorderSide(color: AppColors.accent, width: 2),
+                        side: BorderSide(
+                          color:
+                              isPremium ? AppColors.primary : AppColors.accent,
+                          width: 2,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.arrow_back_ios_new,
-                        color: AppColors.accent,
+                        color: isPremium ? AppColors.primary : AppColors.accent,
                         size: 18,
                       ),
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Text(
+                  Text(
                     'Paiement',
                     style: TextStyle(
-                      color: AppColors.accent,
+                      color: isPremium ? AppColors.primary : AppColors.accent,
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1068,40 +1077,43 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _goBack,
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      side:
-                          const BorderSide(color: AppColors.primary, width: 2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+            OpasseurHeaderSurface(
+              bottomSpacing: 8,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _goBack,
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        side: const BorderSide(
+                            color: AppColors.primary, width: 2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: AppColors.primary,
+                        size: 20,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: AppColors.primary,
-                      size: 20,
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Text(
+                      'Paiement sécurisé',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                const Expanded(
-                  child: Text(
-                    'Paiement sécurisé',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 30),
             Text(

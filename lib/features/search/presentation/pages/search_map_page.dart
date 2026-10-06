@@ -12,6 +12,7 @@ import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/core/utils/location_service.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
@@ -757,7 +758,7 @@ class _RadiusBottomSheetState extends State<_RadiusBottomSheet> {
 }
 
 // ignore: unused_element
-class _CompactSearchHeader extends StatelessWidget {
+class _CompactSearchHeader extends ConsumerWidget {
   final TextEditingController controller;
   final SearchState searchState;
   final ValueChanged<String> onSearchChanged;
@@ -793,10 +794,11 @@ class _CompactSearchHeader extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.primary,
+        color: isPremium ? AppColors.accent : AppColors.primary,
         borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(18),
           bottomRight: Radius.circular(18),
@@ -822,7 +824,8 @@ class _CompactSearchHeader extends StatelessWidget {
                     tooltip: 'Modifier la recherche',
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.white.withValues(alpha: 0.15),
-                      foregroundColor: AppColors.white,
+                      foregroundColor:
+                          isPremium ? AppColors.primary : AppColors.white,
                     ),
                     icon: const Icon(Icons.arrow_back, size: 20),
                   ),
@@ -872,8 +875,10 @@ class _CompactSearchHeader extends StatelessWidget {
                     onPressed: onBack,
                     tooltip: 'Tous les critères',
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.primary,
+                      backgroundColor:
+                          isPremium ? AppColors.primary : AppColors.accent,
+                      foregroundColor:
+                          isPremium ? AppColors.accent : AppColors.primary,
                     ),
                     icon: const Icon(Icons.tune, size: 20),
                   ),
@@ -1125,7 +1130,7 @@ class _SearchHeader extends StatelessWidget {
   }
 }
 
-class _MapFilterGroup extends StatelessWidget {
+class _MapFilterGroup extends ConsumerWidget {
   final String label;
   final List<Widget> children;
 
@@ -1135,7 +1140,8 @@ class _MapFilterGroup extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     return Row(
       children: [
         SizedBox(
@@ -1143,7 +1149,9 @@ class _MapFilterGroup extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: AppColors.white.withValues(alpha: 0.72),
+              color: isPremium
+                  ? AppColors.primary.withValues(alpha: 0.8)
+                  : AppColors.white.withValues(alpha: 0.72),
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),

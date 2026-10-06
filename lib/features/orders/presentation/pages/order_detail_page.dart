@@ -12,6 +12,7 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/shared/widgets/in_app_directions_page.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
@@ -587,11 +588,13 @@ class _OrderDetailContent extends StatelessWidget {
 
     return CustomScrollView(
       slivers: [
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
         SliverToBoxAdapter(
-          child: _Header(title: 'Réservation ${reservation.statusLabel}'),
+          child: OpasseurHeaderSurface(
+            topSpacing: 24,
+            bottomSpacing: 26,
+            child: _Header(title: 'Réservation ${reservation.statusLabel}'),
+          ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 26)),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           sliver: SliverList.list(

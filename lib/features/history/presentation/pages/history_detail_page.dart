@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/features/booking/domain/models/reservation_history_entry.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
@@ -35,10 +36,13 @@ class HistoryDetailPage extends ConsumerWidget {
             children: [
               CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(child: SizedBox(height: 26)),
                   SliverToBoxAdapter(
-                      child: _Header(reservationId: reservationId)),
-                  const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                    child: OpasseurHeaderSurface(
+                      topSpacing: 26,
+                      bottomSpacing: 28,
+                      child: _Header(reservationId: reservationId),
+                    ),
+                  ),
                   history.when(
                     loading: () => const SliverToBoxAdapter(
                       child: Padding(
@@ -172,7 +176,7 @@ class _Header extends StatelessWidget {
               'Timeline',
               style: TextStyle(
                 color: AppColors.primary,
-                fontSize: compact ? 28 : 32,
+                fontSize: compact ? 22 : 25,
                 fontWeight: FontWeight.w800,
               ),
             ),

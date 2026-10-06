@@ -26,7 +26,7 @@ class _PromoSectionState extends State<PromoSection> {
     final itemCount = widget.isLoading
         ? 2
         : widget.promotions.isEmpty
-            ? 3
+            ? 1
             : widget.promotions.length;
 
     return SizedBox(
@@ -66,26 +66,28 @@ class _PromoSectionState extends State<PromoSection> {
             ),
           ),
 
-          // Points indicateurs
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              itemCount,
-              (index) => AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                width: _currentPage == index ? 20 : 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: _currentPage == index
-                      ? AppColors.primary
-                      : AppColors.greyLight,
-                  borderRadius: BorderRadius.circular(4),
+          // Pas d'indicateur de pagination pour l'etat vide.
+          if (itemCount > 1) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                itemCount,
+                (index) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: _currentPage == index ? 20 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: _currentPage == index
+                        ? AppColors.primary
+                        : AppColors.greyLight,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -116,7 +118,7 @@ class _PromotionCard extends StatelessWidget {
     final imageUrl = ImageUrl.resolve(
       promotion.imageUrl ?? room?.coverPhotoUrl,
     );
-    final badge = promotion.badgeLabel ?? 'PROMO';
+    final badge = promotion.badgeLabel;
 
     return Container(
       decoration: BoxDecoration(
@@ -135,7 +137,8 @@ class _PromotionCard extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          Positioned(top: 12, left: 12, child: _PromoBadge(label: badge)),
+          if (badge != null && badge.trim().isNotEmpty)
+            Positioned(top: 12, left: 12, child: _PromoBadge(label: badge)),
           Positioned(
             left: 18,
             right: 18,
@@ -185,14 +188,16 @@ class _PromotionPlaceholderCard extends StatelessWidget {
         color: AppColors.primary,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: const Stack(
-        children: [
-          Positioned(
-            top: 12,
-            left: 12,
-            child: _PromoBadge(label: 'PROMO - 25 %'),
+      child: const Center(
+        child: Text(
+          'Aucune nouveauté disponible',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
-        ],
+        ),
       ),
     );
   }

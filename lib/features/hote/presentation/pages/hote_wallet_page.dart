@@ -150,7 +150,7 @@ class _HoteWalletPageState extends ConsumerState<HoteWalletPage> {
                   'Transactions recentes',
                   style: TextStyle(
                     color: AppColors.primary,
-                    fontSize: 28,
+                    fontSize: 23,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

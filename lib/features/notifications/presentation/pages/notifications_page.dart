@@ -9,6 +9,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/utils/toast_service.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/features/notifications/domain/models/app_notification.dart';
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/features/notifications/presentation/utils/host_notification_target.dart';
@@ -148,41 +149,41 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         body: SafeArea(
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 20, 42),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: () => context.goBack(AppRoutes.home),
-                        style: OutlinedButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          side: const BorderSide(
-                              color: AppColors.primary, width: 2),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+              OpasseurHeaderSurface(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 20, 42),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: OutlinedButton(
+                          onPressed: () => context.goBack(AppRoutes.home),
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            side: const BorderSide(
+                                color: AppColors.primary, width: 2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: const Icon(Icons.arrow_back_ios_new,
+                              color: AppColors.primary, size: 20),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Text(
+                          'Mes notifications',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                        child: const Icon(Icons.arrow_back_ios_new,
-                            color: AppColors.primary, size: 20),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    const Expanded(
-                      child: Text(
-                        'Mes notifications',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Expanded(

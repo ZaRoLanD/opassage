@@ -7,6 +7,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/shared/models/user_role.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/providers/room_detail_provider.dart';
 import 'package:opassage/features/reviews/domain/models/review.dart';
@@ -79,6 +80,7 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
         loading: () => const _LoadingView(),
         error: (e, _) => _ErrorView(
           onRetry: () => ref.refresh(roomDetailProvider(widget.roomId)),
+          hostView: widget.hostView,
           fallbackRoute: widget.hostView
               ? AppRoutes.hoteRooms
               : homeRouteFor(
@@ -1396,7 +1398,7 @@ class _LocationSection extends StatelessWidget {
   }
 }
 
-class _InAppDirectionsPage extends StatefulWidget {
+class _InAppDirectionsPage extends ConsumerStatefulWidget {
   final LatLng destination;
   final String title;
 
@@ -1406,10 +1408,11 @@ class _InAppDirectionsPage extends StatefulWidget {
   });
 
   @override
-  State<_InAppDirectionsPage> createState() => _InAppDirectionsPageState();
+  ConsumerState<_InAppDirectionsPage> createState() =>
+      _InAppDirectionsPageState();
 }
 
-class _InAppDirectionsPageState extends State<_InAppDirectionsPage> {
+class _InAppDirectionsPageState extends ConsumerState<_InAppDirectionsPage> {
   LatLng? _currentPosition;
   List<LatLng> _routePoints = const [];
   double? _routeDistanceKm;
@@ -1578,6 +1581,7 @@ class _InAppDirectionsPageState extends State<_InAppDirectionsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final current = _currentPosition;
     final routePoints = _routePoints.isNotEmpty
         ? _routePoints
@@ -1588,8 +1592,8 @@ class _InAppDirectionsPageState extends State<_InAppDirectionsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.white,
+        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
+        foregroundColor: isPremium ? AppColors.primary : AppColors.white,
         title: const Text('Itineraire'),
       ),
       body: Stack(
@@ -1945,23 +1949,26 @@ class _LoadingView extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
+class _ErrorView extends ConsumerWidget {
   final VoidCallback onRetry;
   final String fallbackRoute;
+  final bool hostView;
 
   const _ErrorView({
     required this.onRetry,
     required this.fallbackRoute,
+    required this.hostView,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPremium = !hostView && ref.watch(isOpasseurPremiumProvider);
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
         leading: BackButton(
-          color: AppColors.white,
+          color: isPremium ? AppColors.primary : AppColors.white,
           onPressed: () => context.goBack(fallbackRoute),
         ),
       ),

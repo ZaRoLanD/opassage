@@ -7,6 +7,7 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
@@ -110,9 +111,13 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                    const SliverToBoxAdapter(child: _OrdersHeader()),
-                    const SliverToBoxAdapter(child: SizedBox(height: 22)),
+                    const SliverToBoxAdapter(
+                      child: OpasseurHeaderSurface(
+                        topSpacing: 24,
+                        bottomSpacing: 22,
+                        child: _OrdersHeader(),
+                      ),
+                    ),
                     FutureBuilder<List<Reservation>>(
                       future: _ordersFuture,
                       builder: (context, snapshot) {
@@ -345,7 +350,7 @@ class _OrdersHeader extends StatelessWidget {
               'Mes commandes',
               style: TextStyle(
                 color: AppColors.primary,
-                fontSize: 34,
+                fontSize: 24,
                 fontWeight: FontWeight.w900,
               ),
             ),

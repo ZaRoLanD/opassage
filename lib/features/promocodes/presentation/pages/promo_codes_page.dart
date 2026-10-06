@@ -7,6 +7,7 @@ import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/detail_back_handler.dart';
+import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code.dart';
 import 'package:opassage/features/promocodes/domain/models/promo_code_usage.dart';
 import 'package:opassage/features/promocodes/presentation/providers/promo_code_providers.dart';
@@ -202,11 +203,13 @@ class _PromoCodesPageState extends ConsumerState<PromoCodesPage>
         body: SafeArea(
           child: Column(
             children: [
-              const SizedBox(height: 24),
-              _PromoCodesHeader(
-                onBack: () => context.goBack(AppRoutes.profile),
+              OpasseurHeaderSurface(
+                topSpacing: 24,
+                bottomSpacing: 18,
+                child: _PromoCodesHeader(
+                  onBack: () => context.goBack(AppRoutes.profile),
+                ),
               ),
-              const SizedBox(height: 18),
               _SearchRow(
                 controller: _searchController,
                 onChanged: (value) =>

@@ -12,6 +12,7 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/presentation/widgets/room_card.dart';
 import 'package:opassage/features/home/presentation/widgets/popular_rooms_section.dart';
+import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/search/domain/models/location.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/domain/models/pricing_filter.dart';
@@ -275,10 +276,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Widget _buildNearbyPage(BuildContext context) {
+    final isPremium = ref.watch(isOpasseurPremiumProvider);
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7FB),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8F7FB),
+        backgroundColor: isPremium ? AppColors.accent : const Color(0xFFF8F7FB),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -286,10 +288,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           icon: const Icon(Icons.arrow_back, color: AppColors.primary),
           tooltip: 'Retour',
         ),
-        title: const Text(
+        title: Text(
           'Rechercher près de moi',
           style: TextStyle(
-            color: AppColors.textPrimary,
+            color: isPremium ? AppColors.primary : AppColors.textPrimary,
             fontSize: 21,
             fontWeight: FontWeight.w800,
           ),
