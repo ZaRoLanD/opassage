@@ -181,7 +181,7 @@ class ForegroundNotificationService {
 
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_notification_opassage'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -293,6 +293,8 @@ class ForegroundNotificationService {
           channel.id,
           channel.name,
           channelDescription: channel.description,
+          icon: 'ic_notification_opassage',
+          color: const Color(0xFFFFD500),
           importance:
               isPriority ? Importance.max : Importance.defaultImportance,
           priority: isPriority ? Priority.max : Priority.defaultPriority,
@@ -325,6 +327,8 @@ class ForegroundNotificationService {
           _defaultChannel.id,
           _defaultChannel.name,
           channelDescription: _defaultChannel.description,
+          icon: 'ic_notification_opassage',
+          color: const Color(0xFFFFD500),
           importance: Importance.high,
           priority: Priority.high,
           visibility: NotificationVisibility.public,
