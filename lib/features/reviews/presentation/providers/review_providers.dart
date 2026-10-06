@@ -21,6 +21,11 @@ final reviewSuggestionsProvider = FutureProvider.autoDispose
   return ref.watch(reviewRepositoryProvider).getSuggestions(rating);
 });
 
+final hostGuestReviewSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<ReviewSuggestion>, int>((ref, rating) {
+  return ref.watch(reviewRepositoryProvider).getHostGuestSuggestions(rating);
+});
+
 final establishmentReviewsProvider = FutureProvider.autoDispose
     .family<List<Review>, String>((ref, establishmentId) {
   return ref

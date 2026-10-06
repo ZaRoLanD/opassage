@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:opassage/core/api/api_exception.dart';
 import 'package:opassage/core/auth/session_manager.dart';
+import 'package:opassage/core/auth/jwt_token_expiry.dart';
 
 class AuthInterceptor extends Interceptor {
   final Dio _refreshDio;
@@ -88,7 +89,7 @@ class AuthInterceptor extends Interceptor {
 
   Future<String?> _refreshAccessToken() async {
     final refreshToken = await _sessionManager.getRefreshToken();
-    if (refreshToken == null) return null;
+    if (refreshToken == null || isJwtExpired(refreshToken)) return null;
 
     final refreshResponse = await _refreshDio.post(
       '/auth/refresh',

@@ -13,7 +13,23 @@ class ReviewRemoteDatasource {
     );
     final body = response.data as Map<String, dynamic>;
     if (body['success'] != true) {
-      throw Exception(body['message'] as String? ?? 'Propositions indisponibles');
+      throw Exception(
+          body['message'] as String? ?? 'Propositions indisponibles');
+    }
+    final data = body['data'];
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> getHostGuestSuggestions(int rating) async {
+    final response = await _dio.get(
+      '/host-reviews/suggestions',
+      queryParameters: {'rating': rating},
+    );
+    final body = response.data as Map<String, dynamic>;
+    if (body['success'] != true) {
+      throw Exception(
+          body['message'] as String? ?? 'Propositions indisponibles');
     }
     final data = body['data'];
     if (data is! List) return const [];

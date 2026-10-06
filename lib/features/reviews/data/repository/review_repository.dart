@@ -11,6 +11,11 @@ class ReviewRepository {
     return items.map(ReviewSuggestion.fromJson).toList(growable: false);
   }
 
+  Future<List<ReviewSuggestion>> getHostGuestSuggestions(int rating) async {
+    final items = await _datasource.getHostGuestSuggestions(rating);
+    return items.map(ReviewSuggestion.fromJson).toList(growable: false);
+  }
+
   Future<Review> createReview({
     required String reservationId,
     required int rating,
