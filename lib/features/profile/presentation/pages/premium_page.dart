@@ -185,7 +185,6 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final compact = MediaQuery.sizeOf(context).width < 360;
     final active = _subscriptions.where((s) => s['currentlyActive'] == true);
     final history = _pastSubscriptions();
@@ -197,8 +196,6 @@ class _PremiumPageState extends ConsumerState<PremiumPage>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: isPremium ? AppColors.accent : null,
-        foregroundColor: isPremium ? AppColors.primary : null,
         title: const Text(
           'O’Passeur Premium',
           maxLines: 1,

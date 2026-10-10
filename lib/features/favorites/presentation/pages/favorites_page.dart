@@ -7,7 +7,6 @@ import 'package:opassage/core/utils/image_url.dart';
 import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
-import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
@@ -91,15 +90,13 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
                     SliverToBoxAdapter(
-                      child: OpasseurHeaderSurface(
-                        topSpacing: 24,
-                        bottomSpacing: 22,
-                        child: _FavoritesHeader(
-                          onBack: () => context.goBack(AppRoutes.profile),
-                        ),
+                      child: _FavoritesHeader(
+                        onBack: () => context.goBack(AppRoutes.profile),
                       ),
                     ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 22)),
                     favoritesAsync.when(
                       loading: () => const SliverToBoxAdapter(
                         child: Padding(

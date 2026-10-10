@@ -8,13 +8,29 @@ import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/booking/domain/models/reservation.dart';
 import 'package:opassage/features/booking/domain/models/booking_pricing.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
+
+class BookingPageArguments {
+  final RoomDetail room;
+  final List<String> pricingTypes;
+
+  const BookingPageArguments({
+    required this.room,
+    this.pricingTypes = const [],
+  });
+}
 
 class BookingPage extends ConsumerStatefulWidget {
   final RoomDetail room;
+  final List<String> pricingTypes;
 
-  const BookingPage({super.key, required this.room});
+  const BookingPage({
+    super.key,
+    required this.room,
+    this.pricingTypes = const [],
+  });
+
+  List<RoomPricing> get visiblePricings => room.pricingsForTypes(pricingTypes);
 
   @override
   ConsumerState<BookingPage> createState() => _BookingPageState();
@@ -31,9 +47,10 @@ class _BookingPageState extends ConsumerState<BookingPage> {
   @override
   void initState() {
     super.initState();
-    // Présélectionner le premier tarif
-    if (widget.room.sortedPricings.isNotEmpty) {
-      _selectedPricing = widget.room.sortedPricings.first;
+    // Présélectionner uniquement un tarif correspondant à la recherche.
+    final visiblePricings = widget.visiblePricings;
+    if (visiblePricings.isNotEmpty) {
+      _selectedPricing = visiblePricings.first;
       _applyPricingStartTime(_selectedPricing!);
     }
     _dateTimeError = _checkInValidationMessage();
@@ -249,8 +266,8 @@ class _BookingPageState extends ConsumerState<BookingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final bookingState = ref.watch(bookingNotifierProvider);
+    final visiblePricings = widget.visiblePricings;
 
     // Afficher le succès
     if (bookingState.status == BookingStatus.success &&
@@ -281,16 +298,16 @@ class _BookingPageState extends ConsumerState<BookingPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
+        backgroundColor: AppColors.primary,
         elevation: 0,
         leading: BackButton(
-          color: isPremium ? AppColors.primary : AppColors.white,
+          color: AppColors.white,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
+        title: const Text(
           'Réservation',
           style: TextStyle(
-            color: isPremium ? AppColors.primary : AppColors.accent,
+            color: AppColors.accent,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -309,19 +326,19 @@ class _BookingPageState extends ConsumerState<BookingPage> {
             ),
 
             // ── Sélection tarif ───────────────────
-            if (widget.room.sortedPricings.isNotEmpty)
+            if (visiblePricings.isNotEmpty)
               SliverToBoxAdapter(
                 child: _Section(
                   title: 'Tarif',
                   child: SizedBox(
-                    height: 128,
+                    height: 172,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: widget.room.sortedPricings.length,
+                      itemCount: visiblePricings.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 10),
                       itemBuilder: (_, i) {
-                        final p = widget.room.sortedPricings[i];
+                        final p = visiblePricings[i];
                         final isSelected = _selectedPricing?.id == p.id;
                         return _PricingChip(
                           pricing: p,

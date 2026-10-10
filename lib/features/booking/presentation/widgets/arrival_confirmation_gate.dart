@@ -204,7 +204,7 @@ class _ArrivalDialog extends StatelessWidget {
             Text(
               awaitingPayment
                   ? 'Finalise ta confirmation'
-                  : 'Comptes-tu toujours venir ?',
+                  : 'Confirme ta présence',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.primary,
@@ -222,7 +222,7 @@ class _ArrivalDialog extends StatelessWidget {
             Text(
               awaitingPayment
                   ? 'Paie le solde restant sans commission avant la fin du délai.'
-                  : 'Ton séjour commence. Confirme ta présence et règle le solde sans commission avant la fin du délai. Sans réponse, la réservation sera annulée et l’acompte versé à l’hôte.',
+                  : 'La moitié de ton séjour est atteinte. Confirme ta présence et règle le solde sans commission avant la fin du délai. Sans réponse, la réservation sera annulée et l’acompte versé à l’hôte.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 18),

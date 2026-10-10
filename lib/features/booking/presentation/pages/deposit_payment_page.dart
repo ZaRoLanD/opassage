@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/opasseur_header_surface.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/core/widgets/success_dialog.dart';
 import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/deposit_initiation.dart';
@@ -814,15 +813,14 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
   // ── Étape 1 : choix du moyen de paiement ─────────
 
   Widget _buildMethodStep() {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     return Column(
       children: [
-        // Entete adapte a l'abonnement opasseur.
+        // Header violet arrondi.
         Container(
           width: double.infinity,
-          decoration: BoxDecoration(
-            color: isPremium ? AppColors.accent : AppColors.primary,
-            borderRadius: const BorderRadius.only(
+          decoration: const BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.only(
               bottomLeft: Radius.circular(28),
               bottomRight: Radius.circular(28),
             ),
@@ -840,27 +838,23 @@ class _DepositPaymentPageState extends ConsumerState<DepositPaymentPage> {
                       onPressed: _goBack,
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        side: BorderSide(
-                          color:
-                              isPremium ? AppColors.primary : AppColors.accent,
-                          width: 2,
-                        ),
+                        side: const BorderSide(color: AppColors.accent, width: 2),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      child: Icon(
+                      child: const Icon(
                         Icons.arrow_back_ios_new,
-                        color: isPremium ? AppColors.primary : AppColors.accent,
+                        color: AppColors.accent,
                         size: 18,
                       ),
                     ),
                   ),
                   const SizedBox(width: 14),
-                  Text(
+                  const Text(
                     'Paiement',
                     style: TextStyle(
-                      color: isPremium ? AppColors.primary : AppColors.accent,
+                      color: AppColors.accent,
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                     ),

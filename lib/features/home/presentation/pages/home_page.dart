@@ -16,6 +16,8 @@ import 'package:opassage/features/home/presentation/widgets/search_section.dart'
 import 'package:opassage/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/reviews/presentation/providers/review_providers.dart';
+import 'package:opassage/features/reviews/domain/models/review.dart';
+import 'package:opassage/features/reviews/data/review_prompt_tracker.dart';
 import 'package:opassage/features/security/biometric_dialog.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -29,6 +31,7 @@ class _HomePageState extends ConsumerState<HomePage>
     with WidgetsBindingObserver {
   int _currentTab = 0;
   bool _isUploadingProfilePhoto = false;
+  PendingReview? _pendingReview;
 
   @override
   void initState() {
@@ -56,11 +59,31 @@ class _HomePageState extends ConsumerState<HomePage>
   Future<void> _checkPendingReview() async {
     try {
       final pending = await ref.read(pendingReviewProvider.future);
-      if (pending != null && mounted) {
-        context.push(AppRoutes.rateStay, extra: pending);
-      }
+      if (!mounted) return;
+      setState(() => _pendingReview = pending);
+      if (pending == null) return;
+
+      final userId = ref.read(sessionManagerProvider).currentUser?.id;
+      if (userId == null) return;
+      final shouldPrompt = await ReviewPromptTracker().claimAutomaticPrompt(
+        userId: userId,
+        reservationId: pending.reservationId,
+      );
+      if (shouldPrompt && mounted) await _openPendingReview(pending);
     } catch (_) {
       // Non bloquant pour l'accueil si l'appel échoue.
+    }
+  }
+
+  Future<void> _openPendingReview(PendingReview pending) async {
+    await context.push(AppRoutes.rateStay, extra: pending);
+    if (!mounted) return;
+    ref.invalidate(pendingReviewProvider);
+    try {
+      final next = await ref.read(pendingReviewProvider.future);
+      if (mounted) setState(() => _pendingReview = next);
+    } catch (_) {
+      // Le rappel reste disponible si l'actualisation échoue.
     }
   }
 
@@ -140,6 +163,23 @@ class _HomePageState extends ConsumerState<HomePage>
                         onTypeSelected: (type) =>
                             context.push(AppRoutes.search, extra: type),
                       ),
+                      if (_pendingReview case final pending?) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                          child: Card(
+                            child: ListTile(
+                              leading: const Icon(Icons.star_outline,
+                                  color: AppColors.primary),
+                              title: const Text('Séjour terminé'),
+                              subtitle: Text(
+                                'Donner un avis sur ${pending.establishmentName}',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _openPendingReview(pending),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       PromoSection(
                         promotions: homeState.promotions,

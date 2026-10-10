@@ -273,22 +273,6 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                   ),
                 ),
                 const SizedBox(height: 12),
-                Center(
-                  child: CircleAvatar(
-                    radius: 38,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                    foregroundImage:
-                        preview.opasseurPhotoUrl?.isNotEmpty == true
-                            ? NetworkImage(preview.opasseurPhotoUrl!)
-                            : null,
-                    child: const Icon(
-                      Icons.person_outline,
-                      color: AppColors.primary,
-                      size: 38,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
                 _CheckInDetailRow(
                   label: 'Pseudo',
                   value: preview.opasseurPseudonym?.isNotEmpty == true
@@ -303,11 +287,6 @@ class _QrScannerPageState extends ConsumerState<QrScannerPage>
                           ? 'Premium'
                           : 'Classic',
                 ),
-                if (preview.opasseurPhone?.isNotEmpty == true)
-                  _CheckInDetailRow(
-                    label: 'Téléphone',
-                    value: preview.opasseurPhone!,
-                  ),
                 _CheckInDetailRow(
                   label: 'Établissement',
                   value: preview.establishmentName,

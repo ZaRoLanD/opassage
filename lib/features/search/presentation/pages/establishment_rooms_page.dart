@@ -5,7 +5,6 @@ import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/app_network_image.dart';
 import 'package:opassage/features/home/domain/models/home_room.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/search/domain/models/map_establishment.dart';
 import 'package:opassage/features/search/presentation/providers/search_notifier.dart';
 
@@ -27,7 +26,6 @@ class EstablishmentRoomsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final asyncRooms = ref.watch(_establishmentRoomsProvider(establishment));
     final pricingFilter = ref.watch(
       searchNotifierProvider.select((state) => state.pricingFilter),
@@ -41,7 +39,7 @@ class EstablishmentRoomsPage extends ConsumerWidget {
           SliverAppBar(
             expandedHeight: establishment.coverPhotoUrl != null ? 220 : 120,
             pinned: true,
-            backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
+            backgroundColor: AppColors.primary,
             leading: GestureDetector(
               onTap: () => Navigator.of(context).pop(),
               child: Container(
@@ -56,10 +54,8 @@ class EstablishmentRoomsPage extends ConsumerWidget {
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
                 establishment.name,
-                style: TextStyle(
-                  color: isPremium && establishment.coverPhotoUrl == null
-                      ? AppColors.primary
-                      : AppColors.white,
+                style: const TextStyle(
+                  color: AppColors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   shadows: [Shadow(color: Colors.black45, blurRadius: 6)],

@@ -76,7 +76,7 @@ class Review {
 }
 
 /// Séjour terminé sans avis — alimente l'écran "Évaluer le séjour"
-/// (déclenché automatiquement, ou via le bouton dans Historique).
+/// (proposé automatiquement une fois, puis accessible depuis l'accueil).
 class PendingReview {
   final String reservationId;
   final String establishmentName;

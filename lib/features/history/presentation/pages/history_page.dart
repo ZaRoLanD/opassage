@@ -10,7 +10,6 @@ import 'package:opassage/features/booking/presentation/providers/booking_notifie
 import 'package:opassage/features/booking/presentation/utils/reservation_period_format.dart';
 import 'package:opassage/core/widgets/confirm_dialog.dart';
 import 'package:opassage/core/widgets/menu_back_handler.dart';
-import 'package:opassage/core/widgets/opasseur_header_surface.dart';
 import 'package:opassage/core/widgets/skeleton.dart';
 import 'package:opassage/features/home/presentation/widgets/home_bottom_nav_bar.dart';
 import 'package:opassage/shared/models/user_role.dart';
@@ -127,13 +126,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    const SliverToBoxAdapter(
-                      child: OpasseurHeaderSurface(
-                        topSpacing: 26,
-                        bottomSpacing: 58,
-                        child: _HistoryHeader(),
-                      ),
-                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 26)),
+                    const SliverToBoxAdapter(child: _HistoryHeader()),
+                    const SliverToBoxAdapter(child: SizedBox(height: 58)),
                     SliverToBoxAdapter(
                       child: _HistorySearchBar(
                         selectedRange: _dateRangeFilter,

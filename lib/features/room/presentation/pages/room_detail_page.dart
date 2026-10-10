@@ -6,8 +6,8 @@ import 'package:opassage/core/api/dio_provider.dart';
 import 'package:opassage/core/router/app_router.dart';
 import 'package:opassage/shared/models/user_role.dart';
 import 'package:opassage/core/theme/app_theme.dart';
+import 'package:opassage/features/booking/presentation/pages/booking_page.dart';
 import 'package:opassage/features/favorites/presentation/providers/favorite_providers.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:opassage/features/room/domain/models/room_detail.dart';
 import 'package:opassage/features/room/presentation/providers/room_detail_provider.dart';
 import 'package:opassage/features/reviews/domain/models/review.dart';
@@ -80,7 +80,6 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
         loading: () => const _LoadingView(),
         error: (e, _) => _ErrorView(
           onRetry: () => ref.refresh(roomDetailProvider(widget.roomId)),
-          hostView: widget.hostView,
           fallbackRoute: widget.hostView
               ? AppRoutes.hoteRooms
               : homeRouteFor(
@@ -94,7 +93,13 @@ class _RoomDetailPageState extends ConsumerState<RoomDetailPage> {
           isFavorite: isFavorite,
           onToggleFavorite: () => _toggleFavorite(isFavorite),
           onPhotoChanged: (i) => setState(() => _currentPhoto = i),
-          onReserve: () => context.push(AppRoutes.booking, extra: room),
+          onReserve: () => context.push(
+            AppRoutes.booking,
+            extra: BookingPageArguments(
+              room: room,
+              pricingTypes: widget.pricingTypes,
+            ),
+          ),
           hostView: widget.hostView,
           pricingTypes: widget.pricingTypes,
           // Un hôte consulte ses propres chambres : le bouton
@@ -1398,7 +1403,7 @@ class _LocationSection extends StatelessWidget {
   }
 }
 
-class _InAppDirectionsPage extends ConsumerStatefulWidget {
+class _InAppDirectionsPage extends StatefulWidget {
   final LatLng destination;
   final String title;
 
@@ -1408,11 +1413,10 @@ class _InAppDirectionsPage extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<_InAppDirectionsPage> createState() =>
-      _InAppDirectionsPageState();
+  State<_InAppDirectionsPage> createState() => _InAppDirectionsPageState();
 }
 
-class _InAppDirectionsPageState extends ConsumerState<_InAppDirectionsPage> {
+class _InAppDirectionsPageState extends State<_InAppDirectionsPage> {
   LatLng? _currentPosition;
   List<LatLng> _routePoints = const [];
   double? _routeDistanceKm;
@@ -1581,7 +1585,6 @@ class _InAppDirectionsPageState extends ConsumerState<_InAppDirectionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final current = _currentPosition;
     final routePoints = _routePoints.isNotEmpty
         ? _routePoints
@@ -1592,8 +1595,8 @@ class _InAppDirectionsPageState extends ConsumerState<_InAppDirectionsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
-        foregroundColor: isPremium ? AppColors.primary : AppColors.white,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
         title: const Text('Itineraire'),
       ),
       body: Stack(
@@ -1949,26 +1952,23 @@ class _LoadingView extends StatelessWidget {
   }
 }
 
-class _ErrorView extends ConsumerWidget {
+class _ErrorView extends StatelessWidget {
   final VoidCallback onRetry;
   final String fallbackRoute;
-  final bool hostView;
 
   const _ErrorView({
     required this.onRetry,
     required this.fallbackRoute,
-    required this.hostView,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isPremium = !hostView && ref.watch(isOpasseurPremiumProvider);
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
-        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
+        backgroundColor: AppColors.primary,
         leading: BackButton(
-          color: isPremium ? AppColors.primary : AppColors.white,
+          color: AppColors.white,
           onPressed: () => context.goBack(fallbackRoute),
         ),
       ),

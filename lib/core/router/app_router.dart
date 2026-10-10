@@ -398,9 +398,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           return slideUpTransition(
             context: context,
             state: state,
-            child: extra is RoomDetail
-                ? BookingPage(room: extra)
-                : const HomePage(),
+            child: extra is BookingPageArguments
+                ? BookingPage(
+                    room: extra.room,
+                    pricingTypes: extra.pricingTypes,
+                  )
+                : extra is RoomDetail
+                    ? BookingPage(room: extra)
+                    : const HomePage(),
           );
         },
       ),

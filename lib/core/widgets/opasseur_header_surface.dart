@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 
-/// Garde les entetes classiques inchanges et marque les entetes Premium en jaune.
-class OpasseurHeaderSurface extends ConsumerWidget {
+/// Conserve l'espacement de l'entete sans couleur liee a l'abonnement.
+class OpasseurHeaderSurface extends StatelessWidget {
   final Widget child;
   final double topSpacing;
   final double bottomSpacing;
@@ -17,19 +14,9 @@ class OpasseurHeaderSurface extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
-    return Container(
+  Widget build(BuildContext context) {
+    return SizedBox(
       width: double.infinity,
-      decoration: isPremium
-          ? const BoxDecoration(
-              color: AppColors.accent,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(22),
-                bottomRight: Radius.circular(22),
-              ),
-            )
-          : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

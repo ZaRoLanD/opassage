@@ -1,14 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:opassage/core/theme/app_theme.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class InAppDirectionsPage extends ConsumerStatefulWidget {
+class InAppDirectionsPage extends StatefulWidget {
   final LatLng destination;
   final String title;
 
@@ -19,11 +17,10 @@ class InAppDirectionsPage extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<InAppDirectionsPage> createState() =>
-      InAppDirectionsPageState();
+  State<InAppDirectionsPage> createState() => InAppDirectionsPageState();
 }
 
-class InAppDirectionsPageState extends ConsumerState<InAppDirectionsPage> {
+class InAppDirectionsPageState extends State<InAppDirectionsPage> {
   LatLng? _currentPosition;
   List<LatLng> _routePoints = const [];
   double? _routeDistanceKm;
@@ -192,7 +189,6 @@ class InAppDirectionsPageState extends ConsumerState<InAppDirectionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final current = _currentPosition;
     final routePoints = _routePoints.isNotEmpty
         ? _routePoints
@@ -203,8 +199,8 @@ class InAppDirectionsPageState extends ConsumerState<InAppDirectionsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: isPremium ? AppColors.accent : AppColors.primary,
-        foregroundColor: isPremium ? AppColors.primary : AppColors.white,
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.white,
         title: const Text('Itineraire'),
       ),
       body: Stack(

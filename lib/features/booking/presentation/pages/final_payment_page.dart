@@ -9,7 +9,6 @@ import 'package:opassage/core/theme/app_theme.dart';
 import 'package:opassage/core/widgets/payment_provider_logo.dart';
 import 'package:opassage/features/booking/domain/models/arrival_confirmation.dart';
 import 'package:opassage/features/booking/presentation/providers/booking_notifier.dart';
-import 'package:opassage/features/profile/premium_subscriptions_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class FinalPaymentPage extends ConsumerStatefulWidget {
@@ -113,7 +112,6 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPremium = ref.watch(isOpasseurPremiumProvider);
     final minutes = _remainingSeconds ~/ 60;
     final seconds = (_remainingSeconds % 60).toString().padLeft(2, '0');
     final amount = NumberFormat.currency(
@@ -127,8 +125,6 @@ class _FinalPaymentPageState extends ConsumerState<FinalPaymentPage> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF8F7FC),
         appBar: AppBar(
-          backgroundColor: isPremium ? AppColors.accent : null,
-          foregroundColor: isPremium ? AppColors.primary : null,
           automaticallyImplyLeading: false,
           title: const Text('Confirmation de venue'),
         ),
